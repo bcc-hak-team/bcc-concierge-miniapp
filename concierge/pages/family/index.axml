@@ -1,42 +1,60 @@
 <page-layout title="Семья">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <segment-control items="{{tabs}}" selectedId="{{tab}}" onChange="onTab" />
 
-      <!-- I-09 · книга подарков -->
+      <!-- книга подарков: два итога, вопрос одним тапом, история -->
       <block a:if="{{tab === 0}}">
-        <view class="cx-card cx-card--dark book">
-          <text class="cx-tag cx-tag--white">I-09 · семейная книга подарков</text>
-          <view class="cx-row book__nums">
-            <view class="cx-col"><text class="cx-w book__num cx-money">{{gaveText}}</text><text class="cx-w70 cx-xs">подарили мы</text></view>
-            <view class="cx-col"><text class="cx-w book__num cx-money">{{gotText}}</text><text class="cx-w70 cx-xs">подарили нам</text></view>
+        <view class="totals">
+          <view class="total total--gave">
+            <view class="cx-row total__head"><view class="cx-ic cx-ic--sm cx-ic--coral"><icon icon="up-1" size="{{16}}" /></view><text class="total__label">Мы подарили</text></view>
+            <text class="total__sum cx-money">{{gaveText}}</text>
+            <text class="total__n">{{gaveN}}</text>
           </view>
-          <text class="cx-w70 cx-xs">Эту историю не перенести в чужое приложение.</text>
-        </view>
-        <view class="cx-card">
-          <input-text label="Спросите: сколько мы дарили Ерлану на свадьбу?" value="{{q}}" onInput="onQ" />
-          <view class="cx-wrap">
-            <block a:for="{{qs}}" a:key="*this"><view class="cx-chip" data-q="{{item}}" onTap="onQs">{{item}}</view></block>
+          <view class="total total--got">
+            <view class="cx-row total__head"><view class="cx-ic cx-ic--sm"><icon icon="down-1" size="{{16}}" /></view><text class="total__label">Нам подарили</text></view>
+            <text class="total__sum cx-money">{{gotText}}</text>
+            <text class="total__n">{{gotN}}</text>
           </view>
-          <view a:if="{{answer}}" class="answer"><view class="cx-orb"></view><text class="cx-t cx-grow">{{answer}}</text></view>
-          <text class="cx-link" onTap="onAsk">Спросить ›</text>
         </view>
+
+        <view class="cx-card ask">
+          <view class="cx-row ask__head">
+            <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
+            <text class="ask__title">Спросите книгу подарков</text>
+          </view>
+          <view class="cx-col ask__qs">
+            <block a:for="{{qs}}" a:key="*this">
+              <view class="ask__q {{q === item && answer ? 'ask__q--on' : ''}}" data-q="{{item}}" onTap="onQs"><text class="ask__q-text">{{item}}</text><text class="ask__go">›</text></view>
+            </block>
+          </view>
+          <view a:if="{{answer}}" class="answer"><text class="answer__text">{{answer}}</text></view>
+          <view class="cx-row ask__own">
+            <view class="cx-grow"><input-text size="350" label="Свой вопрос…" value="{{own}}" onInput="onQ" /></view>
+            <view class="ask__send {{own ? 'ask__send--on' : ''}}" onTap="onAsk"><icon icon="up" size="{{18}}" /></view>
+          </view>
+        </view>
+
         <view class="cx-card">
+          <view class="cx-between"><text class="cx-h3">История</text><text class="cx-xs">{{gifts.length}} записей</text></view>
           <block a:for="{{gifts}}" a:key="id">
-            <view class="cx-item gift {{item.hit ? 'gift--hit' : ''}}">
-              <view class="cx-ico {{item.dir === 'got' ? '' : 'cx-ico--coral'}}">{{item.dir === 'got' ? '↓' : '↑'}}</view>
-              <view class="cx-col cx-grow"><text class="cx-h3">{{item.who}} · {{item.occasion}}</text><text class="cx-xs">{{item.date}}</text></view>
-              <text class="cx-h3 cx-money {{item.dir === 'got' ? 'cx-plus' : ''}}">{{item.amountText}}</text>
+            <view class="gift {{item.hit ? 'gift--hit' : ''}}">
+              <view class="cx-ic cx-ic--sm {{item.dir === 'got' ? '' : 'cx-ic--coral'}}"><icon icon="{{item.dir === 'got' ? 'down-1' : 'up-1'}}" size="{{16}}" /></view>
+              <view class="cx-col cx-grow gift__body">
+                <text class="gift__who">{{item.who}}</text>
+                <text class="cx-xs">{{item.occasion}} · {{item.date}}</text>
+              </view>
+              <text class="gift__sum cx-money {{item.dir === 'got' ? 'gift__sum--got' : ''}}">{{item.dir === 'got' ? '+' : '−'}}{{item.amountText}}</text>
             </view>
           </block>
         </view>
       </block>
 
-      <!-- I-11 · доверенность агенту -->
+      <!-- доверенность агенту -->
       <block a:if="{{tab === 1}}">
         <view class="cx-card cx-card--soft">
-          <text class="cx-h3">Доверенность агенту · I-11</text>
-          <text class="cx-s">Что консьерж делает сам и в каких лимитах. Выше лимита — всегда спросит. Каждое срабатывание — в X-Ray.</text>
+          <text class="cx-h3">Доверенность консьержу</text>
+          <text class="cx-s">Что консьерж делает сам и в каких лимитах. Выше лимита — всегда спросит. Каждое срабатывание видно в истории.</text>
         </view>
         <block a:for="{{rules}}" a:key="id">
           <view class="cx-card rule {{item.on ? '' : 'rule--off'}}" style="animation-delay: {{index * 0.05}}s;">
@@ -60,7 +78,7 @@
         </view>
       </block>
 
-      <!-- I-12 · забота о родителях -->
+      <!-- забота о родителях -->
       <block a:if="{{tab === 2}}">
         <view class="cx-card parent">
           <view class="cx-row">
@@ -72,9 +90,9 @@
         <block a:for="{{parentItems}}" a:key="id">
           <view class="cx-card pitem" style="animation-delay: {{index * 0.06}}s;">
             <view class="cx-row">
-              <view class="cx-ico {{item.tone}}">{{item.icon}}</view>
+              <view class="cx-ic cx-ic--sm {{item.tone}}"><icon icon="{{item.icon}}" size="{{16}}" /></view>
               <view class="cx-col cx-grow"><text class="cx-h3">{{item.title}}</text><text class="cx-s">{{item.sub}}</text></view>
-              <text class="cx-h3 cx-money">{{item.amountText}}</text>
+              <text class="cx-h3 cx-money pitem__sum">{{item.amountText}}</text>
             </view>
             <view a:if="{{item.action}}" class="cx-between">
               <text class="cx-tag {{item.done ? '' : 'cx-tag--warn'}}">{{item.done ? 'Оплачено по доверенности' : 'Ждёт оплаты'}}</text>
@@ -84,7 +102,7 @@
         </block>
         <view class="cx-card cx-card--danger alert" onTap="onGuard">
           <view class="cx-row">
-            <text class="alert__icon">🛡</text>
+            <view class="cx-ic cx-ic--coral"><icon icon="shield" size="{{20}}" /></view>
             <view class="cx-col cx-grow">
               <text class="cx-h3">Сигнал: попытка перевода во время звонка</text>
               <text class="cx-s">Мама начала перевод 300 000 ₸ новому получателю. Операция на проверке — откройте, чтобы помочь.</text>

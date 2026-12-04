@@ -1,6 +1,7 @@
 import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import { store } from '../../core/store';
 import { plain, SOURCE_LABEL } from '../../core/engine';
+import { themeCls } from '../../core/theme';
 
 // X-01 · X-Ray последнего события, G-06 источник ответа, G-07 журнал вызовов,
 // G-08 пошаговая анимация. Данные — тот же Run, что видел главный экран.
@@ -16,6 +17,7 @@ const STEP_TITLES: Record<string, string> = {
 BccPage({
   timers: [] as any[],
   data: {
+    th: themeCls(),
     has: false,
     at: '',
     eventId: '',

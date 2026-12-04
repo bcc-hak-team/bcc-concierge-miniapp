@@ -1,6 +1,6 @@
 <page-layout title="Потяну ли?" actionsIsland="{{true}}">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <view class="cx-card verdict verdict--{{tone}}">
         <text class="cx-tag {{tone === 'ok' ? '' : tone === 'warn' ? 'cx-tag--warn' : 'cx-tag--coral'}}">I-13 · по вашим реальным тратам</text>
         <text class="cx-h1">{{verdict}}</text>

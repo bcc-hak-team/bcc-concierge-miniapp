@@ -1,6 +1,6 @@
 <page-layout title="Агент продавца">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <segment-control items="{{tabs}}" selectedId="{{tab}}" onChange="onTab" />
 
       <!-- I-15 · агент для продавца -->

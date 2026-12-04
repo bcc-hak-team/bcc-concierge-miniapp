@@ -1,6 +1,6 @@
 <page-layout title="Матрица и evals" actionsIsland="{{true}}">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <!-- G-08 · evals -->
       <view class="cx-card cx-card--dark evals">
         <view class="cx-between">

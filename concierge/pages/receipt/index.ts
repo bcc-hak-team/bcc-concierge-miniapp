@@ -3,6 +3,7 @@ import { device, isCancelled } from '@shared/api/device';
 import { plain } from '../../core/engine';
 import { store } from '../../core/store';
 import { shareLink } from '../../core/share';
+import { themeCls } from '../../core/theme';
 
 // I-02 · чек и квитанция по фото. OCR на телефоне нет: фото берём настоящее,
 // позиции — демо-распознавание (в проде фото уходит vision-модели на бэкенде).
@@ -33,6 +34,7 @@ BccPage({
   timers: [] as any[],
   owners: {} as Record<string, Record<string, boolean>>,
   data: {
+    th: themeCls(),
     modes: [
       { id: 0, label: 'Разделить счёт' },
       { id: 1, label: 'Квитанция' }

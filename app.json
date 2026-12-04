@@ -1,6 +1,9 @@
 {
   "pages": [
     "concierge/pages/home/index",
+    "concierge/pages/onboarding/index",
+    "concierge/pages/chat/index",
+    "concierge/pages/services/index",
     "pages/index/index",
     "pages/xray/index",
     "demo/home/index",

@@ -1,10 +1,67 @@
 @import '../../core/ui.less';
-.book { gap: 10px; }
-.book__nums { gap: 28px; }
-.book__num { font-size: 24px; font-weight: 800; }
-.answer { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--b-color-object-bg-brand-weak-50); animation: cx-rise 0.3s ease both; }
-.gift { border-radius: 14px; padding-left: 6px; padding-right: 6px; transition: background 0.3s ease; }
-.gift--hit { background: var(--b-color-object-bg-brand-weak-100); }
+// ── два итога ──
+.totals { display: flex; gap: 10px; }
+.total {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--b-color-object-bg-neutral-weak-0);
+  animation: cx-rise 0.35s ease both;
+}
+.total--got { animation-delay: 0.06s; }
+.total__head { gap: 8px; }
+.total__label { font-size: 13px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
+.total__sum { font-size: 22px; letter-spacing: -0.3px; color: var(--b-color-text-neutral-strong-900); white-space: nowrap; }
+.total--got .total__sum { color: var(--b-color-text-success-strong-500); }
+.total__n { font-size: 12px; color: var(--cx-text-2); }
+
+// ── вопрос книге ──
+.ask { gap: 10px; }
+.ask__head { gap: 8px; }
+.ask__title { font-size: 15px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.ask__qs { gap: 8px; }
+.ask__q {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: var(--cx-raise);
+}
+.ask__q:active { transform: scale(0.98); }
+.ask__q--on { background: var(--cx-ai-soft); }
+.ask__q-text { font-size: 14px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
+.ask__go { font-size: 18px; font-weight: 800; color: var(--cx-ai-text); }
+.answer { padding: 12px 14px; border-radius: 14px; border-left: 3px solid var(--cx-ai); background: var(--cx-ai-soft); animation: cx-rise 0.3s ease both; }
+.answer__text { font-size: 14px; line-height: 20px; color: var(--b-color-text-neutral-strong-900); }
+.ask__own { gap: 8px; }
+.ask__send {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cx-text-3);
+  background: var(--cx-raise);
+}
+.ask__send--on { color: var(--b-color-white-solid); background: var(--b-color-object-bg-brand-strong-500); }
+
+// ── история подарков: суммы по правому краю ──
+.gift { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-radius: 14px; transition: background 0.3s ease; }
+.gift--hit { background: var(--cx-ai-soft); }
+.gift__body { gap: 2px; }
+.gift__who { font-size: 14px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
+.gift__sum { flex-shrink: 0; min-width: 96px; text-align: right; font-size: 15px; color: var(--b-color-text-neutral-strong-900); }
+.gift__sum--got { color: var(--b-color-text-success-strong-500); }
+.pitem__sum { flex-shrink: 0; text-align: right; }
 .rule { gap: 8px; transition: opacity 0.3s ease; }
 .rule--off { opacity: 0.5; }
 .toggle { width: 46px; height: 28px; border-radius: 14px; background: var(--b-color-object-bg-neutral-weak-300); position: relative; transition: background 0.25s ease; }
@@ -14,5 +71,4 @@
 .avatar { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--b-color-coral-300), var(--b-color-coral-500)); }
 .avatar__t { font-size: 16px; font-weight: 800; color: var(--b-color-text-ultimate-white); }
 .pitem { gap: 10px; }
-.alert { animation: cx-rise 0.45s ease both, cx-glow 2s ease-in-out 0.5s infinite; }
-.alert__icon { font-size: 26px; }
+.alert { animation: cx-rise 0.45s ease both, cx-glow 1.6s ease-in-out 0.5s 2; }

@@ -1,0 +1,174 @@
+@import '../../core/ui.less';
+
+// Онбординг: каждый слайд — живая мини-иллюстрация фичи. Анимации
+// запускаются, когда слайд становится текущим (.slide--on).
+@spring: cubic-bezier(0.3, 1.3, 0.5, 1);
+@out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+.ob { display: flex; flex-direction: column; height: 100%; background: var(--b-color-object-bg-neutral-weak-50); }
+.ob__top { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px 0; }
+.ob__step { font-size: 13px; font-weight: 700; color: var(--cx-text-2); }
+.ob__skip { font-size: 14px; font-weight: 700; color: var(--b-color-text-brand-strong-500); padding: 4px 0; }
+.ob__swiper { width: 100%; }
+.ob__bottom { display: flex; flex-direction: column; gap: 12px; padding: 8px 20px calc(16px + env(safe-area-inset-bottom)); }
+.ob__later { font-size: 14px; font-weight: 700; text-align: center; color: var(--cx-text-2); padding: 4px 0; }
+.dots { display: flex; justify-content: center; gap: 6px; padding-bottom: 4px; }
+.dotx { width: 6px; height: 6px; border-radius: 3px; background: var(--b-color-object-bg-neutral-weak-300); transition: width 0.3s @spring, background 0.3s ease; }
+.dotx--on { width: 22px; background: var(--b-color-object-bg-brand-strong-500); }
+
+// ── слайд ──
+.slide { display: flex; flex-direction: column; align-items: center; gap: 10px; height: 100%; padding: 16px 24px 0; box-sizing: border-box; }
+.slide__kicker, .slide__title, .slide__text, .legend { opacity: 0; }
+.slide--on .slide__kicker { animation: cx-rise 0.4s @out 0.15s both; }
+.slide--on .slide__title { animation: cx-rise 0.4s @out 0.22s both; }
+.slide--on .slide__text, .slide--on .legend { animation: cx-rise 0.4s @out 0.3s both; }
+.slide__kicker { margin-top: 18px; font-size: 12px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--b-color-text-brand-strong-500); }
+.slide__title { font-size: 24px; font-weight: 800; line-height: 30px; text-align: center; letter-spacing: -0.3px; color: var(--b-color-text-neutral-strong-900); }
+.slide__text { font-size: 15px; line-height: 22px; text-align: center; color: var(--cx-text-2); }
+
+// иллюстрация
+.art {
+  position: relative;
+  width: 100%;
+  height: 230px;
+  border-radius: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow: hidden;
+  background: var(--b-color-object-bg-neutral-weak-0);
+}
+.slide--on .art { animation: art-in 0.5s @spring both; }
+@keyframes art-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+// 1 · привет / 8 · согласие
+.art--hello { background: linear-gradient(160deg, var(--b-color-emerald-500), var(--b-color-emerald-900)); }
+.hello__halo {
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: var(--b-color-object-bg-transparent-ultimate-weak-200);
+}
+.slide--on .hello__halo { animation: cx-ring 2s ease-out infinite; }
+.hello__mark { position: relative; }
+.slide--on .hello__mark { animation: cx-pop 0.5s @spring 0.15s both; }
+.slide--on .hello__mark .aim__star { animation: aim-turn 0.9s cubic-bezier(0.3, 1.3, 0.5, 1) 0.6s 1; }
+.shield { position: relative; font-size: 72px; }
+.slide--on .shield { animation: cx-pop 0.5s @spring 0.2s both; }
+
+// 2 · остров: цикл «точка → шаги → предложение»
+.art--phone { justify-content: flex-start; padding-top: 22px; background: var(--b-color-object-bg-neutral-weak-100); }
+.mini-isle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  background: var(--b-color-object-bg-neutral-weak-0);
+  border: 1px solid var(--b-color-lavender-400);
+  overflow: hidden;
+  width: 150px;
+}
+.slide--on .mini-isle { animation: isle-cycle 6s @spring infinite; }
+.mini-isle__texts { position: relative; flex: 1; height: 18px; }
+.mini-isle__t { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 13px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); opacity: 0; }
+.slide--on .mini-isle__t--0 { animation: t0 6s ease infinite; }
+.slide--on .mini-isle__t--1 { animation: t1 6s ease infinite; }
+.slide--on .mini-isle__t--2 { animation: t2 6s ease infinite; }
+@keyframes isle-cycle {
+  0%, 15% { width: 150px; }
+  25%, 85% { width: 240px; }
+  95%, 100% { width: 150px; }
+}
+@keyframes t0 {
+  0%, 18% { opacity: 1; }
+  24%, 92% { opacity: 0; }
+  98%, 100% { opacity: 1; }
+}
+@keyframes t1 {
+  0%, 22% { opacity: 0; }
+  28%, 48% { opacity: 1; }
+  54%, 100% { opacity: 0; }
+}
+@keyframes t2 {
+  0%, 54% { opacity: 0; }
+  60%, 84% { opacity: 1; }
+  90%, 100% { opacity: 0; }
+}
+.mini-lines { display: flex; flex-direction: column; gap: 8px; width: 70%; margin-top: 30px; }
+.mini-line { height: 12px; border-radius: 6px; background: var(--b-color-object-bg-neutral-weak-200); }
+.mini-line--short { width: 60%; }
+.legend { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.legend__row { display: flex; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--b-color-object-bg-neutral-weak-0); }
+.legend__key { flex-shrink: 0; width: 96px; font-size: 13px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
+.legend__val { font-size: 13px; line-height: 18px; color: var(--b-color-text-neutral-strong-900); }
+
+// 3 · AI-момент
+.art--card { background: var(--b-color-object-bg-brand-weak-50); }
+.mcard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 82%;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--b-color-object-bg-neutral-weak-0);
+  border: 1.5px solid var(--b-color-object-bg-brand-weak-200);
+}
+.mcard__tag { padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.mcard__ms { padding: 3px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; color: var(--cx-text-2); background: var(--b-color-object-bg-neutral-weak-100); }
+.mcard__text { font-size: 15px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.mcard__chip { align-self: flex-start; padding: 4px 9px; border-radius: 9px; font-size: 11px; color: var(--cx-text-2); background: var(--b-color-object-bg-neutral-weak-50); opacity: 0; }
+.slide--on .mcard__chip--1 { animation: cx-slide 0.3s ease 0.5s both; }
+.slide--on .mcard__chip--2 { animation: cx-slide 0.3s ease 0.65s both; }
+.mcard__go { display: flex; justify-content: center; padding: 10px; border-radius: 12px; background: var(--b-color-object-bg-brand-strong-500); }
+.slide--on .mcard__go { animation: cx-glow 1.4s ease-in-out 1s 2; }
+.mcard__go-text { font-size: 13px; font-weight: 800; color: var(--b-color-text-ultimate-white); }
+
+// 4 · промолчать
+.art--quiet { background: var(--b-color-object-bg-neutral-weak-100); }
+.quiet__pill { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 22px; background: var(--b-color-gray-950); }
+.quiet__orb { opacity: 0.7; }
+.quiet__text { font-size: 14px; font-weight: 800; color: var(--b-color-text-ultimate-white); }
+.quiet__why { padding: 6px 12px; border-radius: 12px; font-size: 13px; color: var(--cx-text-2); background: var(--b-color-object-bg-neutral-weak-0); opacity: 0; }
+.slide--on .quiet__why { animation: cx-rise 0.35s ease 0.6s both; }
+
+// 5 · уточнение
+.art--refine { background: var(--b-color-object-bg-brand-weak-50); }
+.say { padding: 12px 16px; border-radius: 18px 18px 6px 18px; background: var(--b-color-object-bg-brand-strong-500); }
+.slide--on .say { animation: cx-rise 0.4s @spring 0.2s both; }
+.say__text { font-size: 14px; font-weight: 700; color: var(--b-color-text-ultimate-white); }
+.sum { display: flex; align-items: center; gap: 12px; }
+.sum__old { font-size: 20px; font-weight: 800; color: var(--cx-text-2); text-decoration: line-through; }
+.sum__arrow { font-size: 18px; color: var(--cx-text-2); }
+.sum__new { font-size: 26px; font-weight: 800; color: var(--b-color-text-brand-strong-500); opacity: 0; }
+.slide--on .sum__new { animation: cx-pop 0.45s @spring 0.8s both; }
+
+// 6 · чат
+.art--chat { align-items: stretch; padding: 52px 16px 16px; box-sizing: border-box; background: var(--b-color-object-bg-neutral-weak-100); gap: 8px; }
+.bub { max-width: 85%; padding: 9px 12px; border-radius: 16px; display: flex; flex-direction: column; gap: 3px; opacity: 0; }
+.bub--me { align-self: flex-end; background: var(--b-color-object-bg-brand-strong-500); border-bottom-right-radius: 5px; }
+.bub--ai { align-self: flex-start; background: var(--b-color-object-bg-neutral-weak-0); border-bottom-left-radius: 5px; }
+.slide--on .bub--me { animation: cx-rise 0.35s @spring 0.2s both; }
+.slide--on .bub--ai { animation: cx-rise 0.35s @spring 0.7s both; }
+.bub__text { font-size: 12px; line-height: 16px; color: var(--b-color-text-neutral-strong-900); }
+.bub--me .bub__text { color: var(--b-color-text-ultimate-white); }
+.bub__step { font-size: 12px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
+.fabmini { position: absolute; left: 14px; top: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 5px; border-radius: 999px; background: var(--b-color-object-bg-neutral-weak-0); border: 1px solid var(--b-color-object-bg-neutral-weak-200); opacity: 0; }
+.slide--on .fabmini { animation: cx-pop 0.4s @spring 1.1s both; }
+.fabmini__text { font-size: 12px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+
+// 7 · ещё
+.art--grid { flex-direction: row; flex-wrap: wrap; align-content: center; gap: 10px; padding: 16px; box-sizing: border-box; background: var(--b-color-object-bg-neutral-weak-100); }
+.gt { width: 30%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0; border-radius: 16px; background: var(--b-color-object-bg-neutral-weak-0); opacity: 0; }
+.slide--on .gt { animation: cx-pop 0.35s @spring both; }
+.gt__emoji { font-size: 24px; }
+.gt__title { font-size: 11px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }

@@ -2,6 +2,7 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import { store } from '../../core/store';
 import type { HistoryItem } from '../../core/store';
 import { plain } from '../../core/engine';
+import { themeCls } from '../../core/theme';
 
 // M-12 · история: что оформлено, что скрыто, где консьерж промолчал.
 
@@ -23,6 +24,7 @@ const FILTER: Record<number, HistoryItem['kind'][]> = {
 BccPage({
   openId: '',
   data: {
+    th: themeCls(),
     tab: 0,
     tabs: [
       { id: 0, label: 'Все' },

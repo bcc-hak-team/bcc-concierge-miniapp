@@ -1,6 +1,6 @@
 <page-layout title="Экономика пилота">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <view class="cx-card cx-card--dark big">
         <text class="cx-w70 cx-xs">Дополнительный доход за месяц (оценка)</text>
         <text class="cx-w big__num cx-money">{{incomeText}}</text>

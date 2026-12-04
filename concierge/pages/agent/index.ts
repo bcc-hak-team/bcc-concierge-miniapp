@@ -4,6 +4,7 @@ import { planFromPhrase, askGiftBook, ruleFromPhrase, suggestKorimdik } from '..
 import type { PlanStep } from '../../core/agent';
 import { store } from '../../core/store';
 import { plain } from '../../core/engine';
+import { themeCls } from '../../core/theme';
 
 // I-01 несколько операций одной фразой → план → одно подтверждение.
 // I-03 смешанный язык (RU/KK/шала). I-06 көрімдік с уточнением получателя.
@@ -27,6 +28,7 @@ BccPage({
   timers: [] as any[],
   seq: 0,
   data: {
+    th: themeCls(),
     examples: EXAMPLES,
     messages: [{ id: 0, me: false, text: 'Сәлем! Скажите, что сделать — разложу на шаги и покажу итог до списания.' }] as { id: number; me: boolean; text: string }[],
     thinking: false,

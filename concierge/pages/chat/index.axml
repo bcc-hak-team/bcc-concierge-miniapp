@@ -1,0 +1,112 @@
+<page-layout title="AI-помощник" noPadding="{{true}}" scrollable="{{false}}">
+  <block slot-scope="layoutProps">
+    <view class="chat cx-root {{th}}">
+
+      <!-- переписка -->
+      <scroll-view scroll-y="{{true}}" class="chat__list" scroll-into-view="{{anchor}}" scroll-with-animation="{{true}}">
+        <view class="chat__inner">
+          <block a:for="{{messages}}" a:key="id">
+            <view id="m{{item.id}}" class="msg {{item.me ? 'msg--me' : 'msg--ai'}}">
+              <view a:if="{{!item.me && item.intro}}" class="cx-row msg__who">
+                <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
+                <text class="msg__who-text">{{item.introTitle}}</text>
+              </view>
+              <text class="msg__text">{{item.text}}</text>
+              <view a:if="{{item.intro && suggest.length && !asked}}" class="cx-col sugg">
+                <block a:for="{{suggest}}" a:for-item="sg" a:key="id">
+                  <view class="sugg__item" style="animation-delay: {{0.15 + index * 0.06}}s;" data-id="{{sg.id}}" onTap="onSuggest">
+                    <text class="sugg__text">{{sg.label}}</text>
+                    <text class="sugg__go">›</text>
+                  </view>
+                </block>
+              </view>
+
+              <!-- карточка продукта -->
+              <view a:if="{{item.card}}" class="pcard">
+                <view class="cx-between">
+                  <text class="pcard__title">{{item.card.title}}</text>
+                  <text class="pcard__badge">{{item.card.badge}}</text>
+                </view>
+                <text class="pcard__text">{{item.card.text}}</text>
+                <text class="pcard__gain">{{item.card.gain}}</text>
+                <view class="pcard__cta" data-url="{{item.card.url}}" data-title="{{item.card.title}}" data-msg="{{item.id}}" onTap="onCardCta"><text class="pcard__cta-text">{{item.card.cta}}</text></view>
+                <text class="pcard__note">{{item.card.move ? 'Перевод между своими счетами · подтверждение на экране' : 'Условия — демо, не оферта банка'}}</text>
+              </view>
+
+              <!-- перевод между своими счетами -->
+              <view a:if="{{item.mv}}" class="mv">
+                <view class="mv__row"><text class="mv__label">Откуда</text><text class="mv__name">{{item.mv.fromName}}</text><text class="mv__after">→ {{item.mv.fromAfter}}</text></view>
+                <view class="mv__arrow"><text class="mv__arrow-text">⇣ {{item.mv.amountText}}</text></view>
+                <view class="mv__row"><text class="mv__label">Куда</text><text class="mv__name">{{item.mv.toName}}</text><text class="mv__after mv__after--plus">→ {{item.mv.toAfter}}</text></view>
+                <view a:if="{{!item.mv.done}}" class="pcard__cta" data-msg="{{item.id}}" onTap="onMoveAsk"><text class="pcard__cta-text">Перевести {{item.mv.amountText}}</text></view>
+                <text a:if="{{item.mv.done}}" class="plan__done">✓ Переведено</text>
+                <text a:if="{{item.mv.error}}" class="plan__blocked">{{item.mv.error}}</text>
+              </view>
+
+              <!-- список счетов -->
+              <view a:if="{{item.accs}}" class="accs">
+                <block a:for="{{item.accs}}" a:for-item="ac" a:key="id">
+                  <view class="acc">
+                    <view class="acc__pic acc__pic--{{ac.tone}}"><text class="acc__last">{{ac.last}}</text></view>
+                    <view class="cx-col cx-grow acc__body"><text class="acc__name">{{ac.name}}</text><text class="acc__kind">{{ac.kind}}{{ac.rate ? ' · ' + ac.rate : ''}}</text></view>
+                    <text class="acc__sum">{{ac.sumText}}</text>
+                  </view>
+                </block>
+              </view>
+
+              <!-- план операций (I-01) -->
+              <view a:if="{{item.steps}}" class="plan">
+                <block a:for="{{item.steps}}" a:for-item="st" a:key="id">
+                  <view class="pstep pstep--{{st.state}}">
+                    <view class="pstep__ico"><text class="pstep__glyph">{{st.state === 'done' ? '✓' : st.icon}}</text></view>
+                    <view class="cx-col cx-grow pstep__body">
+                      <text class="pstep__title">{{st.title}}</text>
+                      <text class="pstep__detail">{{st.detail}}</text>
+                      <text a:if="{{st.rule}}" class="pstep__rule">по доверенности: {{st.rule}}</text>
+                      <view a:if="{{st.choose}}" class="cx-wrap pstep__choose">
+                        <block a:for="{{st.choose.options}}" a:for-item="opt" a:key="*this">
+                          <view class="cx-chip {{st.picked === opt ? 'cx-chip--on' : ''}}" data-msg="{{item.id}}" data-step="{{st.id}}" data-opt="{{opt}}" onTap="onPick">{{opt}}</view>
+                        </block>
+                      </view>
+                    </view>
+                    <text class="pstep__sum">{{st.amountText}}</text>
+                  </view>
+                </block>
+                <view class="cx-between plan__total"><text class="cx-s">Всего</text><text class="plan__sum">{{item.totalText}}</text></view>
+                <text a:if="{{item.blocked}}" class="plan__blocked">{{item.blocked}}</text>
+                <view a:if="{{!item.executed}}" class="pcard__cta {{item.blocked || executing ? 'pcard__cta--off' : ''}}" data-msg="{{item.id}}" onTap="onAskConfirm"><text class="pcard__cta-text">Подтвердить · {{item.totalText}}</text></view>
+                <text a:if="{{item.executed}}" class="plan__done">✓ Выполнено. Демо: деньги не списаны, запросы на оплату тестовые.</text>
+              </view>
+
+              <text a:if="{{!item.me && item.tag && !item.intro}}" class="msg__tag">{{item.tag}}</text>
+            </view>
+          </block>
+          <view a:if="{{thinking}}" id="typing" class="msg msg--ai msg--typing">
+            <view class="cx-dots"><view class="cx-dot"></view><view class="cx-dot"></view><view class="cx-dot"></view></view>
+          </view>
+          <view id="end" class="chat__end"></view>
+        </view>
+      </scroll-view>
+
+      <!-- ещё действия: раскрываются над полем, не занимая его ширину -->
+      <scroll-view a:if="{{moreOpen}}" scroll-x="{{true}}" class="more">
+        <view class="more__row">
+          <block a:for="{{more}}" a:key="id">
+            <view class="more__item" data-id="{{item.id}}" onTap="onMore"><icon icon="{{item.icon}}" size="{{16}}" /><text class="more__text">{{item.label}}</text></view>
+          </block>
+        </view>
+      </scroll-view>
+
+      <!-- строка ввода -->
+      <view class="chat__bar">
+        <view class="bar__plus {{moreOpen ? 'bar__plus--on' : ''}}" onTap="onMoreToggle"><icon icon="plus" size="{{20}}" /></view>
+        <view class="cx-grow bar__field"><input-text size="350" label="Спросить помощника…" value="{{draft}}" onInput="onDraft" /></view>
+        <view class="bar__mic {{listening ? 'bar__mic--on' : ''}}" onTap="onMic"><icon icon="microphone" size="{{20}}" /></view>
+        <view class="bar__send {{draft ? 'bar__send--on' : ''}}" onTap="onSend"><icon icon="up" size="{{20}}" /></view>
+      </view>
+    </view>
+  </block>
+</page-layout>
+
+<modal isOpen="{{confirmOpen}}" status="none" title="{{confirmTitle}}" description="{{confirmText}}" primaryAction="{{ { title: 'Подтвердить', disabled: false, loading: false } }}" onPrimaryAction="onYes" tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}" onTertiaryAction="onNo" onClose="onNo" />
+<snackbar />

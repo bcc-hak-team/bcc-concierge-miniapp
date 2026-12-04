@@ -6,7 +6,7 @@
 import BccApp from '@bcc/bcc-design-miniapp/src/core/plugins/appWrapper';
 import { themePluginV2 } from '@bcc/bcc-design-miniapp/src/core/plugins/themePlugin';
 
-import { LIGHT_THEME, hostThemePlugin } from '@shared/api/theme';
+import { DARK_THEME, hostThemePlugin } from '@shared/api/theme';
 import { fontsPlugin } from '@shared/api/fonts';
 import { mocksPlugin } from '@shared/api/mocks';
 
@@ -15,8 +15,8 @@ BccApp(
     globalData: {}
   },
   [
-    // Стартовая тема — светлая; тема супераппа (mpaasTheme) приходит следом.
-    themePluginV2(LIGHT_THEME),
+    // Стартовая тема для демо — тёмная. Тему супераппа (mpaasTheme) см. DEMO_THEME в theme.ts.
+    themePluginV2(DARK_THEME),
     hostThemePlugin,
     fontsPlugin,
     // Рубильник моков запросов MTK из хранилища (экран «Мосты платформы»).

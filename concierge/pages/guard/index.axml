@@ -1,12 +1,13 @@
 <page-layout title="Проверка операции">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <view class="cx-card shield shield--{{status}}">
         <view class="shield__halo"></view>
         <view class="shield__icon"><text class="shield__glyph">{{status === 'held' ? '🛡' : status === 'blocked' ? '✋' : '✓'}}</text></view>
         <text class="cx-h2 center">{{statusTitle}}</text>
         <text class="cx-s center">{{statusText}}</text>
         <text class="cx-tag cx-tag--gray">статус от риск-сервиса (симулятор): {{statusCode}}</text>
+        <text class="cx-xs center">{{trigger}}</text>
       </view>
 
       <view class="cx-card">
@@ -46,7 +47,7 @@
         <text a:if="{{!notified}}" class="cx-link" onTap="onNotify">Сообщить ему(ей) ›</text>
         <text a:else class="cx-tag">✓ уведомление отправлено</text>
       </view>
-      <text class="cx-link" onTap="onRestart">↺ Новое событие риск-сервиса</text>
+      <text a:if="{{status !== 'held'}}" class="cx-link" onTap="onDone">← На главную</text>
     </view>
   </block>
 </page-layout>

@@ -1,6 +1,6 @@
 <page-layout title="Чек по фото" actionsIsland="{{true}}">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <segment-control items="{{modes}}" selectedId="{{mode}}" onChange="onMode" />
 
       <view a:if="{{stage === 'start'}}" class="cx-card scan" onTap="onShoot">

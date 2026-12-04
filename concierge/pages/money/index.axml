@@ -1,6 +1,6 @@
 <page-layout title="Деньги под контролем">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <view class="cx-card cx-card--dark saved">
         <text class="cx-w70 cx-xs">Консьерж сэкономил и сохранил вам</text>
         <text class="cx-w saved__num cx-money">{{savedText}}</text>

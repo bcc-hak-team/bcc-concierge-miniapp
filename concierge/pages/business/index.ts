@@ -2,6 +2,7 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { plain, dayMonth, addDays } from '../../core/engine';
 import { store } from '../../core/store';
+import { themeCls } from '../../core/theme';
 
 // I-15 агент продавца (выручка, повтор заказа, должники, факторинг),
 // S-06 свободный остаток (доступная часть, срок, доход; размещение — отдельное подтверждение),
@@ -33,6 +34,7 @@ BccPage({
     { id: 'x3', name: 'Коворкинг Hub', amount: 96000, days: 21, stage: 2 }
   ],
   data: {
+    th: themeCls(),
     tab: 0,
     tabs: [
       { id: 0, label: 'Продажи' },

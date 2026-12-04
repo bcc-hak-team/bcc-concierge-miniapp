@@ -1,6 +1,6 @@
 <page-layout title="Подсказки">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <view class="cx-card cx-card--dark">
         <view class="cx-row">
           <view class="cx-orb cx-orb--busy"></view>

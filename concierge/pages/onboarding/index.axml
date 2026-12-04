@@ -1,0 +1,156 @@
+<page-layout title="Знакомство" noPadding="{{true}}" scrollable="{{false}}">
+  <block slot-scope="layoutProps">
+    <view class="ob cx-root {{th}}">
+      <view class="ob__top">
+        <text class="ob__step">{{current + 1}} / {{total}}</text>
+        <text a:if="{{current < total - 1}}" class="ob__skip" onTap="onSkip">Пропустить</text>
+      </view>
+
+      <swiper class="ob__swiper" style="height: {{swiperH}}px;" current="{{current}}" duration="{{350}}" onChange="onChange">
+
+        <!-- 1 · привет -->
+        <swiper-item>
+          <view class="slide {{current === 0 ? 'slide--on' : ''}}">
+            <view class="art art--hello">
+              <view class="hello__halo"></view>
+              <view class="aim aim--lg hello__mark"><view class="aim__star"></view><view class="aim__dot"></view></view>
+            </view>
+            <text class="slide__kicker">AI-консьерж BCC</text>
+            <text class="slide__title">Подсказываю к месту — решаете вы</text>
+            <text class="slide__text">Я вижу события в ваших операциях и предлагаю следующий шаг, только когда есть факты. Покажу за минуту, как это устроено.</text>
+          </view>
+        </swiper-item>
+
+        <!-- 2 · кружок наверху -->
+        <swiper-item>
+          <view class="slide {{current === 1 ? 'slide--on' : ''}}">
+            <view class="art art--phone">
+              <view class="mini-isle">
+                <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
+                <view class="mini-isle__texts">
+                  <text class="mini-isle__t mini-isle__t--0">AI-консьерж</text>
+                  <text class="mini-isle__t mini-isle__t--1">Смотрю операцию…</text>
+                  <text class="mini-isle__t mini-isle__t--2">К поездке в Стамбул ›</text>
+                </view>
+              </view>
+              <view class="mini-lines"><view class="mini-line"></view><view class="mini-line mini-line--short"></view></view>
+            </view>
+            <text class="slide__kicker">Капсула вверху экрана</text>
+            <text class="slide__title">Вход в консьержа — один</text>
+            <view class="legend">
+              <view class="legend__row"><text class="legend__key">В покое</text><text class="legend__val">знак не двигается; нажмите — откроется помощник</text></view>
+              <view class="legend__row"><text class="legend__key">Ожил</text><text class="legend__val">пришла операция — разбираю её</text></view>
+              <view class="legend__row"><text class="legend__key">Раскрылась</text><text class="legend__val">есть предложение — нажмите, откроется карточка</text></view>
+            </view>
+          </view>
+        </swiper-item>
+
+        <!-- 3 · AI-момент -->
+        <swiper-item>
+          <view class="slide {{current === 2 ? 'slide--on' : ''}}">
+            <view class="art art--card">
+              <view class="mcard">
+                <view class="cx-row"><text class="mcard__tag">✨ AI-МОМЕНТ</text><text class="mcard__ms">2 МС</text></view>
+                <text class="mcard__text">Вижу перелёт в Стамбул</text>
+                <text class="mcard__chip mcard__chip--1">✓ Авиакомпания · MCC 4511</text>
+                <text class="mcard__chip mcard__chip--2">✓ ALA → IST, 2 пассажира</text>
+                <view class="mcard__go"><text class="mcard__go-text">Посмотреть · 3 из 3</text></view>
+              </view>
+            </view>
+            <text class="slide__kicker">AI-момент</text>
+            <text class="slide__title">Один тап вместо трёх приложений</text>
+            <text class="slide__text">Купили билеты — соберу страховку и связь в стране. «3 из 3 фактов» — сколько условий совпало. Без вашего подтверждения ничего не списывается.</text>
+          </view>
+        </swiper-item>
+
+        <!-- 4 · право промолчать -->
+        <swiper-item>
+          <view class="slide {{current === 3 ? 'slide--on' : ''}}">
+            <view class="art art--quiet">
+              <view class="quiet__pill"><view class="aim aim--sm quiet__orb"><view class="aim__star"></view><view class="aim__dot"></view></view><text class="quiet__text">Промолчал — почему?</text></view>
+              <text class="quiet__why">Нет квитанции: неизвестен маршрут</text>
+            </view>
+            <text class="slide__kicker">Право промолчать</text>
+            <text class="slide__title">Нет фактов — нет подсказки</text>
+            <text class="slide__text">Если не хватает данных или нет согласия, я молчу и честно говорю, чего не хватило. Не чаще двух раз в неделю. Любую подсказку можно скрыть навсегда.</text>
+          </view>
+        </swiper-item>
+
+        <!-- 5 · уточнение -->
+        <swiper-item>
+          <view class="slide {{current === 4 ? 'slide--on' : ''}}">
+            <view class="art art--refine">
+              <view class="say"><text class="say__text">полис уже есть, оставь интернет</text></view>
+              <view class="sum">
+                <text class="sum__old">9 990 ₸</text>
+                <text class="sum__arrow">→</text>
+                <text class="sum__new">4 990 ₸</text>
+              </view>
+            </view>
+            <text class="slide__kicker">Уточнение</text>
+            <text class="slide__title">Скажите своими словами</text>
+            <text class="slide__text">Понимаю русский, қазақша и шала-казахский, можно голосом. Состав и итог пересчитаются сразу.</text>
+          </view>
+        </swiper-item>
+
+        <!-- 6 · AI-помощник -->
+        <swiper-item>
+          <view class="slide {{current === 5 ? 'slide--on' : ''}}">
+            <view class="art art--chat">
+              <view class="bub bub--me"><text class="bub__text">Мамаға елу мың скинь, и коммуналку оплати</text></view>
+              <view class="bub bub--ai">
+                <text class="bub__text">Разложил на 2 шага:</text>
+                <text class="bub__step">↗ Маме — 50 000 ₸</text>
+                <text class="bub__step">💡 Коммуналка — 24 300 ₸</text>
+              </view>
+              <view class="fabmini"><view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view><text class="fabmini__text">AI-консьерж</text></view>
+            </view>
+            <text class="slide__kicker">Нажмите на капсулу</text>
+            <text class="slide__title">AI-помощник</text>
+            <text class="slide__text">Переводы между картами, счетами и депозитами, несколько дел одной фразой, продукты по профилю. Одно подтверждение на весь план.</text>
+          </view>
+        </swiper-item>
+
+        <!-- 7 · ещё -->
+        <swiper-item>
+          <view class="slide {{current === 6 ? 'slide--on' : ''}}">
+            <view class="art art--grid">
+              <block a:for="{{more}}" a:key="id">
+                <view class="gt" style="animation-delay: {{index * 0.07}}s;"><text class="gt__emoji">{{item.emoji}}</text><text class="gt__title">{{item.title}}</text></view>
+              </block>
+            </view>
+            <text class="slide__kicker">И ещё</text>
+            <text class="slide__title">Консьерж во всём приложении</text>
+            <text class="slide__text">Той-касса, семья и доверенность, «потяну ли», чек по фото, касса бизнеса — раздел «Сервисы». Антифрод включать не нужно: при подозрительном переводе он срабатывает сам.</text>
+          </view>
+        </swiper-item>
+
+        <!-- 8 · согласие (M-10) -->
+        <swiper-item>
+          <view class="slide {{current === 7 ? 'slide--on' : ''}}">
+            <view class="art art--hello">
+              <view class="hello__halo"></view>
+              <text class="shield">🛡</text>
+            </view>
+            <text class="slide__kicker">Последний шаг</text>
+            <text class="slide__title">Можно подсказывать?</text>
+            <text class="slide__text">Смотрю только операции в BCC. Реквизиты маскирую до отправки в модель. Отключить или выбрать темы — в «Подсказках».</text>
+          </view>
+        </swiper-item>
+      </swiper>
+
+      <view class="ob__bottom">
+        <view class="dots">
+          <block a:for="{{dots}}" a:key="*this">
+            <view class="dotx {{index === current ? 'dotx--on' : ''}}"></view>
+          </block>
+        </view>
+        <button-accent a:if="{{current < total - 1}}" size="600" fill="{{true}}" onTap="onNext">Далее</button-accent>
+        <block a:else>
+          <button-accent size="600" fill="{{true}}" onTap="onAllow">Разрешить подсказки</button-accent>
+          <text class="ob__later" onTap="onLater">Позже</text>
+        </block>
+      </view>
+    </view>
+  </block>
+</page-layout>

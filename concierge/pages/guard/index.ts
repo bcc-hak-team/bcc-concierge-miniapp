@@ -2,21 +2,19 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { plain } from '../../core/engine';
 import { store } from '../../core/store';
+import { personaById } from '../../core/data';
+import { fraudCheck, scamTransfer } from '../../core/fraud';
+import type { FraudCase } from '../../core/fraud';
+import { themeCls } from '../../core/theme';
 
-// S-05 · антифрод-ангел. Событие приходит от отдельного риск-сервиса (здесь — симулятор).
-// Экран показывает только статус, который вернул симулятор, и признаки соцнженерии.
-// «Это я / Это не я» → новый статус от того же симулятора. I-12: сигнал доверенному лицу.
+// S-05 · антифрод-ангел. Экран открывается сам, когда сработал триггер:
+// подозрительный перевод на главной, в плане из чата или сигнал от мамы (I-12).
+// Решение («удержать») — от риск-сервиса (здесь его симулятор, core/fraud.ts);
+// экран показывает признаки и передаёт ответ клиента обратно.
 
 type Status = 'held' | 'released' | 'blocked';
 
-const SIGNALS = [
-  { id: 's1', w: 35, title: 'Новый получатель', hint: 'Раньше переводов ему не было' },
-  { id: 's2', w: 25, title: 'Сумма в 6 раз выше обычной', hint: 'Средний перевод — 80 000 ₸' },
-  { id: 's3', w: 20, title: 'Перевод во время звонка', hint: 'Входящий 7 минут с незнакомого номера' },
-  { id: 's4', w: 12, title: 'В комментарии «безопасный счёт»', hint: 'Типичная фраза мошенников' }
-];
-
-// Симулятор риск-сервиса: отдаёт статус, экран его не придумывает.
+// Ответ риск-сервиса на «Это я / Это не я».
 const riskService = {
   decide(answer: 'me' | 'not_me'): { code: string; status: Status } {
     return answer === 'me' ? { code: 'RELEASED_BY_CLIENT', status: 'released' } : { code: 'CANCELLED_CARD_LOCKED', status: 'blocked' };
@@ -25,12 +23,14 @@ const riskService = {
 
 BccPage({
   timers: [] as any[],
-  who: '',
+  fc: null as FraudCase | null,
   data: {
+    th: themeCls(),
     status: 'held' as Status,
     statusCode: 'ON_HOLD',
     statusTitle: '',
     statusText: '',
+    trigger: '',
     op: { title: '', sub: '', amountText: '' },
     risk: 0,
     riskDeg: 0,
@@ -39,32 +39,38 @@ BccPage({
     notified: false
   },
   onLoad(q: any) {
-    this.who = (q && q.who) || '';
+    const who = (q && q.who) || '';
+    // Сигнал от мамы — свой случай; иначе берём тот, что положил триггер.
+    const fc = who === 'mom' ? fraudCheck(scamTransfer('mom')) : store.fraud() || fraudCheck(scamTransfer('self'));
+    this.fc = fc;
     this.start();
   },
   onUnload() {
     this.timers.forEach((t) => clearTimeout(t));
   },
   start() {
-    const mom = this.who === 'mom';
-    const amount = mom ? 300000 : 480000;
+    const fc = this.fc as FraudCase;
+    const e = fc.event;
+    const mom = e.owner === 'mom';
+    const where = e.source === 'chat' ? 'план из чата' : mom ? 'профиль мамы' : 'перевод с главной';
     this.setData({
       status: 'held',
-      statusCode: 'ON_HOLD',
+      statusCode: fc.code,
       statusTitle: 'Операция на удержании',
-      statusText: 'Деньги не ушли. Подтвердите, что это вы.',
-      op: { title: 'Перевод: Ахметов Р.', sub: 'Карта другого банка •• 9921 · ' + (mom ? 'из профиля мамы' : 'сейчас'), amountText: plain(amount) },
+      statusText: 'Деньги не ушли. Сработал антифрод: риск ' + fc.score + ' из 100.',
+      trigger: 'Триггер: ' + where + ' · порог удержания 60',
+      op: { title: 'Перевод: ' + e.payee, sub: e.channel + (mom ? ' · из профиля мамы' : ''), amountText: plain(e.amount) },
       trusted: mom ? 'Вы — для мамы, Гульнары' : 'Сестра · Динара (по вашему выбору)',
       notified: false,
       risk: 0,
       riskDeg: 0,
-      signals: SIGNALS.map((s) => ({ ...s, shown: false }))
+      signals: fc.signals.map((s) => ({ ...s, shown: false }))
     });
     let acc = 0;
-    SIGNALS.forEach((s, i) => {
+    fc.signals.forEach((s, i) => {
       this.timers.push(
         setTimeout(() => {
-          acc += s.w;
+          acc = Math.min(100, acc + s.w);
           this.setData({ signals: this.data.signals.map((x, j) => (j <= i ? { ...x, shown: true } : x)), risk: acc, riskDeg: Math.round((acc / 100) * 360) });
         }, 300 + i * 350)
       );
@@ -74,13 +80,20 @@ BccPage({
   apply(answer: 'me' | 'not_me') {
     const r = riskService.decide(answer);
     const blocked = r.status === 'blocked';
+    const fc = this.fc as FraudCase;
     this.setData({
       status: r.status,
       statusCode: r.code,
       statusTitle: blocked ? 'Перевод отменён' : 'Перевод проведён',
-      statusText: blocked ? 'Карта временно заблокирована. Перевыпуск — бесплатно, в приложении.' : 'Спасибо! Похожие переводы этому получателю больше не остановим.'
+      statusText: blocked ? 'Деньги остались у вас. Карта временно заблокирована, перевыпуск — бесплатно.' : 'Спасибо! Похожие переводы этому получателю больше не остановим.'
     });
-    store.addHistory({ mode: 'b2c', kind: blocked ? 'hidden' : 'done', title: blocked ? 'Антифрод: перевод отменён' : 'Антифрод: подтверждено клиентом', lines: [r.code], amount: 0 });
+    // Проведённый перевод с главной списывается только сейчас — после ответа клиента.
+    if (!blocked && fc.event.source === 'home' && fc.event.owner === 'self') {
+      const p = personaById(store.personaId('b2c'));
+      store.charge(p.id, { id: fc.event.id, title: 'Перевод: ' + fc.event.payee, subtitle: 'Подтверждено вами после проверки', amount: -fc.event.amount, icon: '→' });
+    }
+    store.setFraud(null);
+    store.addHistory({ mode: 'b2c', kind: blocked ? 'hidden' : 'done', title: blocked ? 'Антифрод: перевод отменён' : 'Антифрод: подтверждено клиентом', lines: [r.code, 'риск ' + fc.score], amount: blocked ? 0 : fc.event.amount });
   },
   onNotMe() {
     this.apply('not_me');
@@ -92,8 +105,7 @@ BccPage({
     this.setData({ notified: true });
     snackbar.showSuccess('Доверенное лицо получит пуш (демо)');
   },
-  onRestart() {
-    this.timers.forEach((t) => clearTimeout(t));
-    this.start();
+  onDone() {
+    my.navigateBack();
   }
 });

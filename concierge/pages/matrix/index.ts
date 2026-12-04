@@ -2,6 +2,7 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import { detect, plain } from '../../core/engine';
 import type { PaymentEvent, Prefs } from '../../core/engine';
 import { EVALS } from '../../core/data';
+import { themeCls } from '../../core/theme';
 
 // X-04 · матрица сценариев: поиск по режиму и типу операции, статусы
 // «Можно запустить» и «Идея»; запуск отдаёт событие в тот же детектор.
@@ -43,6 +44,7 @@ BccPage({
   timers: [] as any[],
   verdicts: {} as Record<string, { text: string; show: boolean; reason: string }>,
   data: {
+    th: themeCls(),
     modeTab: 0,
     modeTabs: [
       { id: 0, label: 'Все' },

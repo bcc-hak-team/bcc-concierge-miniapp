@@ -102,6 +102,7 @@ export interface SimToggles {
   receipt: boolean; // S-01 / S-02
   arrival: boolean; // S-04
   expected: boolean; // S-03, вторая ветка
+  scam?: boolean; // S-05: перевод мошеннику — антифрод срабатывает сам
 }
 
 export function simTitle(p: Persona): { title: string; subtitle: string; amount: number } {

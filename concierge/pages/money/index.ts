@@ -3,6 +3,7 @@ import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { plain } from '../../core/engine';
 import { store } from '../../core/store';
 import { device } from '@shared/api/device';
+import { themeCls } from '../../core/theme';
 
 // I-04 оффер под цель (копилка → депозит до даты / автокопилка, фиксация курса),
 // I-05 автоплатёж по привычке, I-14 AI-переговорщик (подписки, chargeback, отсрочка).
@@ -32,6 +33,7 @@ BccPage({
     { id: 's3', icon: 'F', title: 'FitPass', why: '1 визит за 2 месяца', price: 19900, state: 'idle' }
   ],
   data: {
+    th: themeCls(),
     tab: 0,
     tabs: [
       { id: 0, label: 'Цели' },

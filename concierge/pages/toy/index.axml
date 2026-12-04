@@ -1,6 +1,6 @@
 <page-layout title="Той-касса" actionsIsland="{{true}}">
   <block slot-scope="layoutProps">
-    <view class="cx">
+    <view class="cx {{th}}">
       <view class="cx-hero toy-hero">
         <view class="cx-hero__blob"></view>
         <view class="cx-hero__blob2"></view>

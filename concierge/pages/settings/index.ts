@@ -2,12 +2,14 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { store } from '../../core/store';
 import { env } from '@shared/api/env';
+import { themeCls } from '../../core/theme';
 
 // M-08 управление подсказками, M-10 согласие/категории/частота, M-11 язык,
 // G-06 переключатель live/demo. switch.onChange — без аргументов: значение берём из стора.
 
 BccPage({
   data: {
+    th: themeCls(),
     consent: false,
     hintsOn: true,
     travelOn: true,

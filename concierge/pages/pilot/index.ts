@@ -1,6 +1,7 @@
 import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import { store } from '../../core/store';
 import { plain, signed } from '../../core/engine';
+import { themeCls } from '../../core/theme';
 
 // X-02 · экономика пилота: клиенты × (конв. теста − конв. контроля) × маржа − расходы.
 // X-03 · метрики ценности из счётчиков стора с явным знаменателем.
@@ -13,6 +14,7 @@ function short(n: number): string {
 
 BccPage({
   data: {
+    th: themeCls(),
     eligible: 120000,
     convTest: 9,
     convCtrl: 3,

@@ -3,14 +3,16 @@ import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { GIFTS, askGiftBook, ruleFromPhrase } from '../../core/agent';
 import { store } from '../../core/store';
 import { plain } from '../../core/engine';
+import { themeCls } from '../../core/theme';
 
 // I-09 книга подарков (вопрос словами), I-11 правила доверенности, I-12 забота о родителях.
+// Коды фич — только в коде: в интерфейсе клиента их нет.
 
 const PARENT = [
-  { id: 'u', icon: '⌂', tone: '', title: 'Коммунальные · декабрь', sub: 'Алматы Энергосбыт, Алматы Су', amount: 18600, action: 'Оплатить по доверенности' },
-  { id: 'm', icon: '☎', tone: '', title: 'Мобильная связь', sub: 'Beeline · автоплатёж', amount: 3990, action: '' },
-  { id: 'p', icon: '₸', tone: 'cx-ico--dark', title: 'Пенсия поступила', sub: '3 декабря · ЕНПФ', amount: 142000, action: '' },
-  { id: 'd', icon: '✚', tone: 'cx-ico--coral', title: 'Аптека', sub: 'Рецепт по ОСМС · дополнительно', amount: 6400, action: 'Оплатить по доверенности' }
+  { id: 'u', icon: 'communal', tone: '', title: 'Коммунальные · декабрь', sub: 'Алматы Энергосбыт, Алматы Су', amount: 18600, action: 'Оплатить по доверенности' },
+  { id: 'm', icon: 'phone', tone: 'cx-ic--neutral', title: 'Мобильная связь', sub: 'Beeline · автоплатёж', amount: 3990, action: '' },
+  { id: 'p', icon: 'kzt', tone: 'cx-ic--neutral', title: 'Пенсия поступила', sub: '3 декабря · ЕНПФ', amount: 142000, action: '' },
+  { id: 'd', icon: 'pharmacy', tone: 'cx-ic--coral', title: 'Аптека', sub: 'Рецепт по ОСМС · дополнительно', amount: 6400, action: 'Оплатить по доверенности' }
 ];
 
 BccPage({
@@ -23,10 +25,14 @@ BccPage({
       { id: 1, label: 'Доверенность' },
       { id: 2, label: 'Родители' }
     ],
+    th: themeCls(),
     gaveText: '',
     gotText: '',
+    gaveN: '',
+    gotN: '',
     q: '',
-    qs: ['Сколько мы дарили Ерлану на свадьбу?', 'Что нам подарила Сауле?', 'Сколько дарили Динаре?'],
+    own: '',
+    qs: ['Сколько мы дарили Ерлану?', 'Что нам подарила тётя Сауле?', 'Сколько дарили Динаре на той?'],
     answer: '',
     gifts: [] as any[],
     rules: [] as any[],
@@ -41,14 +47,19 @@ BccPage({
     if (q && q.tab) this.setData({ tab: Number(q.tab) || 0 });
   },
   onShow() {
+    this.setData({ th: themeCls() });
     this.render();
   },
   render() {
     const gave = GIFTS.filter((g) => g.dir === 'gave').reduce((s, g) => s + g.amount, 0);
     const got = GIFTS.filter((g) => g.dir === 'got').reduce((s, g) => s + g.amount, 0);
+    const nGave = GIFTS.filter((g) => g.dir === 'gave').length;
+    const nGot = GIFTS.filter((g) => g.dir === 'got').length;
     this.setData({
       gaveText: plain(gave),
       gotText: plain(got),
+      gaveN: nGave + ' ' + (nGave === 1 ? 'подарок' : nGave < 5 ? 'подарка' : 'подарков'),
+      gotN: nGot + ' ' + (nGot === 1 ? 'подарок' : nGot < 5 ? 'подарка' : 'подарков'),
       gifts: GIFTS.map((g) => ({ ...g, amountText: plain(g.amount), hit: this.hit.indexOf(g.id) >= 0 })),
       rules: store.rules().map((r) => ({ ...r, limitText: plain(r.limit) })),
       parentItems: PARENT.map((p) => ({ ...p, amountText: plain(p.amount), done: !!this.paid[p.id] }))
@@ -58,15 +69,21 @@ BccPage({
     this.setData({ tab: id });
   },
   onQ(v: string) {
-    this.setData({ q: v });
+    this.setData({ own: v });
   },
+  // Готовый вопрос — одним тапом, без ввода.
   onQs(e: any) {
-    this.setData({ q: e.currentTarget.dataset.q });
-    this.onAsk();
+    this.ask(e.currentTarget.dataset.q);
   },
   onAsk() {
-    if (!this.data.q.trim()) return;
-    const r = askGiftBook(this.data.q);
+    const t = (this.data.own || '').trim();
+    if (!t) return;
+    this.setData({ own: '' });
+    this.ask(t);
+  },
+  ask(text: string) {
+    this.setData({ q: text });
+    const r = askGiftBook(text);
     this.hit = r.hits.map((h) => h.id).join(',');
     this.setData({ answer: r.answer });
     this.render();

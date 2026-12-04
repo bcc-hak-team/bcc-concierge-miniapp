@@ -26,11 +26,19 @@ export const themeFromLaunch = (options?: { query?: LaunchQuery }): string | nul
   return null;
 };
 
+/**
+ * Демо-режим: стартуем в тёмной теме и не даём теме супераппа её перебить,
+ * чтобы на защите экран выглядел одинаково. Светлая — переключателем в пульте.
+ * Для боевого режима поставьте false — тогда побеждает mpaasTheme.
+ */
+export const DEMO_THEME_LOCK = true;
+
 type ThemeApp = { globalData: { theme?: string }; setTheme(theme: string): void };
 
 /** Плагин приложения: в onLaunch берёт тему супераппа, если она пришла. */
 export const hostThemePlugin = () => ({
   onLaunch(this: ThemeApp, options: { query?: LaunchQuery }) {
+    if (DEMO_THEME_LOCK) return;
     const theme = themeFromLaunch(options);
     if (theme && theme !== this.globalData.theme) this.setTheme(theme);
   }

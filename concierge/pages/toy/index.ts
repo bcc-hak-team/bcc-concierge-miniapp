@@ -3,6 +3,7 @@ import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { plain, dayMonth, addDays } from '../../core/engine';
 import { store } from '../../core/store';
 import { shareLink } from '../../core/share';
+import { themeCls } from '../../core/theme';
 
 // I-08 Той-касса: бюджет, отчёт, оплата партнёров с кошелька.
 // I-07 семейный сбор по ссылке. I-10 напоминания о семейных датах.
@@ -41,6 +42,7 @@ BccPage({
     { id: 'g4', name: 'Әжем', note: 'батамды берем', amount: 200000 }
   ] as { id: string; name: string; note: string; amount: number; fresh?: boolean }[],
   data: {
+    th: themeCls(),
     tab: 0,
     tabs: [
       { id: 0, label: 'Бюджет' },

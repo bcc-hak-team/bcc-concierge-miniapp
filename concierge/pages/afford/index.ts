@@ -2,6 +2,7 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { plain, signed } from '../../core/engine';
 import { store } from '../../core/store';
+import { themeCls } from '../../core/theme';
 
 // I-13 · «Потяну ли машину?»: бюджет на 24 месяца по (синтетическим) реальным тратам,
 // взнос и срок — ползунками. Не скоринг и не оферта: подсказка для решения.
@@ -25,6 +26,7 @@ function annuity(sum: number, months: number): number {
 
 BccPage({
   data: {
+    th: themeCls(),
     price: 12000000,
     down: 20,
     term: 48,

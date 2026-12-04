@@ -7,6 +7,9 @@ import type { Category, Decision, Mode, PaymentEvent, Prefs } from './engine';
 import { personaById, PERSONAS } from './data';
 import type { FeedOp } from './data';
 import type { Lang } from './i18n';
+import type { FraudCase } from './fraud';
+import { extraAccounts } from './accounts';
+import type { Account, Move } from './accounts';
 
 const KEY = 'concierge.v1';
 
@@ -89,6 +92,7 @@ export interface Rule {
 interface Persisted {
   consent: boolean;
   consentAsked: boolean;
+  onboarded: boolean;
   hintsOn: boolean;
   categoriesOff: Category[];
   hidden: { key: string; label: string }[];
@@ -104,6 +108,7 @@ interface Persisted {
 const DEFAULTS: Persisted = {
   consent: false,
   consentAsked: false,
+  onboarded: false,
   hintsOn: true,
   categoriesOff: [],
   hidden: [],
@@ -134,16 +139,27 @@ interface Session {
   fired: Record<string, boolean>;
   done: Record<string, Done>;
   run: Run | null;
+  fraud: FraudCase | null;
+  extra: Record<string, Account[]>;
+  /** Чат → главная: уточнить пакет или открыть карточку предложения. */
+  handoff: Handoff | null;
+}
+
+export interface Handoff {
+  kind: 'refine' | 'open';
+  text?: string;
 }
 
 function freshSession(): Session {
   const balances: Record<string, number> = {};
   const feeds: Record<string, FeedOp[]> = {};
+  const extra: Record<string, Account[]> = {};
   PERSONAS.forEach((x) => {
     balances[x.id] = x.balance;
     feeds[x.id] = x.feed.slice();
+    extra[x.id] = extraAccounts(x.mode);
   });
-  return { mode: 'b2c', personaId: { b2c: 'aigerim', b2b: 'coffee' }, balances, feeds, fired: {}, done: {}, run: null };
+  return { mode: 'b2c', personaId: { b2c: 'aigerim', b2b: 'coffee' }, balances, feeds, fired: {}, done: {}, run: null, fraud: null, extra, handoff: null };
 }
 
 let s: Session = freshSession();
@@ -177,6 +193,30 @@ export const store = {
   },
   raw(): Persisted {
     return clone(p);
+  },
+  // ── S-05 · текущий случай антифрода (сессия) ──
+  fraud(): FraudCase | null {
+    return s.fraud;
+  },
+  setFraud(c: FraudCase | null): void {
+    s.fraud = c;
+  },
+  setHandoff(h: Handoff | null): void {
+    s.handoff = h;
+  },
+  /** Забрать поручение из чата (одноразово). */
+  takeHandoff(): Handoff | null {
+    const h = s.handoff;
+    s.handoff = null;
+    return h;
+  },
+
+  onboarded(): boolean {
+    return p.onboarded;
+  },
+  setOnboarded(v: boolean): void {
+    p.onboarded = v;
+    persist();
   },
   consentAsked(): boolean {
     return p.consentAsked;
@@ -291,6 +331,31 @@ export const store = {
     const x = personaById(id);
     s.personaId[x.mode] = id;
   },
+  /** Все счета персоны: основная карта (баланс персоны) + остальные. */
+  accounts(id: string): Account[] {
+    const p = personaById(id);
+    const main: Account =
+      p.mode === 'b2c'
+        ? { id: 'main', kind: 'card', name: '#картакарта', last: '4417', brand: 'VISA', balance: s.balances[id], tone: 'green' }
+        : { id: 'main', kind: 'account', name: 'Бизнес-счёт', last: '0921', brand: 'KZT', balance: s.balances[id], tone: 'dark' };
+    return [main].concat(s.extra[id].map((a) => ({ ...a })));
+  },
+  /** Перевод между своими счетами. false — не хватает денег или счёт не найден. */
+  move(id: string, m: Move): boolean {
+    const list = store.accounts(id);
+    const from = list.filter((a) => a.id === m.fromId)[0];
+    const to = list.filter((a) => a.id === m.toId)[0];
+    if (!from || !to || m.amount <= 0 || from.balance < m.amount) return false;
+    const add = (accId: string, v: number) => {
+      if (accId === 'main') s.balances[id] += v;
+      else s.extra[id] = s.extra[id].map((a) => (a.id === accId ? { ...a, balance: a.balance + v } : a));
+    };
+    add(m.fromId, -m.amount);
+    add(m.toId, m.amount);
+    s.feeds[id].unshift({ id: 'mv-' + Date.now().toString(36), title: 'Между своими счетами', subtitle: from.name + ' → ' + to.name, amount: m.toId === 'main' ? m.amount : -m.amount, icon: '⇄' });
+    return true;
+  },
+
   balance(id: string): number {
     return s.balances[id];
   },

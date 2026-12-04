@@ -153,6 +153,13 @@ const OCCASION_WORDS: [RegExp, string][] = [
   [/бесік/, 'бесікке салу']
 ];
 
+/** Кому: Ерлан → Ерлану, Динара → Динаре, Сауле → Сауле. */
+function dative(who: string): string {
+  if (/[ая]$/.test(who)) return who.slice(0, -1) + 'е';
+  if (/[еиоуыэю]$/.test(who)) return who;
+  return who + 'у';
+}
+
 export function askGiftBook(q: string): { answer: string; hits: Gift[] } {
   const t = q.toLowerCase().replace(/ё/g, 'е');
   const names = ['ерлан', 'динара', 'асет', 'сауле'];
@@ -160,12 +167,23 @@ export function askGiftBook(q: string): { answer: string; hits: Gift[] } {
   const occ = OCCASION_WORDS.filter((o) => o[0].test(t)).map((o) => o[1])[0];
   const got = /нам|подарил[иа]? нам|получ/.test(t);
   let hits = GIFTS.filter((g) => (!name || g.who.toLowerCase().indexOf(name.slice(0, 4)) >= 0) && (!occ || g.occasion.indexOf(occ) >= 0));
+  // «Сколько мы дарили Ерлану?» без повода — сводка: всего от нас и что подарили нам.
+  if (name && !occ && !got) {
+    const gave = hits.filter((g) => g.dir === 'gave');
+    const back = hits.filter((g) => g.dir === 'got');
+    if (gave.length) {
+      const sum = gave.reduce((a, g) => a + g.amount, 0);
+      const list = gave.map((g) => g.occasion + ' — ' + plain(g.amount)).join(', ');
+      const ret = back.length ? ' Вам от ' + (back[0].who === 'Ерлан' ? 'него' : back[0].who) + ': ' + plain(back.reduce((a, g) => a + g.amount, 0)) + ' (' + back[0].occasion + ').' : '';
+      return { answer: 'Всего вы подарили ' + dative(gave[0].who) + ' ' + plain(sum) + ': ' + list + '.' + ret, hits };
+    }
+  }
   if (got) hits = hits.filter((g) => g.dir === 'got');
   else if (name && occ) hits = hits.filter((g) => g.dir === 'gave');
   if (!hits.length) return { answer: 'В книге такого нет. Записи появляются после переводов с поводом.', hits };
   const h = hits[0];
   const verb = h.dir === 'gave' ? 'Вы подарили' : 'Вам подарил(а)';
-  const answer = verb + ' ' + (h.dir === 'gave' ? h.who + 'у' : h.who) + ' ' + plain(h.amount) + ' · ' + h.occasion + ', ' + h.date + '.';
+  const answer = verb + ' ' + (h.dir === 'gave' ? dative(h.who) : h.who) + ' ' + plain(h.amount) + ' · ' + h.occasion + ', ' + h.date + '.';
   return { answer: hits.length > 1 ? answer + ' Всего записей: ' + hits.length + '.' : answer, hits };
 }
 
