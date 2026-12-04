@@ -281,7 +281,7 @@ BccPage({
     const unknown = r.tag === 'Правила на устройстве';
     // Каждый вопрос проходит через /chat: так сервер отвечает по данным клиента,
     // а на устройстве остаются подтверждаемые действия и безопасный fallback.
-    const history = this.data.messages.map((m) => ({
+    const history = this.data.messages.slice(-8).map((m) => ({
       role: m.me ? 'user' as const : 'assistant' as const,
       content: redact(m.text)
     }));
