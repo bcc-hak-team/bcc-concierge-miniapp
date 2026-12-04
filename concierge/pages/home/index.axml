@@ -4,10 +4,8 @@
        Предложение — капсула раскрывается в конкретный результат (тап → карточка). -->
   <view slot="top-bar" class="topcap">
     <view class="cap cap--{{capState}}" onTap="onIsland" onLongTap="onIslandLong">
-      <view class="aim aim--sm {{capState === 'live' ? 'aim--live' : ''}} {{capState === 'ready' || capState === 'push' ? 'aim--ready' : ''}} {{capState === 'alert' ? 'aim--alert' : ''}}"><view class="aim__star"></view><view class="aim__dot"></view></view>
-      <!-- уведомление: только иконка, текст — в «Уведомлениях» -->
-      <view a:if="{{capState === 'push'}}" class="cap__bell"><icon icon="bell" size="{{18}}" color="var(--b-color-white-solid)" /></view>
-      <view a:else class="cx-col cap__text">
+      <view class="aim aim--sm {{capState === 'live' ? 'aim--live' : ''}} {{capState === 'ready' ? 'aim--ready' : ''}} {{capState === 'alert' ? 'aim--alert' : ''}}"><view class="aim__star"></view><view class="aim__dot"></view></view>
+      <view class="cx-col cap__text">
         <text class="cap__title">{{capTitle}}</text>
         <text a:if="{{capSub}}" class="cap__sub">{{capSub}}</text>
       </view>
@@ -25,9 +23,8 @@
           <text class="head__name">{{persona.name}}</text>
           <text class="head__meta">{{mode === 'b2c' ? 'Standard' : 'Бизнес Smart'}}<text a:if="{{safe.value}}"> · {{safe.label}} {{safe.value}}</text></text>
         </view>
-        <view class="bell" onTap="onInbox">
-          <icon icon="bell" size="{{20}}" />
-          <view a:if="{{pushUnread}}" class="bell__n"><text class="bell__n-text">{{pushUnread}}</text></view>
+        <view class="themebtn" onTap="onTheme">
+          <icon icon="{{th ? 'sun' : 'moon'}}" size="{{20}}" className="themebtn__ico {{themeSpin ? 'themebtn__ico--spin' : ''}}" />
         </view>
       </view>
 
@@ -261,6 +258,13 @@
         </view>
       </view>
 
+    </view>
+
+    <!-- уведомления: плавающая кнопка снизу справа -->
+    <view class="bellfab cx-root {{th}} {{pushUnread ? 'bellfab--new' : ''}}" onTap="onInbox">
+      <view class="bellfab__glow"></view>
+      <view class="bellfab__ico {{pushUnread ? 'bellfab__ico--ring' : ''}}"><icon icon="bell" size="{{24}}" color="var(--b-color-white-solid)" /></view>
+      <view a:if="{{pushUnread}}" class="bellfab__n"><text class="bellfab__n-text">{{pushUnread > 9 ? '9+' : pushUnread}}</text></view>
     </view>
 
     <!-- таб-бар как в прототипе -->

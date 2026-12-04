@@ -153,6 +153,7 @@ BccPage({
 
   data: {
     pushUnread: 0,
+    themeSpin: false,
     pushTop: null as { id: string; title: string; cta: string } | null,
     dataSrc: 'demo' as 'live' | 'demo' | 'wait',
     tr: pack('ru'),
@@ -796,7 +797,6 @@ BccPage({
     const c = this.data.capState;
     if (c === 'alert') my.navigateTo({ url: '/concierge/pages/guard/index' });
     else if (c === 'ready') this.openSheet();
-    else if (c === 'push') this.onInbox();
     else if (c === 'flash' && this.data.island === 'silent') this.onXray();
     else if (c !== 'live') this.onChat();
   },
@@ -823,10 +823,6 @@ BccPage({
       capState = 'alert';
       capTitle = 'Перевод на удержании';
       capSub = 'деньги не ушли · проверьте';
-    } else if (i === 'idle' && d.pushTop) {
-      capState = 'push';
-      capTitle = d.pushTop.title;
-      capSub = d.pushTop.cta + (d.pushUnread > 1 ? ' · ещё ' + (d.pushUnread - 1) : '');
     } else if ((i === 'silent' || i === 'done') && this.capFlash) {
       capState = 'flash';
       capTitle = i === 'silent' ? 'Без подсказки' : 'Готово';
@@ -1063,9 +1059,11 @@ BccPage({
     else snackbar.showSuccess('QR — раздел супераппа BCC, в демо не открывается');
   },
   // Ведущему: светлая тема сохранена, переключается здесь (page-layout перекрасится сам).
+  // Смена темы сразу: страница, таб-бар, шторка и кнопки перекрашиваются в одном setData.
   onTheme() {
     toggleTheme();
-    this.setData({ th: themeCls() });
+    this.setData({ th: themeCls(), themeSpin: true });
+    this.later(() => this.setData({ themeSpin: false }), 550);
   },
   onOnboarding() {
     my.navigateTo({ url: '/concierge/pages/onboarding/index' });
