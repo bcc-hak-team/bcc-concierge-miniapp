@@ -12,6 +12,7 @@ import { redact } from '../../core/pipeline';
 import { themeCls } from '../../core/theme';
 import { backendOn } from '../../core/api';
 import { addRuleRemote, chatRemote, fraudRemote, moveRemote } from '../../core/remote';
+import type { ChatOfferDTO } from '../../core/remote';
 
 // I-01 · финансовый ассистент: чат поверх всего приложения.
 // Ответ — карточка продукта, план операций (одно подтверждение) или переход
@@ -30,6 +31,7 @@ interface Msg {
   text: string;
   tag?: string;
   card?: ProductCard;
+  offer?: ChatOfferDTO;
   steps?: StepVM[];
   total?: number;
   totalText?: string;
@@ -275,12 +277,21 @@ BccPage({
   },
   async answer(text: string) {
     let r: Reply = this.tripReply(text) || reply(text, this.ctx());
+    let backendOffer: ChatOfferDTO | undefined;
     const unknown = r.tag === 'Правила на устройстве';
-    if (unknown && backendOn()) {
-      // Свободный вопрос — модели на бэкенде; реквизиты маскируем до отправки.
-      const ans = await chatRemote([{ role: 'user', content: redact(text) }]);
-      if (ans) r = { text: ans.text, tag: 'Бэкенд · ' + ans.source };
-      else r = { ...r, tag: 'Бэкенд не ответил — правила на устройстве' };
+    // Каждый вопрос проходит через /chat: так сервер отвечает по данным клиента,
+    // а на устройстве остаются подтверждаемые действия и безопасный fallback.
+    const history = this.data.messages.slice(-8).map((m) => ({
+      role: m.me ? 'user' as const : 'assistant' as const,
+      content: redact(m.text)
+    }));
+    const remote = backendOn() ? await chatRemote(history) : null;
+    const localHasAction = !!(r.move || r.plan || r.fraud || r.rule || r.card);
+    if (remote && remote.offer) {
+      backendOffer = remote.offer;
+      r = { text: remote.text, tag: remote.tag || 'Предложение от бэкенда' };
+    } else if (remote && !localHasAction) {
+      r = { ...r, text: remote.text, tag: 'Бэкенд · ' + remote.source };
     } else if (unknown && store.live()) {
       try {
         const ans = await withTimeout(
@@ -307,7 +318,7 @@ BccPage({
       store.setFraud(fc);
       this.later(() => my.navigateTo({ url: '/concierge/pages/guard/index' }), 1300);
     }
-    const msg: Msg = { id: 0, me: false, text: r.text, tag: r.tag, card: r.card };
+    const msg: Msg = { id: 0, me: false, text: r.text, tag: r.tag, card: r.card, offer: backendOffer };
     if (r.move) {
       msg.move = r.move;
       msg.mv = this.moveVM(r.move);
@@ -383,6 +394,18 @@ BccPage({
     }
     if (url) my.navigateTo({ url });
     else snackbar.showSuccess('«' + title + '» — раздел супераппа BCC, в демо не открывается');
+  },
+
+  onOfferCta(e: any) {
+    const id = Number(e.currentTarget.dataset.msg);
+    const msg = this.data.messages.filter((x) => x.id === id)[0];
+    const offer = msg && msg.offer;
+    if (!offer) return;
+    const prefill = offer.prefill;
+    const params = prefill
+      ? '?productId=' + encodeURIComponent(prefill.productId) + '&amount=' + prefill.amount + '&termMonths=' + prefill.termMonths + '&purpose=' + encodeURIComponent(prefill.purpose)
+      : '';
+    my.navigateTo({ url: '/concierge/pages/services/index' + params });
   },
 
   // ── план (I-01, I-06) ──
