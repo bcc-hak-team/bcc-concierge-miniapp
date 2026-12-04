@@ -60,6 +60,8 @@ export interface Run {
   ms: number;
   at: string;
   source: 'live' | 'demo';
+  /** Прогон на бэкенде: X-Ray берёт его журнал через GET /runs/{id}. */
+  runId?: string;
 }
 
 export interface HistoryItem {
@@ -326,6 +328,11 @@ export const store = {
   // ── доверенность агенту (I-11) ──
   rules(): Rule[] {
     return p.rules.slice();
+  },
+  /** Правила с бэкенда заменяют локальные (источник истины — сервер). */
+  setRules(list: Rule[]): void {
+    p.rules = list.slice();
+    persist();
   },
   addRule(r: Rule): void {
     p.rules.unshift(r);

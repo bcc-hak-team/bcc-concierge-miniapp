@@ -1,3 +1,4 @@
+import { pushSettings } from '../../core/remote';
 import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { store } from '../../core/store';
@@ -39,6 +40,7 @@ BccPage({
   },
 
   read() {
+    pushSettings(); // детектор на бэкенде решает по тем же настройкам
     const r = store.raw();
     const prefs = store.prefs();
     this.setData({

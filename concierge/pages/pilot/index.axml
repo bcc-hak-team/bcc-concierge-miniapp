@@ -21,7 +21,7 @@
 
       <view class="cx-card">
         <text class="cx-h3">Метрики ценности · X-03</text>
-        <text class="cx-xs">Период: эта сессия демо · знаменатель указан рядом</text>
+        <text class="cx-xs">Период: эта сессия демо · источник: {{metricsSrc}} · знаменатель указан рядом</text>
         <block a:for="{{metrics}}" a:key="id">
           <view class="cx-col metric">
             <view class="cx-between"><text class="cx-t">{{item.label}}</text><text class="cx-h3 cx-money">{{item.valueText}}</text></view>

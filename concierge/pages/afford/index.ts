@@ -3,6 +3,7 @@ import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { plain, signed } from '../../core/engine';
 import { store } from '../../core/store';
 import { themeCls } from '../../core/theme';
+import { affordRemote } from '../../core/remote';
 
 // I-13 · «Потяну ли машину?»: бюджет на 24 месяца по (синтетическим) реальным тратам,
 // взнос и срок — ползунками. Не скоринг и не оферта: подсказка для решения.
@@ -24,8 +25,14 @@ function annuity(sum: number, months: number): number {
   return Math.round((sum * r) / (1 - Math.pow(1 + r, -months)));
 }
 
+const ZONE_TONE: Record<string, string> = { green: 'ok', yellow: 'warn', red: 'bad' };
+const ZONE_TITLE: Record<string, string> = { green: 'Потянете с запасом', yellow: 'На грани', red: 'Рискованно' };
+
 BccPage({
+  timer: null as any,
+  seq: 0,
   data: {
+    verdictSrc: 'телефон',
     th: themeCls(),
     price: 12000000,
     down: 20,
@@ -90,8 +97,24 @@ BccPage({
           { id: 'car', label: 'Содержание авто', text: '−' + plain(CAR_COST), plus: false },
           { id: 'pay', label: 'Платёж по кредиту', text: '−' + plain(pay), plus: false }
         ]),
+      verdictSrc: 'телефон',
       altText: monthsToSave > 0 ? 'Без кредита: откладывая ' + plain(Math.max(0, free + pay)) + ' в месяц, накопите за ~' + monthsToSave + ' мес. и сэкономите на процентах ' + plain(Math.max(0, pay * term - (price - downSum))) + '.' : 'Накоплений уже хватает на покупку без кредита.'
     });
+    this.askBackend(price, downSum, term);
+  },
+  // Вердикт по реальным тратам клиента — с бэкенда; ползунки дёргают часто, ждём паузу.
+  askBackend(price: number, downSum: number, term: number) {
+    clearTimeout(this.timer);
+    const seq = ++this.seq;
+    this.timer = setTimeout(() => {
+      affordRemote('Машина', price, downSum, term).then((r) => {
+        if (!r || seq !== this.seq) return;
+        this.setData({ verdict: ZONE_TITLE[r.zone] || this.data.verdict, verdictSub: r.verdict, tone: ZONE_TONE[r.zone] || this.data.tone, verdictSrc: 'бэкенд' });
+      });
+    }, 400);
+  },
+  onUnload() {
+    clearTimeout(this.timer);
   },
   onPrice(v: number) { this.setData({ price: v || 0 }); this.calc(); },
   onDown(v: number) { this.setData({ down: v || 0 }); this.calc(); },

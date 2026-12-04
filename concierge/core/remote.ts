@@ -7,6 +7,8 @@ import { store } from './store';
 import type { Account, AccountKind, Move } from './accounts';
 import type { FeedOp } from './data';
 import type { FraudCase, FraudStatus } from './fraud';
+import type { Category, Decision, Forecast, PaymentEvent, Refine, Service, Source } from './engine';
+import type { HistoryItem, Rule, ToolCall } from './store';
 
 interface BankAccountDTO {
   id: string;
@@ -132,14 +134,241 @@ export async function fraudAnswer(caseId: string, answer: 'me' | 'not_me'): Prom
 
 /** Чат через модель на бэкенде. null — бэкенд не ответил. */
 export async function chatRemote(messages: { role: 'user' | 'assistant'; content: string }[]): Promise<{ text: string; source: string } | null> {
-  const r = await request<{ content?: string; source?: string }>('POST', '/chat', { messages, personaId: store.personaId() });
-  if (!r.ok || !r.data || typeof r.data.content !== 'string' || !r.data.content) return null;
+  const r = await request<{ content?: string; text?: string; source?: string }>('POST', '/chat', { messages, personaId: store.personaId() });
+  const raw = r.ok && r.data ? r.data.text || r.data.content : '';
+  if (!raw || typeof raw !== 'string') return null;
   // В пузыре нет markdown: снимаем ** и маркеры списков.
-  const text = r.data.content.replace(/\*\*/g, '').replace(/^\s*[*-]\s+/gm, '• ').trim();
+  const text = raw.replace(/\*\*/g, '').replace(/^\s*[*-]\s+/gm, '• ').trim();
   return { text, source: r.data.source || 'бэкенд' };
 }
 
 /** Сброс демо на бэкенде (балансы и ленты к начальным). */
 export async function resetRemote(): Promise<void> {
   await request('POST', '/demo/reset', {});
+}
+
+// ── настройки консьержа (M-08, M-10) ──────────────────────────────
+
+/** Согласие, подсказки, темы, скрытые и лимит → бэкенд: его детектор решает по ним. */
+export async function pushSettings(): Promise<boolean> {
+  const r = store.raw();
+  const res = await request('POST', '/settings', {
+    consent: r.consent,
+    hintsOn: r.hintsOn,
+    categoriesOff: r.categoriesOff,
+    hidden: r.hidden.map((h) => h.key),
+    weeklyLimit: r.weeklyLimit
+  });
+  return res.ok;
+}
+
+// ── конвейер решения: /events → /refine → /runs/{id}/confirm ──────
+
+interface RunDTO {
+  id: string;
+  decision: { kind: string; category?: string; key: string; reason: string; facts: { label: string; value: string; source: string; ok: boolean }[] };
+  services?: Service[];
+  selected?: string[];
+  forecast?: Forecast;
+  tools: { name: string; input: string; output: string; ms: number }[];
+  version: number;
+  total: number;
+  source: string;
+  ms: number;
+}
+
+export interface RemoteRun {
+  runId: string;
+  decision: Decision;
+  services: Service[];
+  selected: string[];
+  forecast: Forecast | null;
+  tools: ToolCall[];
+  total: number;
+  version: number;
+  source: 'live' | 'demo';
+  ms: number;
+}
+
+const SOURCES: Source[] = ['operation', 'receipt', 'catalog', 'account', 'payroll', 'calendar'];
+
+function toDecision(d: RunDTO['decision']): Decision {
+  const facts = (d.facts || []).map((f) => ({ label: f.label, value: f.value, ok: !!f.ok, source: (SOURCES.indexOf(f.source as Source) >= 0 ? f.source : 'operation') as Source }));
+  const category: Category | null = d.category === 'travel' || d.category === 'cashgap' ? d.category : null;
+  if (d.kind === 'show' && category) return { kind: 'show', category, key: d.key, reason: d.reason, facts };
+  return { kind: 'skip', category, key: d.key, reason: d.reason, facts };
+}
+
+export function toRemoteRun(d: RunDTO): RemoteRun {
+  return {
+    runId: d.id,
+    decision: toDecision(d.decision),
+    services: d.services || [],
+    selected: d.selected || [],
+    forecast: d.forecast || null,
+    tools: (d.tools || []).map((t) => ({ name: t.name, input: t.input, output: t.output, ms: t.ms })),
+    total: d.total,
+    version: d.version || 1,
+    source: d.source === 'live' ? 'live' : 'demo',
+    ms: d.ms
+  };
+}
+
+/** Сырые факты платежа → решение бэкенда. Готовый ответ в событии не передаём (B-07). */
+export async function eventRemote(e: PaymentEvent, personaId: string): Promise<RemoteRun | null> {
+  await pushSettings();
+  const body: any = { opId: e.id, persona: personaId, mode: e.mode, merchant: e.merchant, mcc: e.mcc, amount: e.amount, currency: e.currency };
+  if (e.receipt) body.receipt = e.receipt;
+  if (e.balanceAfter !== undefined) body.balanceAfter = e.balanceAfter;
+  if (e.payroll) body.payroll = e.payroll;
+  if (e.expectedIncome) body.expectedIncome = e.expectedIncome;
+  const r = await request<RunDTO>('POST', '/events', body);
+  if (!r.ok || !r.data || !r.data.id || !r.data.decision) return null;
+  return toRemoteRun(r.data);
+}
+
+export interface RemoteRefine {
+  r: Refine;
+  version: number;
+  total: number;
+  source: 'live' | 'demo';
+}
+
+export async function refineRemote(runId: string, text: string, selected: string[]): Promise<RemoteRefine | null> {
+  const r = await request<{ action: string; selected: string[]; total: number; note?: string; question?: string; version: number; source: string }>('POST', '/refine', { runId, text, selected });
+  if (!r.ok || !r.data) return null;
+  const d = r.data;
+  const source = d.source === 'live' ? 'live' : 'demo';
+  if (d.action === 'clarify') return { r: { kind: 'clarify', question: d.question || 'Уточните, что убрать?' }, version: d.version, total: d.total, source };
+  return { r: { kind: 'apply', selected: d.selected || [], note: d.note || 'Состав обновлён' }, version: d.version, total: d.total, source };
+}
+
+export interface RemoteConfirm {
+  receiptNo: string;
+  note: string;
+  repeat: boolean;
+  total: number;
+}
+
+/** Подтверждение привязано к версии пакета; повтор возвращает прежнюю квитанцию. */
+export async function confirmRemote(runId: string, version: number, orderId?: string): Promise<RemoteConfirm | null> {
+  const body: any = { version };
+  if (orderId) body.orderId = orderId;
+  const r = await request<{ receiptNo: string; note: string; repeat: boolean; total: number }>('POST', '/runs/' + encodeURIComponent(runId) + '/confirm', body);
+  if (!r.ok || !r.data || !r.data.receiptNo) return null;
+  return { receiptNo: r.data.receiptNo, note: r.data.note || '', repeat: !!r.data.repeat, total: r.data.total };
+}
+
+/** Журнал прогона с бэкенда для X-Ray. */
+export async function runRemote(runId: string): Promise<RemoteRun | null> {
+  const r = await request<RunDTO>('GET', '/runs/' + encodeURIComponent(runId));
+  if (!r.ok || !r.data || !r.data.decision) return null;
+  return toRemoteRun(r.data);
+}
+
+// ── правила, история, метрики ─────────────────────────────────────
+
+interface RuleDTO {
+  id: string;
+  text: string;
+  what: string;
+  limit: number;
+  when: string;
+  on: boolean;
+}
+
+export async function rulesRemote(): Promise<Rule[] | null> {
+  const r = await request<{ rules: RuleDTO[] }>('GET', '/rules');
+  if (!r.ok || !r.data || !r.data.rules) return null;
+  return r.data.rules.map((x) => ({ id: x.id, text: x.text, what: x.what, limit: x.limit, when: x.when, on: x.on !== false }));
+}
+
+export async function addRuleRemote(rule: Rule): Promise<boolean> {
+  const r = await request('POST', '/rules', { text: rule.text, what: rule.what, limit: rule.limit, when: rule.when });
+  return r.ok;
+}
+
+export async function historyRemote(): Promise<HistoryItem[] | null> {
+  const r = await request<{ history: { id: string; at: string; mode: string; kind: string; title: string; lines: string[]; amount: number }[] }>('GET', '/history');
+  if (!r.ok || !r.data || !r.data.history) return null;
+  const kinds: HistoryItem['kind'][] = ['done', 'hidden', 'skipped', 'reminder', 'agent'];
+  return r.data.history
+    .filter((h) => kinds.indexOf(h.kind as HistoryItem['kind']) >= 0)
+    .map((h) => ({ id: 'srv-' + h.id, at: h.at, mode: h.mode === 'b2b' ? 'b2b' : 'b2c', kind: h.kind as HistoryItem['kind'], title: h.title, lines: h.lines || [], amount: Math.abs(h.amount || 0) }));
+}
+
+export interface PilotMetrics {
+  shown: number;
+  accepted: number;
+  hidden: number;
+  skipped: number;
+  reminders: number;
+  warnings: number;
+}
+
+export async function metricsRemote(): Promise<PilotMetrics | null> {
+  const r = await request<PilotMetrics>('GET', '/metrics');
+  if (!r.ok || !r.data || typeof r.data.shown !== 'number') return null;
+  return r.data;
+}
+
+// ── профиль клиента, подарки, «потяну ли» ─────────────────────────
+
+export interface ProfileCategory {
+  category: string;
+  label: string;
+  total: number;
+  count: number;
+  share: number;
+}
+
+export interface ClientProfile {
+  opsCount: number;
+  spendTotal: number;
+  incomeTotal: number;
+  avgDaySpend: number;
+  avgTransfer: number;
+  categories: ProfileCategory[];
+  recipients: { name: string; count: number; total: number; avg: number }[];
+  inflows: { source: string; amount: number; cadenceDays: number; nextAt: string; confidence: string }[];
+}
+
+export async function profileRemote(): Promise<ClientProfile | null> {
+  const r = await request<ClientProfile>('GET', '/profile');
+  if (!r.ok || !r.data || !Array.isArray(r.data.categories)) return null;
+  return { ...r.data, recipients: r.data.recipients || [], inflows: r.data.inflows || [] };
+}
+
+export interface GiftRecord {
+  id: string;
+  person: string;
+  occasion: string;
+  amount: number;
+  date: string;
+  note?: string;
+}
+
+export async function giftsRemote(q?: string): Promise<GiftRecord[] | null> {
+  const r = await request<{ gifts: GiftRecord[] }>('GET', '/api/gifts' + (q ? '?q=' + encodeURIComponent(q) : ''));
+  if (!r.ok || !r.data || !r.data.gifts) return null;
+  return r.data.gifts;
+}
+
+export async function addGiftRemote(g: { person: string; occasion: string; amount: number; note?: string }): Promise<GiftRecord | null> {
+  const r = await request<GiftRecord>('POST', '/api/gifts', g);
+  return r.ok && r.data ? r.data : null;
+}
+
+export interface Affordability {
+  monthlyPayment: number;
+  monthlySurplus: number;
+  postPaymentBuffer: number;
+  zone: 'green' | 'yellow' | 'red';
+  verdict: string;
+}
+
+export async function affordRemote(title: string, price: number, downPayment: number, months: number): Promise<Affordability | null> {
+  const r = await request<Affordability>('POST', '/api/affordability', { personaId: store.personaId(), title, price, downPayment, months });
+  if (!r.ok || !r.data || !r.data.zone) return null;
+  return r.data;
 }

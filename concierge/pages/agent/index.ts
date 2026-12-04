@@ -5,6 +5,7 @@ import type { PlanStep } from '../../core/agent';
 import { store } from '../../core/store';
 import { plain } from '../../core/engine';
 import { themeCls } from '../../core/theme';
+import { addRuleRemote } from '../../core/remote';
 
 // I-01 несколько операций одной фразой → план → одно подтверждение.
 // I-03 смешанный язык (RU/KK/шала). I-06 көрімдік с уточнением получателя.
@@ -98,6 +99,7 @@ BccPage({
       const r = ruleFromPhrase(text);
       if (r) {
         store.addRule(r);
+        addRuleRemote(r);
         this.say('Записал правило: «' + r.what + '» до ' + plain(r.limit) + ', ' + r.when + '. Выше лимита — спрошу. Правила — в «Семье».', false);
         return;
       }

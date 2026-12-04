@@ -4,6 +4,16 @@ import { GIFTS, askGiftBook, ruleFromPhrase } from '../../core/agent';
 import { store } from '../../core/store';
 import { plain } from '../../core/engine';
 import { themeCls } from '../../core/theme';
+import type { Gift } from '../../core/agent';
+import { addRuleRemote, giftsRemote } from '../../core/remote';
+
+const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+
+/** «2025-09-14» → «сентябрь 2025». */
+function monthYear(iso: string): string {
+  const m = /^(\d{4})-(\d{2})/.exec(iso || '');
+  return m ? MONTHS[Number(m[2]) - 1] + ' ' + m[1] : iso;
+}
 
 // I-09 книга подарков (вопрос словами), I-11 правила доверенности, I-12 забота о родителях.
 // Коды фич — только в коде: в интерфейсе клиента их нет.
@@ -17,6 +27,8 @@ const PARENT = [
 
 BccPage({
   hit: '' as string,
+  /** Записи книги подарков с бэкенда, которых нет в локальной книге. */
+  server: [] as Gift[],
   paid: {} as Record<string, boolean>,
   data: {
     tab: 0,
@@ -49,18 +61,27 @@ BccPage({
   onShow() {
     this.setData({ th: themeCls() });
     this.render();
+    giftsRemote().then((list) => {
+      if (!list) return;
+      const known = (who: string, amount: number) => GIFTS.some((g) => g.amount === amount && who.toLowerCase().indexOf(g.who.toLowerCase().slice(0, 4)) === 0);
+      this.server = list
+        .filter((g) => !known(g.person, g.amount))
+        .map((g) => ({ id: 'srv-' + g.id, who: g.person, occasion: g.occasion.toLowerCase(), date: monthYear(g.date) + ' · бэкенд', amount: g.amount, dir: 'gave' as const }));
+      this.render();
+    });
   },
   render() {
-    const gave = GIFTS.filter((g) => g.dir === 'gave').reduce((s, g) => s + g.amount, 0);
-    const got = GIFTS.filter((g) => g.dir === 'got').reduce((s, g) => s + g.amount, 0);
-    const nGave = GIFTS.filter((g) => g.dir === 'gave').length;
-    const nGot = GIFTS.filter((g) => g.dir === 'got').length;
+    const GIFTS_ALL = GIFTS.concat(this.server);
+    const gave = GIFTS_ALL.filter((g) => g.dir === 'gave').reduce((s, g) => s + g.amount, 0);
+    const got = GIFTS_ALL.filter((g) => g.dir === 'got').reduce((s, g) => s + g.amount, 0);
+    const nGave = GIFTS_ALL.filter((g) => g.dir === 'gave').length;
+    const nGot = GIFTS_ALL.filter((g) => g.dir === 'got').length;
     this.setData({
       gaveText: plain(gave),
       gotText: plain(got),
       gaveN: nGave + ' ' + (nGave === 1 ? 'подарок' : nGave < 5 ? 'подарка' : 'подарков'),
       gotN: nGot + ' ' + (nGot === 1 ? 'подарок' : nGot < 5 ? 'подарка' : 'подарков'),
-      gifts: GIFTS.map((g) => ({ ...g, amountText: plain(g.amount), hit: this.hit.indexOf(g.id) >= 0 })),
+      gifts: GIFTS_ALL.map((g) => ({ ...g, amountText: plain(g.amount), hit: this.hit.indexOf(g.id) >= 0 })),
       rules: store.rules().map((r) => ({ ...r, limitText: plain(r.limit) })),
       parentItems: PARENT.map((p) => ({ ...p, amountText: plain(p.amount), done: !!this.paid[p.id] }))
     });
@@ -110,6 +131,7 @@ BccPage({
       return;
     }
     store.addRule(r);
+    addRuleRemote(r);
     this.setData({ ruleDraft: '' });
     this.render();
     snackbar.showSuccess('Правило «' + r.what + '» до ' + plain(r.limit));

@@ -5,7 +5,7 @@ import { describe, test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { store } from '../concierge/core/store';
-import { syncBank, moveRemote, fraudRemote, chatRemote } from '../concierge/core/remote';
+import { syncBank, moveRemote, fraudRemote, chatRemote, eventRemote, refineRemote, confirmRemote, rulesRemote, historyRemote } from '../concierge/core/remote';
 import { fraudCheck, scamTransfer } from '../concierge/core/fraud';
 
 const g = globalThis as any;
@@ -116,5 +116,94 @@ describe('бэкенд консьержа', () => {
     serve({ 'POST /chat': () => ({ status: 200, data: { content: '**Овердрафт** — это\n* лимит', source: 'AI' } }) });
     const r = await chatRemote([{ role: 'user', content: 'что такое овердрафт' }]);
     assert.deepEqual(r, { text: 'Овердрафт — это\n• лимит', source: 'AI' });
+  });
+});
+
+describe('конвейер решения на бэкенде', () => {
+  beforeEach(() => {
+    store.factoryReset();
+    store.setPersona('aigerim');
+    store.setConsent(true);
+  });
+  afterEach(() => {
+    g.my.request = realRequest;
+  });
+
+  const RUN = {
+    id: 'run_1',
+    decision: {
+      kind: 'show',
+      category: 'travel',
+      key: 'travel:ALA-IST',
+      reason: 'Поездка ALA → IST на 2',
+      facts: [{ label: 'Маршрут', value: 'ALA → IST, Стамбул', source: 'receipt', ok: true }, { label: 'X', value: 'y', source: 'weird', ok: true }]
+    },
+    services: [
+      { id: 'insurance', title: 'Страховка', price: 5000, note: '' },
+      { id: 'esim', title: 'eSIM', price: 4990, note: '' }
+    ],
+    selected: ['insurance', 'esim'],
+    tools: [{ name: 'trip_catalog', input: '{}', output: 'services=2', ms: 1 }],
+    version: 1,
+    total: 9990,
+    source: 'live',
+    ms: 3
+  };
+
+  test('событие: сначала настройки (согласие), потом сырые факты без готового ответа', async () => {
+    let settings: any = null;
+    let ev: any = null;
+    serve({
+      'POST /settings': (b) => {
+        settings = b;
+        return { status: 200, data: b };
+      },
+      'POST /events': (b) => {
+        ev = b;
+        return { status: 200, data: RUN };
+      }
+    });
+    const event = { id: 'op-1', mode: 'b2c' as const, merchant: 'Air Astana', mcc: '4511', amount: 185000, currency: 'KZT' as const, receipt: { from: 'ALA', to: 'IST', city: 'Стамбул', country: 'TR', passengers: 2 } };
+    const rr = await eventRemote(event, 'aigerim');
+    assert.equal(settings.consent, true);
+    assert.equal(ev.opId, 'op-1');
+    assert.equal(ev.decision, undefined);
+    assert.ok(rr);
+    assert.equal(rr && rr.runId, 'run_1');
+    assert.equal(rr && rr.decision.kind, 'show');
+    assert.equal(rr && rr.decision.facts[1].source, 'operation');
+    assert.equal(rr && rr.source, 'live');
+  });
+
+  test('уточнение и подтверждение идут в тот же прогон', async () => {
+    serve({
+      'POST /refine': (b) => ({ status: 200, data: { runId: b.runId, version: 2, action: 'apply', selected: ['esim'], total: 4990, note: 'Состав обновлён моделью', source: 'live' } }),
+      'POST /runs/run_1/confirm': (b) => ({ status: 200, data: { runId: 'run_1', version: b.version, total: 4990, receiptNo: 'BCC-777', note: 'Тестовая квитанция', repeat: false } })
+    });
+    const rf = await refineRemote('run_1', 'Полис уже есть, оставь интернет', ['insurance', 'esim']);
+    assert.ok(rf && rf.r.kind === 'apply');
+    assert.deepEqual(rf && rf.r.kind === 'apply' ? rf.r.selected : [], ['esim']);
+    assert.equal(rf && rf.version, 2);
+    const cr = await confirmRemote('run_1', 2, 'BCC-1');
+    assert.equal(cr && cr.receiptNo, 'BCC-777');
+    assert.equal(calls[1].body.orderId, 'BCC-1');
+  });
+
+  test('«это убери» → вопрос от бэкенда', async () => {
+    serve({ 'POST /refine': () => ({ status: 200, data: { action: 'clarify', question: 'Что убрать: страховку или eSIM?', version: 1, total: 9990, source: 'live' } }) });
+    const rf = await refineRemote('run_1', 'это убери', ['insurance', 'esim']);
+    assert.ok(rf && rf.r.kind === 'clarify');
+  });
+
+  test('правила и история с бэкенда', async () => {
+    serve({
+      'GET /rules': () => ({ status: 200, data: { rules: [{ id: 'r9', text: 'Такси до 5 000 ₸', what: 'Такси', limit: 5000, when: 'всегда', on: true }] } }),
+      'GET /history': () => ({ status: 200, data: { history: [{ id: '1', at: '12:00:00', mode: 'b2c', kind: 'done', title: 'Пакет поездки', lines: [], amount: 4990 }, { id: '2', at: '', mode: 'b2c', kind: 'weird', title: '', lines: [], amount: 0 }] } })
+    });
+    const rules = await rulesRemote();
+    assert.equal(rules && rules[0].limit, 5000);
+    const h = await historyRemote();
+    assert.equal(h && h.length, 1);
+    assert.equal(h && h[0].id, 'srv-1');
   });
 });

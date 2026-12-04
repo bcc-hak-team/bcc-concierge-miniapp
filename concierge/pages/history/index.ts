@@ -3,6 +3,7 @@ import { store } from '../../core/store';
 import type { HistoryItem } from '../../core/store';
 import { plain } from '../../core/engine';
 import { themeCls } from '../../core/theme';
+import { historyRemote } from '../../core/remote';
 
 // M-12 · история: что оформлено, что скрыто, где консьерж промолчал.
 
@@ -23,6 +24,7 @@ const FILTER: Record<number, HistoryItem['kind'][]> = {
 
 BccPage({
   openId: '',
+  server: [] as HistoryItem[],
   data: {
     th: themeCls(),
     tab: 0,
@@ -36,17 +38,23 @@ BccPage({
   },
   onShow() {
     this.render();
+    historyRemote().then((list) => {
+      if (!list) return;
+      this.server = list;
+      this.render();
+    });
   },
   render() {
     const kinds = FILTER[this.data.tab];
     const items = store
       .history()
+      .concat(this.server)
       .filter((h) => kinds.indexOf(h.kind) >= 0)
       .map((h) => ({
         id: h.id,
         title: h.title,
         at: h.at,
-        modeText: h.mode === 'b2c' ? 'Я' : 'Бизнес',
+        modeText: (h.mode === 'b2c' ? 'Я' : 'Бизнес') + (h.id.indexOf('srv-') === 0 ? ' · бэкенд' : ''),
         icon: ICON[h.kind][0],
         tone: ICON[h.kind][1],
         amountText: h.amount ? '−' + plain(h.amount) : '',

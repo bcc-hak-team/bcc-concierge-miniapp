@@ -5,6 +5,7 @@
         <text class="cx-tag {{tone === 'ok' ? '' : tone === 'warn' ? 'cx-tag--warn' : 'cx-tag--coral'}}">I-13 · по вашим реальным тратам</text>
         <text class="cx-h1">{{verdict}}</text>
         <text class="cx-s">{{verdictSub}}</text>
+        <text class="cx-xs">Вердикт: {{verdictSrc}}</text>
         <view class="cx-row nums">
           <view class="cx-col"><text class="cx-h2 cx-money">{{paymentText}}</text><text class="cx-xs">платёж в месяц</text></view>
           <view class="cx-col"><text class="cx-h2 cx-money">{{freeText}}</text><text class="cx-xs">свободно после трат</text></view>

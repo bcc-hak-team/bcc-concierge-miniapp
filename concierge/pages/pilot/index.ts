@@ -2,6 +2,8 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import { store } from '../../core/store';
 import { plain, signed } from '../../core/engine';
 import { themeCls } from '../../core/theme';
+import { metricsRemote } from '../../core/remote';
+import type { PilotMetrics } from '../../core/remote';
 
 // X-02 · экономика пилота: клиенты × (конв. теста − конв. контроля) × маржа − расходы.
 // X-03 · метрики ценности из счётчиков стора с явным знаменателем.
@@ -25,11 +27,17 @@ BccPage({
     marginText: '',
     costText: '',
     gauge: 0,
-    metrics: [] as any[]
+    metrics: [] as any[],
+    metricsSrc: 'телефон'
   },
   onShow() {
     this.calc();
-    const m = store.metrics();
+    this.renderMetrics(store.metrics(), 'телефон');
+    metricsRemote().then((m) => {
+      if (m && m.shown + m.skipped + m.warnings > 0) this.renderMetrics(m, 'бэкенд');
+    });
+  },
+  renderMetrics(m: PilotMetrics, src: string) {
     const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
     this.setData({
       metrics: [
@@ -37,7 +45,8 @@ BccPage({
         { id: 'hid', label: 'Доля скрытий', valueText: pct(m.hidden, m.shown) + '%', pct: pct(m.hidden, m.shown), base: m.hidden + ' из ' + m.shown + ' показанных', coral: true },
         { id: 'rem', label: 'AI-CFO: действие после предупреждения', valueText: m.reminders + '', pct: Math.min(100, m.reminders * 20), base: 'созданных напоминаний до выплаты' },
         { id: 'sk', label: 'Решений промолчать', valueText: m.skipped + '', pct: Math.min(100, m.skipped * 10), base: 'платежей без карточки' }
-      ]
+      ],
+      metricsSrc: src
     });
   },
   calc() {

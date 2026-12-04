@@ -11,7 +11,7 @@ import { plain } from '../../core/engine';
 import { redact } from '../../core/pipeline';
 import { themeCls } from '../../core/theme';
 import { backendOn } from '../../core/api';
-import { chatRemote, fraudRemote, moveRemote } from '../../core/remote';
+import { addRuleRemote, chatRemote, fraudRemote, moveRemote } from '../../core/remote';
 
 // I-01 · финансовый ассистент: чат поверх всего приложения.
 // Ответ — карточка продукта, план операций (одно подтверждение) или переход
@@ -289,7 +289,10 @@ BccPage({
       }
     }
     this.setData({ thinking: false });
-    if (r.rule) store.addRule(r.rule);
+    if (r.rule) {
+      store.addRule(r.rule);
+      addRuleRemote(r.rule);
+    }
     if (r.fraud) {
       // S-05: удержание сработало само — открываем проверку без кнопки.
       // Риск-сервис бэкенда перепроверяет; не ответил — решение телефона.

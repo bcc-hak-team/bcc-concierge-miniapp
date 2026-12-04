@@ -2,6 +2,7 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import { store } from '../../core/store';
 import { plain, SOURCE_LABEL } from '../../core/engine';
 import { themeCls } from '../../core/theme';
+import { runRemote } from '../../core/remote';
 
 // X-01 · X-Ray последнего события, G-06 источник ответа, G-07 журнал вызовов,
 // G-08 пошаговая анимация. Данные — тот же Run, что видел главный экран.
@@ -68,6 +69,15 @@ BccPage({
       outcome: run.outcome
     });
     this.onReplay();
+    // Прогон шёл на бэкенде — журнал вызовов берём оттуда (B-14).
+    if (run.runId) {
+      const id = run.runId;
+      runRemote(id).then((rr) => {
+        const cur = store.run();
+        if (!rr || !cur || cur.runId !== id) return;
+        this.setData({ tools: rr.tools, toolsCount: rr.tools.length, source: rr.source, eventId: e.id + ' · ' + id });
+      });
+    }
   },
 
   onReplay() {
