@@ -5,7 +5,7 @@ import { describe, test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { store } from '../concierge/core/store';
-import { syncBank, moveRemote, fraudRemote, chatRemote, eventRemote, refineRemote, confirmRemote, rulesRemote, historyRemote, pushesRemote, pushMark, pushUrl } from '../concierge/core/remote';
+import { syncBank, syncTransactionsRemote, moveRemote, fraudRemote, chatRemote, eventRemote, refineRemote, confirmRemote, rulesRemote, historyRemote, pushesRemote, pushMark, pushUrl } from '../concierge/core/remote';
 import { fraudCheck, scamTransfer } from '../concierge/core/fraud';
 import { parseMove } from '../concierge/core/accounts';
 
@@ -260,6 +260,18 @@ describe('персональные уведомления', () => {
   });
 
   const PUSH = { id: 'psh_1', kind: 'transaction', rule: 'txn_income', title: 'Зарплата пришла: +890 000 ₸', body: '…', evidence: ['Зачисление 03.12: 890 000 ₸'], source: 'operation:op-3', target: 'money', cta: 'Отложить', priority: 80, createdAt: '2026-12-04T10:00:00Z' };
+
+  test('синхронизирует транзакции персоны с MCC, датой и счётом', async () => {
+    let payload: any = null;
+    serve({ 'POST /transactions/sync': (b) => { payload = b; return { status: 200, data: { accepted: 3 } }; } });
+    assert.equal(await syncTransactionsRemote('aigerim'), true);
+    assert.ok(payload.transactions.length >= 3);
+    assert.equal(payload.transactions[0].merchant, 'Glovo');
+    assert.equal(payload.transactions[0].mcc, '5814');
+    assert.equal(payload.transactions[0].amount, -6400);
+    assert.ok(payload.transactions[0].at);
+    assert.equal(payload.transactions[0].accountId, 'main');
+  });
 
   test('уведомления с основаниями; без оснований — отбрасываются', async () => {
     serve({ 'GET /pushes': () => ({ status: 200, data: { pushes: [PUSH, { ...PUSH, id: 'psh_2', evidence: [] }, { ...PUSH, id: 'psh_3', readAt: '2026-12-04T11:00:00Z' }], unread: 2 } }) });

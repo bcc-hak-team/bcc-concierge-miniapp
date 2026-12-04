@@ -4,6 +4,7 @@
 
 import { request } from './api';
 import { store } from './store';
+import { personaById } from './data';
 import type { Account, AccountKind, Move } from './accounts';
 import type { FeedOp } from './data';
 import type { FraudCase, FraudStatus } from './fraud';
@@ -25,6 +26,9 @@ interface BankOperationDTO {
   title: string;
   subtitle: string;
   amount: number;
+  mcc?: string;
+  at?: string;
+  accountId?: string;
 }
 
 interface FraudCaseDTO {
@@ -81,7 +85,26 @@ export function toAccount(a: BankAccountDTO): Account {
 
 export function toFeedOp(o: BankOperationDTO): FeedOp {
   const title = o.title || 'Операция';
-  return { id: o.id, title, subtitle: o.subtitle || '', amount: o.amount, icon: o.amount > 0 && /зарплат|зачисл/i.test(title) ? '₸' : title.charAt(0).toUpperCase() };
+  return { id: o.id, title, subtitle: o.subtitle || '', amount: o.amount, mcc: o.mcc || '', at: o.at || '', accountId: o.accountId || '', icon: o.amount > 0 && /зарплат|зачисл/i.test(title) ? '₸' : title.charAt(0).toUpperCase() };
+}
+
+/** Передать историю операций персоны на сервер для профиля и персональных пушей. */
+export async function syncTransactionsRemote(personaId: string): Promise<boolean> {
+  const feed = personaById(personaId).feed;
+  const now = Date.now();
+  const transactions = feed.map((op, index) => {
+    const fromSubtitle = op.subtitle.match(/MCC\s*(\d{4})/i);
+    return {
+      id: personaId + ':' + op.id,
+      merchant: op.title,
+      mcc: op.mcc || (fromSubtitle ? fromSubtitle[1] : ''),
+      amount: op.amount,
+      at: op.at || new Date(now - (index + 1) * 24 * 60 * 60 * 1000).toISOString(),
+      accountId: op.accountId || 'main'
+    };
+  });
+  const r = await request<{ accepted: number }>('POST', '/transactions/sync', { transactions });
+  return r.ok;
 }
 
 /** Счета и последние операции персоны → store. true — данные с бэкенда. */

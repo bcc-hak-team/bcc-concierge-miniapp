@@ -276,11 +276,16 @@ BccPage({
   async answer(text: string) {
     let r: Reply = this.tripReply(text) || reply(text, this.ctx());
     const unknown = r.tag === 'Правила на устройстве';
-    if (unknown && backendOn()) {
-      // Свободный вопрос — модели на бэкенде; реквизиты маскируем до отправки.
-      const ans = await chatRemote([{ role: 'user', content: redact(text) }]);
-      if (ans) r = { text: ans.text, tag: 'Бэкенд · ' + ans.source };
-      else r = { ...r, tag: 'Бэкенд не ответил — правила на устройстве' };
+    // Каждый вопрос проходит через /chat: так сервер отвечает по данным клиента,
+    // а на устройстве остаются подтверждаемые действия и безопасный fallback.
+    const history = this.data.messages.map((m) => ({
+      role: m.me ? 'user' as const : 'assistant' as const,
+      content: redact(m.text)
+    }));
+    const remote = backendOn() ? await chatRemote(history) : null;
+    const localHasAction = !!(r.move || r.plan || r.fraud || r.rule || r.card);
+    if (remote && !localHasAction) {
+      r = { ...r, text: remote.text, tag: 'Бэкенд · ' + remote.source };
     } else if (unknown && store.live()) {
       try {
         const ans = await withTimeout(
