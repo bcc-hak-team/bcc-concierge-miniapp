@@ -1,0 +1,22 @@
+{
+  "usingComponents": {
+    "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index",
+    "flex": "@bcc/bcc-design-miniapp/src/views/flex/index",
+    "card": "@bcc/bcc-design-miniapp/src/views/card/index",
+    "title": "@bcc/bcc-design-miniapp/src/base/title/index",
+    "stepper": "@bcc/bcc-design-miniapp/src/forms/stepper-3-0/index",
+    "input-text": "@bcc/bcc-design-miniapp/src/forms/input-2/variants/text/index",
+    "input-phone": "@bcc/bcc-design-miniapp/src/forms/input-2/variants/phone/index",
+    "input-id": "@bcc/bcc-design-miniapp/src/forms/input-2/variants/id/index",
+    "input-date": "@bcc/bcc-design-miniapp/src/forms/input-2/variants/date/index",
+    "input-amount": "@bcc/bcc-design-miniapp/src/forms/input-2/variants/amount/index",
+    "select": "@bcc/bcc-design-miniapp/src/forms/select/index",
+    "radiogroup": "@bcc/bcc-design-miniapp/src/forms/radiogroup/index",
+    "checkbox": "@bcc/bcc-design-miniapp/src/forms/checkbox/index",
+    "info-field": "@bcc/bcc-design-miniapp/src/base/info-field/info-field-vertical/index",
+    "button-accent": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/accent/index",
+    "button-neutral": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/neutral/index",
+    "modal": "@bcc/bcc-design-miniapp/src/dialogs/modal/index",
+    "overlay-loader": "@bcc/bcc-design-miniapp/src/widgets/overlay-loader/index"
+  }
+}

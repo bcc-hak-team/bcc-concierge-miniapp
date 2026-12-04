@@ -1,0 +1,38 @@
+@import '../../core/ui.less';
+.evals { gap: 14px; }
+.evals__bar { background: var(--b-color-object-bg-transparent-ultimate-weak-200); }
+.ring {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--b-color-object-bg-transparent-ultimate-weak-200);
+  flex-shrink: 0;
+}
+.ring__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 84px;
+  height: 42px;
+  transform-origin: 50% 100%;
+  background: linear-gradient(90deg, var(--b-color-emerald-300), var(--b-color-emerald-500));
+  transition: transform 0.3s ease;
+}
+.ring__in {
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--b-color-gray-900);
+}
+.ring__num { font-size: 20px; }
+.erow { display: flex; align-items: center; gap: 10px; padding: 6px 0; animation: cx-slide 0.25s ease both; }
+.erow__mark { font-size: 16px; font-weight: 800; width: 16px; }
+.srow { gap: 8px; }

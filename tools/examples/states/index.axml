@@ -1,0 +1,51 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Загрузка, пусто, ошибка">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="16px" width="100%" wrap="{{false}}" style="padding-bottom: 24px;">
+      <title size="paragraph" title="Мои заказы" caption="Что ответит бэкенд — выберите ниже" />
+      <view class="switch">
+        <segment-control items="{{scenarios}}" selectedId="{{scenarioId}}" onChange="onScenario" />
+      </view>
+
+      <!-- 1. Загрузка: спиннер на месте контента, экран не пустой и не белый -->
+      <view a:if="{{status === 'loading'}}" class="state">
+        <spinner size="lg" />
+      </view>
+
+      <!-- 2. Ошибка: понятный текст и «Повторить» -->
+      <view a:elif="{{status === 'error'}}" class="state">
+        <widget-empty
+          type="error"
+          title="Не удалось загрузить заказы"
+          description="{{error}}"
+          showButton="{{true}}"
+          actionButtonLabel="Повторить"
+          onButtonTap="load"
+        />
+      </view>
+
+      <!-- 3. Пусто: не пустой экран, а объяснение и следующий шаг -->
+      <view a:elif="{{orders.length === 0}}" class="state">
+        <widget-empty
+          type="no-data"
+          title="Заказов пока нет"
+          description="Закажите кофе — заказ появится здесь"
+          showButton="{{true}}"
+          actionButtonLabel="Обновить"
+          onButtonTap="load"
+        />
+      </view>
+
+      <!-- 4. Данные -->
+      <card a:else size="s" height="auto">
+        <cell-action
+          a:for="{{orders}}"
+          a:key="id"
+          title="{{item.title}}"
+          logoPlaceholderIcon="receipt-1"
+          rightValue="{{item.amountText}}"
+          rightCurrency="₸"
+        />
+      </card>
+    </flex>
+  </block>
+</page-layout>

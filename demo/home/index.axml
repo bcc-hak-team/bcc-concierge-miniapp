@@ -1,0 +1,66 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Хакатон BCC">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="24px" width="100%" wrap="{{false}}" style="padding-bottom: 24px;">
+      <view class="hero">
+        <typography type="caption" size="12" weight="medium" className="hero__kicker">СТАРТЕР · 3 ТРЕКА · {{casesCount}} КЕЙСОВ</typography>
+        <typography type="heading" size="4" weight="semibold" className="hero__title">Соберите мини-приложение для BCC</typography>
+        <typography type="text" size="14" className="hero__text">Дизайн-система, мосты супераппа и готовые кейсы. Выберите трек, откройте кейс и делайте своё.</typography>
+      </view>
+
+      <view class="section">
+        <title size="block" title="Выберите трек" />
+        <card size="s">
+          <cell-action
+            a:for="{{tracks}}"
+            a:key="id"
+            title="{{item.title}}"
+            description="{{ { text: item.caption } }}"
+            secondDescription="{{ { text: item.casesText } }}"
+            logoPlaceholderIcon="{{item.icon}}"
+            rightIcon="right-1"
+            data-id="{{item.id}}"
+            onTap="onOpenTrack"
+          />
+        </card>
+      </view>
+
+      <view class="section">
+        <title size="block" title="Готовые экраны" caption="Целые экраны на компонентах дизайн-системы — копируйте как основу" />
+        <card size="s">
+          <cell-action
+            title="Корзина, бронь, калькулятор и другие"
+            description="{{ { text: examplesText } }}"
+            logoPlaceholderIcon="cart"
+            rightIcon="right-1"
+            onTap="onOpenExamples"
+          />
+        </card>
+      </view>
+
+      <view class="section">
+        <title size="block" title="Инструменты" caption="Мосты платформы, AI и телефон — с примерами кода" />
+        <card size="s">
+          <cell-action
+            title="Платформа, AI и телефон"
+            description="{{ { text: toolsText } }}"
+            logoPlaceholderIcon="codeblock"
+            rightIcon="right-1"
+            onTap="onOpenTools"
+          />
+        </card>
+      </view>
+
+      <card size="s">
+        <switch
+          label="Тёмная тема"
+          name="theme"
+          reversed="{{true}}"
+          fullWidth="{{true}}"
+          justify="start"
+          checked="{{dark}}"
+          onChange="onToggleTheme"
+        />
+      </card>
+    </flex>
+  </block>
+</page-layout>

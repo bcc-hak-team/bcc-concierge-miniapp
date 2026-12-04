@@ -1,0 +1,78 @@
+<page-layout title="Чек по фото" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <segment-control items="{{modes}}" selectedId="{{mode}}" onChange="onMode" />
+
+      <view a:if="{{stage === 'start'}}" class="cx-card scan" onTap="onShoot">
+        <view class="scan__frame">
+          <view class="scan__corner scan__corner--tl"></view><view class="scan__corner scan__corner--tr"></view>
+          <view class="scan__corner scan__corner--bl"></view><view class="scan__corner scan__corner--br"></view>
+          <text class="scan__emoji">{{mode === 0 ? '🧾' : '📄'}}</text>
+        </view>
+        <text class="cx-h3">{{mode === 0 ? 'Сфотографируйте чек из ресторана' : 'Сфотографируйте квитанцию'}}</text>
+        <text class="cx-s center">{{mode === 0 ? 'Каждый выберет своё, остальным уйдут запросы на оплату' : 'Заполню платёж сам: получатель, лицевой счёт, сумма'}}</text>
+      </view>
+
+      <view a:if="{{stage === 'scan'}}" class="cx-card scanning">
+        <image a:if="{{photo}}" class="photo" src="{{photo}}" mode="aspectFill" />
+        <view class="laser"></view>
+        <view class="cx-shimmer" style="width: 80%;"></view>
+        <view class="cx-shimmer" style="width: 55%;"></view>
+        <view class="cx-shimmer" style="width: 68%;"></view>
+        <text class="cx-s">Распознаю позиции…</text>
+      </view>
+
+      <!-- разделить счёт -->
+      <block a:if="{{stage === 'items' && mode === 0}}">
+        <view class="cx-card">
+          <view class="cx-between"><text class="cx-h3">Ресторан «Тюбетейка»</text><text class="cx-tag cx-tag--gray">{{photo ? 'ваше фото' : 'демо-чек'}}</text></view>
+          <text class="cx-xs">Нажмите на имя у позиции — кто это ел</text>
+          <block a:for="{{items}}" a:key="id">
+            <view class="line" style="animation-delay: {{index * 0.06}}s;">
+              <view class="cx-between"><text class="cx-t">{{item.title}}</text><text class="cx-t cx-money">{{item.priceText}}</text></view>
+              <view class="cx-wrap">
+                <block a:for="{{people}}" a:for-item="p" a:key="id">
+                  <view class="who {{item.owners[p.id] ? 'who--on' : ''}}" data-item="{{item.id}}" data-person="{{p.id}}" onTap="onAssign">{{p.name}}</view>
+                </block>
+              </view>
+            </view>
+          </block>
+        </view>
+        <view class="cx-card">
+          <text class="cx-h3">Кто сколько</text>
+          <block a:for="{{shares}}" a:key="id">
+            <view class="cx-col share">
+              <view class="cx-between"><text class="cx-t">{{item.name}}</text><text class="cx-h3 cx-money">{{item.sumText}}</text></view>
+              <view class="cx-bar"><view class="cx-bar__fill {{item.me ? '' : 'cx-bar__fill--coral'}}" style="width: {{item.pct}}%;"></view></view>
+            </view>
+          </block>
+          <text a:if="{{unassigned}}" class="cx-s cx-minus">Без хозяина: {{unassigned}}</text>
+        </view>
+      </block>
+
+      <!-- квитанция → платёж -->
+      <view a:if="{{stage === 'items' && mode === 1}}" class="cx-card">
+        <text class="cx-tag">распознано · проверьте</text>
+        <block a:for="{{bill}}" a:key="label">
+          <view class="cx-between brow"><text class="cx-s">{{item.label}}</text><text class="cx-t">{{item.value}}</text></view>
+        </block>
+        <view class="cx-sep"></view>
+        <view class="cx-between"><text class="cx-s">К оплате</text><text class="cx-h2 cx-money">24 300 ₸</text></view>
+      </view>
+
+      <view a:if="{{stage === 'done'}}" class="cx-card cx-success">
+        <view class="cx-success__ring"></view>
+        <view class="cx-success__circle"><text class="cx-success__check">✓</text></view>
+        <text class="cx-h2">{{doneTitle}}</text>
+        <text class="cx-s center">{{doneText}}</text>
+        <text class="cx-link" onTap="onAgain">Ещё раз</text>
+      </view>
+    </view>
+  </block>
+  <view slot="actions">
+    <button-accent a:if="{{stage === 'start'}}" size="600" fill="{{true}}" onTap="onShoot">Сфотографировать</button-accent>
+    <button-accent a:if="{{stage === 'items'}}" size="600" fill="{{true}}" disabled="{{mode === 0 && !!unassigned}}" onTap="onSubmit">{{mode === 0 ? 'Отправить запросы друзьям' : 'Оплатить 24 300 ₸'}}</button-accent>
+  </view>
+</page-layout>
+<modal isOpen="{{askOpen}}" status="none" title="{{askTitle}}" description="{{askText}}" primaryAction="{{ { title: 'Подтвердить', disabled: false, loading: false } }}" onPrimaryAction="onYes" tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}" onTertiaryAction="onNo" onClose="onNo" />
+<snackbar />

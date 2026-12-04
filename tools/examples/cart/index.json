@@ -1,0 +1,14 @@
+{
+  "usingComponents": {
+    "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index",
+    "flex": "@bcc/bcc-design-miniapp/src/views/flex/index",
+    "card": "@bcc/bcc-design-miniapp/src/views/card/index",
+    "title": "@bcc/bcc-design-miniapp/src/base/title/index",
+    "typography": "@bcc/bcc-design-miniapp/src/base/typography/index",
+    "badge": "@bcc/bcc-design-miniapp/src/base/badge/index",
+    "cell-action": "@bcc/bcc-design-miniapp/src/base/cell/cell-action/index",
+    "input-amount": "@bcc/bcc-design-miniapp/src/forms/input-2/variants/amount/index",
+    "button-accent": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/accent/index",
+    "bottom-sheet": "@bcc/bcc-design-miniapp/src/dialogs/bottom-sheet-4-0/index"
+  }
+}

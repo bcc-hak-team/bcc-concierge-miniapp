@@ -1,0 +1,25 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Согласия" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="16px" width="100%" wrap="{{false}}" style="padding-bottom: 96px;">
+      <title size="paragraph" title="Сервис партнёра «Такси Город»" caption="Для подключения нужны ваши согласия" />
+      <card size="s">
+        <flex direction="column" gap="16px" wrap="{{false}}">
+          <checkbox
+            a:for="{{consents}}"
+            a:key="id"
+            name="{{item.id}}"
+            data-name="{{item.id}}"
+            label="{{item.title}}"
+            hint="{{item.required ? 'Обязательно' : 'По желанию'}}"
+            checked="{{item.checked}}"
+            onChange="onToggle"
+          />
+        </flex>
+      </card>
+      <alert a:if="{{done}}" variant="success" title="Сервис подключён" description="{{summary}}" />
+    </flex>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" disabled="{{!canAccept}}" onTap="onAccept">Подключить</button-accent>
+  </view>
+</page-layout>

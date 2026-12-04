@@ -1,0 +1,102 @@
+<page-layout title="Той-касса" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <view class="cx-hero toy-hero">
+        <view class="cx-hero__blob"></view>
+        <view class="cx-hero__blob2"></view>
+        <text class="cx-tag cx-tag--white">I-08 · кошелёк тоя</text>
+        <text class="cx-w toy-hero__title">Той Айгерим & Нурлан</text>
+        <text class="cx-w70 cx-s">15 марта · Алматы · 220 гостей</text>
+        <view class="cx-between toy-hero__nums">
+          <view class="cx-col"><text class="cx-w70 cx-xs">На кошельке</text><text class="cx-w toy-hero__sum cx-money">{{walletText}}</text></view>
+          <view class="cx-col right"><text class="cx-w70 cx-xs">Бюджет</text><text class="cx-w cx-h3 cx-money">{{budgetText}}</text></view>
+        </view>
+        <view class="cx-bar toy-hero__bar"><view class="cx-bar__fill toy-hero__fill" style="width: {{spentPct}}%;"></view></view>
+        <text class="cx-w70 cx-xs">Потрачено {{spentText}} · {{spentPct}}% бюджета</text>
+      </view>
+
+      <segment-control items="{{tabs}}" selectedId="{{tab}}" onChange="onTab" />
+
+      <!-- бюджет -->
+      <view a:if="{{tab === 0}}" class="cx-card">
+        <text class="cx-h3">Бюджет и отчёт по расходам</text>
+        <block a:for="{{budget}}" a:key="id">
+          <view class="cx-col bline" style="animation-delay: {{index * 0.05}}s;">
+            <view class="cx-between">
+              <view class="cx-row"><text class="bline__emoji">{{item.emoji}}</text><text class="cx-t">{{item.title}}</text></view>
+              <text class="cx-s cx-money">{{item.spentText}} / {{item.planText}}</text>
+            </view>
+            <view class="cx-bar"><view class="cx-bar__fill {{item.over ? 'cx-bar__fill--coral' : ''}}" style="width: {{item.pct}}%;"></view></view>
+          </view>
+        </block>
+      </view>
+
+      <!-- I-07 · семейный сбор -->
+      <block a:if="{{tab === 1}}">
+        <view class="cx-card cx-card--soft">
+          <view class="cx-between"><text class="cx-h3">Семейный сбор · I-07</text><text class="cx-tag">{{givers.length}} родственников</text></view>
+          <text class="cx-s">Родня скидывается по ссылке, даже без приложения. Получателю — один перевод.</text>
+          <view class="goal">
+            <text class="goal__sum cx-money">{{collectedText}}</text>
+            <text class="cx-s">из {{goalText}}</text>
+          </view>
+          <view class="cx-bar goal__bar"><view class="cx-bar__fill" style="width: {{collectedPct}}%;"></view></view>
+          <view class="cx-row">
+            <button-accent size="400" onTap="onShare">Поделиться ссылкой</button-accent>
+            <text class="cx-link" onTap="onSimGift">+ Имитировать взнос</text>
+          </view>
+        </view>
+        <view class="cx-card">
+          <block a:for="{{givers}}" a:key="id">
+            <view class="cx-item {{item.fresh ? 'giver--fresh' : ''}}">
+              <view class="cx-ico">{{item.initial}}</view>
+              <view class="cx-col cx-grow"><text class="cx-h3">{{item.name}}</text><text class="cx-xs">{{item.note}}</text></view>
+              <text class="cx-h3 cx-money cx-plus">+{{item.amountText}}</text>
+            </view>
+          </block>
+        </view>
+      </block>
+
+      <!-- партнёры -->
+      <view a:if="{{tab === 2}}" class="cx-col partners">
+        <block a:for="{{partners}}" a:key="id">
+          <view class="cx-card partner" style="animation-delay: {{index * 0.06}}s;">
+            <view class="cx-row">
+              <view class="cx-ico cx-ico--dark">{{item.emoji}}</view>
+              <view class="cx-col cx-grow"><text class="cx-h3">{{item.title}}</text><text class="cx-s">{{item.sub}}</text></view>
+              <text class="cx-h3 cx-money">{{item.priceText}}</text>
+            </view>
+            <view class="cx-between">
+              <text class="cx-tag {{item.paid ? '' : 'cx-tag--gray'}}">{{item.paid ? 'Оплачено с кошелька' : item.plan}}</text>
+              <text a:if="{{!item.paid}}" class="cx-link" data-id="{{item.id}}" onTap="onPayPartner">Оплатить ›</text>
+            </view>
+          </view>
+        </block>
+        <text class="cx-s">Рассрочка партнёра — без навязывания кредита: только если выберете сами.</text>
+      </view>
+
+      <!-- I-10 · семейные даты -->
+      <view a:if="{{tab === 3}}" class="cx-col">
+        <block a:for="{{events}}" a:key="id">
+          <view class="cx-card event" style="animation-delay: {{index * 0.06}}s;">
+            <view class="cx-row">
+              <view class="date"><text class="date__d">{{item.d}}</text><text class="date__m">{{item.m}}</text></view>
+              <view class="cx-col cx-grow"><text class="cx-h3">{{item.title}}</text><text class="cx-s">{{item.sub}}</text></view>
+            </view>
+            <text class="cx-tag cx-tag--warn">⏰ напомню за неделю</text>
+            <view class="cx-row">
+              <text class="cx-link" data-id="{{item.id}}" onTap="onGiftIdea">🎁 Подарок</text>
+              <text class="cx-link" onTap="onStartPool">👥 Семейный сбор</text>
+            </view>
+          </view>
+        </block>
+        <text class="cx-s">Даты появились после көрімдік: консьерж сам поставил бесікке салу и тұсаукесер.</text>
+      </view>
+    </view>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" onTap="onShare">Пригласить родню в сбор</button-accent>
+  </view>
+</page-layout>
+<modal isOpen="{{payOpen}}" status="none" title="{{payTitle}}" description="{{payText}}" primaryAction="{{ { title: 'Оплатить с кошелька', disabled: false, loading: false } }}" onPrimaryAction="onPayYes" tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}" onTertiaryAction="onPayNo" onClose="onPayNo" />
+<snackbar />

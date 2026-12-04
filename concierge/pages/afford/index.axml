@@ -1,0 +1,44 @@
+<page-layout title="Потяну ли?" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <view class="cx-card verdict verdict--{{tone}}">
+        <text class="cx-tag {{tone === 'ok' ? '' : tone === 'warn' ? 'cx-tag--warn' : 'cx-tag--coral'}}">I-13 · по вашим реальным тратам</text>
+        <text class="cx-h1">{{verdict}}</text>
+        <text class="cx-s">{{verdictSub}}</text>
+        <view class="cx-row nums">
+          <view class="cx-col"><text class="cx-h2 cx-money">{{paymentText}}</text><text class="cx-xs">платёж в месяц</text></view>
+          <view class="cx-col"><text class="cx-h2 cx-money">{{freeText}}</text><text class="cx-xs">свободно после трат</text></view>
+          <view class="cx-col"><text class="cx-h2 cx-money">{{loadPct}}%</text><text class="cx-xs">нагрузка</text></view>
+        </view>
+      </view>
+
+      <view class="cx-card">
+        <view class="cx-between"><text class="cx-h3">Подушка на 24 месяца</text><text class="cx-xs">мин. {{minText}}</text></view>
+        <view class="spark">
+          <block a:for="{{months}}" a:key="id">
+            <view class="spark__col"><view class="spark__bar {{item.neg ? 'spark__bar--neg' : ''}}" style="height: {{item.h}}%; animation-delay: {{index * 0.02}}s;"></view></view>
+          </block>
+        </view>
+        <view class="cx-between"><text class="cx-xs">сейчас</text><text class="cx-xs">12 мес</text><text class="cx-xs">24 мес</text></view>
+      </view>
+
+      <view class="cx-card">
+        <input-slider label="Цена машины" value="{{price}}" min="{{3000000}}" max="{{30000000}}" step="{{500000}}" measureUnit="₸" onInput="onPrice" />
+        <input-slider label="Первый взнос" value="{{down}}" min="{{0}}" max="{{70}}" step="{{5}}" measureUnit="%" onInput="onDown" />
+        <input-slider label="Срок" value="{{term}}" min="{{12}}" max="{{84}}" step="{{6}}" measureUnit="мес" onInput="onTerm" />
+      </view>
+
+      <view class="cx-card">
+        <text class="cx-h3">Ваш месяц (по операциям за 3 месяца)</text>
+        <block a:for="{{budget}}" a:key="id">
+          <view class="cx-between brow"><text class="cx-s">{{item.label}}</text><text class="cx-t cx-money {{item.plus ? 'cx-plus' : ''}}">{{item.text}}</text></view>
+        </block>
+        <view class="cx-card cx-card--soft alt"><text class="cx-s">{{altText}}</text></view>
+      </view>
+    </view>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" onTap="onGoal">Сделать целью и копить</button-accent>
+  </view>
+</page-layout>
+<snackbar />

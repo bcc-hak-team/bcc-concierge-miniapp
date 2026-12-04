@@ -1,0 +1,90 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Корзина" actionsIsland="{{lines.length > 0}}">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="16px" width="100%" wrap="{{false}}" style="padding-bottom: {{lines.length ? 96 : 24}}px;">
+      <view a:if="{{!lines.length}}" class="empty">
+        <widget-empty
+          type="no-data"
+          title="Корзина пуста"
+          description="Добавьте что-нибудь из меню"
+          showButton="{{true}}"
+          actionButtonLabel="В меню"
+          onButtonTap="onBack"
+        />
+      </view>
+
+      <block a:else>
+        <card size="s" height="auto">
+          <cell-action
+            a:for="{{lines}}"
+            a:key="id"
+            data-id="{{item.id}}"
+            title="{{item.title}}"
+            description="{{ { text: item.qtyText } }}"
+            logoPlaceholderIcon="delete"
+            rightValue="{{item.sumText}}"
+            rightCurrency="₸"
+            onTap="onRemove"
+          />
+        </card>
+
+        <view class="block">
+          <title size="subtitle" title="Как получить" />
+          <view class="pad">
+            <segment-control items="{{deliveryItems}}" selectedId="{{delivery}}" onChange="onDelivery" />
+          </view>
+        </view>
+
+        <view class="block">
+          <title size="subtitle" title="Промокод" caption="Для примера работает BCC10 — скидка 10%" />
+          <view class="pad">
+            <input-text
+              label="Промокод"
+              value="{{promo}}"
+              error="{{promoState === 'bad'}}"
+              captionList="{{promoCaption}}"
+              rightIcon="{{promo ? 'right-1' : null}}"
+              onRightIconTap="onApplyPromo"
+              onInput="onPromo"
+            />
+          </view>
+        </view>
+
+        <card size="s" height="auto">
+          <view class="sum">
+            <info-field label="Товары" title="{{goodsText}}" currency="₸" size="500" />
+            <info-field a:if="{{discount}}" label="Скидка" title="−{{discountText}}" currency="₸" size="500" />
+            <info-field label="{{delivery === 0 ? 'Доставка' : 'Самовывоз'}}" title="{{deliveryText}}" currency="{{deliveryFee ? '₸' : ''}}" size="500" />
+            <divider />
+            <info-field label="Итого" title="{{totalText}}" currency="₸" size="800" />
+          </view>
+        </card>
+      </block>
+    </flex>
+  </block>
+  <view a:if="{{lines.length}}" slot="actions">
+    <button-accent size="600" fill="{{true}}" onTap="onCheckout">Оформить · {{totalText}} ₸</button-accent>
+  </view>
+</page-layout>
+
+<!-- Окна и плашки — вне page-layout -->
+<modal
+  isOpen="{{step === 'confirm'}}"
+  title="Оплатить {{totalText}} ₸?"
+  description="{{delivery === 0 ? 'Доставка за 30–40 минут' : 'Заберите на кассе через 10 минут'}}"
+  primaryAction="{{ { title: 'Оплатить', disabled: false, loading: false } }}"
+  onPrimaryAction="onPay"
+  tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}"
+  onTertiaryAction="onCloseDialog"
+  onClose="onCloseDialog"
+/>
+<modal
+  isOpen="{{step === 'paid'}}"
+  status="success"
+  title="Заказ оплачен"
+  description="{{paidText}}"
+  primaryAction="{{ { title: 'Готово', disabled: false, loading: false } }}"
+  onPrimaryAction="onDone"
+  onClose="onDone"
+/>
+<overlay-loader a:if="{{paying}}" withProgress="{{false}}" />
+<snackbar />

@@ -1,0 +1,53 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Кофейня «Зерно»" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="16px" width="100%" wrap="{{false}}" style="padding-bottom: 96px;">
+      <title size="paragraph" title="Меню" caption="Нажмите на позицию, чтобы выбрать количество" />
+      <card size="s" height="auto">
+        <cell-action
+          a:for="{{items}}"
+          a:key="id"
+          data-id="{{item.id}}"
+          title="{{item.title}}"
+          description="{{ { text: item.caption } }}"
+          logoPlaceholderIcon="{{item.qty ? 'checkoutlinedbold' : 'plus'}}"
+          rightValue="{{item.priceText}}"
+          rightCurrency="₸"
+          onTap="onOpenProduct"
+        />
+      </card>
+    </flex>
+  </block>
+  <view slot="actions" class="actions">
+    <button-accent size="600" fill="{{true}}" disabled="{{!count}}" onTap="onOpenCart">
+      {{count ? 'Корзина · ' + sumText + ' ₸' : 'Корзина пуста'}}
+    </button-accent>
+    <view a:if="{{count}}" class="cart-badge">
+      <badge type="number" color="invert" value="{{count}}" />
+    </view>
+  </view>
+</page-layout>
+
+<!-- Шторка товара: открывается через ref, вне page-layout -->
+<bottom-sheet ref="setSheetRef" height="{{460}}" closeOnBlur="{{true}}" closeOnSwipeDown="{{true}}">
+  <view a:if="{{product}}" class="sheet">
+    <image class="sheet__image" src="{{product.image}}" mode="aspectFill" />
+    <typography type="heading" size="5" weight="bold">{{product.title}}</typography>
+    <typography type="text" size="14">{{product.description}}</typography>
+    <input-amount
+      label="Количество"
+      value="{{draftQty}}"
+      isQuantity="{{true}}"
+      suffix="шт"
+      min="{{0}}"
+      max="{{20}}"
+      onInput="onQtyInput"
+      onInc="onInc"
+      onDec="onDec"
+    />
+  </view>
+  <view slot="fab">
+    <button-accent size="600" fill="{{true}}" onTap="onApplyQty">
+      {{draftQty ? 'В корзину · ' + draftSumText + ' ₸' : (inCart ? 'Убрать из корзины' : 'Выберите количество')}}
+    </button-accent>
+  </view>
+</bottom-sheet>

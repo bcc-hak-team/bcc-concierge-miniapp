@@ -1,0 +1,45 @@
+{
+  "format": 2,
+  "compileOptions": {
+    "component2": true,
+    "typescript": true,
+    "less": true,
+    "transpile": true,
+    "resolveAlias": {
+      "@shared/*": "src/shared/*",
+      "@src/*": "src/*"
+    },
+    "globalObjectMode": "enable",
+    "enableNodeModuleBabelTransform": true,
+    "enableAppxNg": true
+  },
+  "developOptions": {
+    "hotReload": true,
+    "skipTranspile": false,
+    "sourcemap": false
+  },
+  "uploadExclude": [
+    ".claude",
+    "server",
+    "docs",
+    "README.md",
+    "scripts",
+    "CLAUDE.md",
+    ".npmrc",
+    "package-lock.json",
+    "tests",
+    "libs/*.tgz",
+    "AGENTS.md",
+    "BCC-hackathon-instrukciya-uchastnika.pdf",
+    "node_modules/.bin",
+    "node_modules/.package-lock.json",
+    "node_modules/typescript",
+    "node_modules/tsx",
+    "node_modules/esbuild",
+    "node_modules/@esbuild",
+    "node_modules/@types",
+    "node_modules/@mini-types",
+    "node_modules/undici-types",
+    "node_modules/date-fns"
+  ]
+}

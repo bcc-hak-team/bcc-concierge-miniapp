@@ -1,0 +1,54 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Подтверждение оплаты" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="16px" width="100%" wrap="{{false}}" style="padding-bottom: 96px;">
+      <view class="product">
+        <image class="product__image" src="/assets/examples/product.jpg" mode="aspectFill" />
+        <view class="product__text">
+          <typography type="heading" size="5" weight="bold">{{item.title}}</typography>
+          <typography type="text" size="14">{{merchant}} · заказ № {{orderId}}</typography>
+        </view>
+      </view>
+    </flex>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" onTap="onAskConfirm">Оплатить {{amountText}} ₸</button-accent>
+  </view>
+</page-layout>
+
+<!-- Окна и плашки — вне page-layout: внутри него, но вне слотов, они не рисуются -->
+
+<!-- По окну на шаг: status у modal читается один раз, при создании -->
+<modal
+  isOpen="{{step === 'confirm'}}"
+  title="Оплатить {{amountText}} ₸?"
+  description="{{merchant}}, {{item.title}}"
+  primaryAction="{{ { title: 'Оплатить', disabled: false, loading: false } }}"
+  onPrimaryAction="onPay"
+  tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}"
+  onTertiaryAction="onCloseDialog"
+  onClose="onCloseDialog"
+/>
+<modal
+  isOpen="{{step === 'paid'}}"
+  status="success"
+  title="Оплачено"
+  description="{{amountText}} ₸ · {{merchant}}"
+  primaryAction="{{ { title: 'Поделиться чеком', disabled: false, loading: false } }}"
+  onPrimaryAction="onShareReceipt"
+  tertiaryAction="{{ { title: 'Готово', disabled: false, loading: false } }}"
+  onTertiaryAction="onCloseDialog"
+  onClose="onCloseDialog"
+/>
+<modal
+  isOpen="{{step === 'failed'}}"
+  status="error"
+  title="{{failTitle}}"
+  description="{{failText}}"
+  primaryAction="{{ { title: 'Повторить', disabled: false, loading: false } }}"
+  onPrimaryAction="onPay"
+  tertiaryAction="{{ { title: 'Закрыть', disabled: false, loading: false } }}"
+  onTertiaryAction="onCloseDialog"
+  onClose="onCloseDialog"
+/>
+<overlay-loader a:if="{{paying}}" withProgress="{{false}}" />
+<snackbar />

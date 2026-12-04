@@ -1,0 +1,60 @@
+<page-layout title="Матрица и evals" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <!-- G-08 · evals -->
+      <view class="cx-card cx-card--dark evals">
+        <view class="cx-between">
+          <text class="cx-w cx-h3">Evals детектора · G-08</text>
+          <text class="cx-tag cx-tag--white">{{evalTotal}} операций</text>
+        </view>
+        <view class="cx-row">
+          <view class="ring" style="background: conic-gradient(var(--b-color-emerald-400) {{ringDeg}}deg, var(--b-color-object-bg-transparent-ultimate-weak-200) {{ringDeg}}deg);">
+            <view class="ring__in"><text class="cx-w ring__num cx-money">{{accuracy}}%</text></view>
+          </view>
+          <view class="cx-col cx-grow">
+            <text class="cx-w cx-t">Совпало {{passed}} из {{doneCount}}</text>
+            <text class="cx-w70 cx-xs">Показать/промолчать против разметки. Право промолчать считается правильным ответом.</text>
+          </view>
+        </view>
+        <view class="cx-bar evals__bar"><view class="cx-bar__fill" style="width: {{progress}}%;"></view></view>
+      </view>
+      <view a:if="{{evalRows.length}}" class="cx-card">
+        <block a:for="{{evalRows}}" a:key="id">
+          <view class="erow">
+            <text class="erow__mark {{item.ok ? 'cx-plus' : 'cx-minus'}}">{{item.ok ? '✓' : '✕'}}</text>
+            <view class="cx-col cx-grow"><text class="cx-t">{{item.title}}</text><text class="cx-xs">{{item.reason}}</text></view>
+            <text class="cx-tag {{item.got === 'show' ? '' : 'cx-tag--gray'}}">{{item.got}}</text>
+          </view>
+        </block>
+      </view>
+
+      <!-- X-04 · матрица -->
+      <text class="cx-h2">Матрица сценариев · X-04</text>
+      <segment-control items="{{modeTabs}}" selectedId="{{modeTab}}" onChange="onMode" />
+      <view class="cx-wrap">
+        <block a:for="{{kinds}}" a:key="id">
+          <view class="cx-chip {{item.on ? 'cx-chip--on' : ''}}" data-id="{{item.id}}" onTap="onKind">{{item.label}}</view>
+        </block>
+      </view>
+      <block a:for="{{rows}}" a:key="id">
+        <view class="cx-card srow" style="animation-delay: {{index * 0.03}}s;">
+          <view class="cx-between">
+            <view class="cx-row"><text class="cx-tag cx-tag--gray">{{item.id}}</text><text class="cx-tag {{item.runnable ? '' : 'cx-tag--coral'}}">{{item.runnable ? 'Можно запустить' : 'Идея'}}</text></view>
+            <text class="cx-xs">{{item.modeText}} · {{item.kindText}}</text>
+          </view>
+          <text class="cx-h3">{{item.title}}</text>
+          <text class="cx-s">{{item.input}}</text>
+          <view a:if="{{item.runnable}}" class="cx-between">
+            <text class="cx-link" data-id="{{item.id}}" onTap="onRun">▶ Прогнать через детектор</text>
+            <text a:if="{{item.verdict}}" class="cx-tag {{item.verdictShow ? '' : 'cx-tag--gray'}}">{{item.verdict}}</text>
+          </view>
+          <text a:if="{{item.verdictReason}}" class="cx-xs">{{item.verdictReason}}</text>
+          <text a:if="{{!item.runnable}}" class="cx-link" data-url="{{item.url}}" onTap="onOpen">Открыть экран ›</text>
+        </view>
+      </block>
+    </view>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" loading="{{running}}" onTap="onEvals">Прогнать {{evalTotal}} операций</button-accent>
+  </view>
+</page-layout>

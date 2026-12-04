@@ -1,0 +1,11 @@
+{
+  "usingComponents": {
+    "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index",
+    "flex": "@bcc/bcc-design-miniapp/src/views/flex/index",
+    "typography": "@bcc/bcc-design-miniapp/src/base/typography/index",
+    "chip": "@bcc/bcc-design-miniapp/src/base/chip/index",
+    "spinner": "@bcc/bcc-design-miniapp/src/base/spinner/index",
+    "input-text": "@bcc/bcc-design-miniapp/src/forms/input-2/variants/text/index",
+    "button-accent": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/accent/index"
+  }
+}

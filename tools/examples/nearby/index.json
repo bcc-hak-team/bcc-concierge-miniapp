@@ -1,0 +1,12 @@
+{
+  "usingComponents": {
+    "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index",
+    "flex": "@bcc/bcc-design-miniapp/src/views/flex/index",
+    "card": "@bcc/bcc-design-miniapp/src/views/card/index",
+    "title": "@bcc/bcc-design-miniapp/src/base/title/index",
+    "spinner": "@bcc/bcc-design-miniapp/src/base/spinner/index",
+    "notice": "@bcc/bcc-design-miniapp/src/base/notice/index",
+    "cell-location": "@bcc/bcc-design-miniapp/src/base/cell/cell-location/index",
+    "snackbar": "@bcc/bcc-design-miniapp/src/base/snackbar/index"
+  }
+}

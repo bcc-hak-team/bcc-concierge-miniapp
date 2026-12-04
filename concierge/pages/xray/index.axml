@@ -1,0 +1,89 @@
+<page-layout title="Под капотом">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <view a:if="{{!has}}" class="cx-card empty">
+        <view class="cx-orb cx-orb--lg"></view>
+        <text class="cx-h2">Пока пусто</text>
+        <text class="cx-s center">Проведите платёж на главной — здесь появится, что решил консьерж и почему.</text>
+        <button-neutral size="500" onTap="onBack">На главную</button-neutral>
+      </view>
+
+      <block a:else>
+        <!-- X-01 · шапка решения -->
+        <view class="cx-card cx-card--dark head">
+          <view class="cx-between">
+            <text class="cx-tag cx-tag--white">{{at}} · {{eventId}}</text>
+            <text class="cx-tag {{source === 'live' ? '' : 'cx-tag--coral'}}">{{source === 'live' ? 'LIVE · модель' : 'DEMO · правила на устройстве'}}</text>
+          </view>
+          <text class="cx-w head__verdict">{{verdict}}</text>
+          <text class="cx-w70 cx-t">{{reason}}</text>
+          <view class="cx-row head__stats">
+            <view class="cx-col"><text class="cx-w head__num">{{msText}}</text><text class="cx-w70 cx-xs">от платежа до решения</text></view>
+            <view class="cx-col"><text class="cx-w head__num">{{toolsCount}}</text><text class="cx-w70 cx-xs">вызова инструментов</text></view>
+            <view class="cx-col"><text class="cx-w head__num">v{{version}}</text><text class="cx-w70 cx-xs">версия пакета</text></view>
+          </view>
+        </view>
+
+        <!-- G-08 · шаги, проигрываются по очереди -->
+        <view class="cx-card">
+          <view class="cx-between"><text class="cx-h3">Шаги решения</text><text class="cx-link" onTap="onReplay">▶ Проиграть</text></view>
+          <block a:for="{{steps}}" a:key="id">
+            <view class="xs {{item.on ? 'xs--on' : ''}}">
+              <view class="xs__rail">
+                <view class="xs__num"><text class="xs__n">{{index + 1}}</text></view>
+                <view a:if="{{index < steps.length - 1}}" class="xs__line"><view class="xs__line-fill"></view></view>
+              </view>
+              <view class="cx-col cx-grow xs__body">
+                <text class="cx-h3">{{item.title}}</text>
+                <text class="cx-s">{{item.detail}}</text>
+              </view>
+            </view>
+          </block>
+        </view>
+
+        <!-- факты -->
+        <view class="cx-card">
+          <text class="cx-h3">Доступные факты</text>
+          <block a:for="{{facts}}" a:key="id">
+            <view class="fact">
+              <text class="fact__mark {{item.ok ? 'cx-plus' : 'cx-minus'}}">{{item.ok ? '✓' : '✕'}}</text>
+              <view class="cx-col cx-grow"><text class="cx-t">{{item.label}}</text><text class="cx-s">{{item.value}}</text></view>
+              <text class="cx-tag cx-tag--gray">{{item.source}}</text>
+            </view>
+          </block>
+        </view>
+
+        <!-- G-07 · журнал вызовов -->
+        <view class="cx-card">
+          <text class="cx-h3">Журнал вызовов</text>
+          <view a:if="{{!tools.length}}"><text class="cx-s">Инструменты не вызывались: детектору не хватило данных.</text></view>
+          <block a:for="{{tools}}" a:key="name">
+            <view class="code">
+              <text class="code__fn">{{item.name}}({{item.input}})</text>
+              <text class="code__out">→ {{item.output}}</text>
+              <text class="code__ms">{{item.ms}} мс</text>
+            </view>
+          </block>
+          <block a:for="{{refines}}" a:key="id">
+            <view class="code">
+              <text class="code__fn">refine(«{{item.text}}»)</text>
+              <text class="code__out">→ {{item.result}} · {{item.source}}</text>
+            </view>
+          </block>
+          <block a:for="{{rules}}" a:key="id">
+            <view class="code code--rule">
+              <text class="code__fn">rule {{item.what}} ≤ {{item.limitText}}</text>
+              <text class="code__out">доверенность I-11 · {{item.on ? 'активно' : 'выключено'}}</text>
+            </view>
+          </block>
+        </view>
+
+        <view class="cx-card cx-card--soft">
+          <text class="cx-h3">Итог</text>
+          <text class="cx-t">{{outcome}}</text>
+          <text class="cx-s">Телефон и этот экран читают одно и то же решение конвейера.</text>
+        </view>
+      </block>
+    </view>
+  </block>
+</page-layout>

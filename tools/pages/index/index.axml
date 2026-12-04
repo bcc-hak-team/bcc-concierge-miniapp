@@ -1,0 +1,23 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Инструменты">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="24px" width="100%" wrap="{{false}}" style="padding-bottom: 24px;">
+      <block a:for="{{groups}}" a:for-item="group" a:key="id">
+        <view class="section">
+          <title size="block" title="{{group.title}}" caption="{{group.caption}}" />
+          <card size="s">
+            <cell-action
+              a:for="{{group.tools}}"
+              a:key="id"
+              title="{{item.title}}"
+              description="{{ { text: item.short } }}"
+              logoPlaceholderIcon="{{item.icon}}"
+              rightIcon="right-1"
+              data-id="{{item.id}}"
+              onTap="onOpen"
+            />
+          </card>
+        </view>
+      </block>
+    </flex>
+  </block>
+</page-layout>

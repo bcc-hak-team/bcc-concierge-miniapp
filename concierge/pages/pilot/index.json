@@ -1,0 +1,1 @@
+{ "usingComponents": { "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index", "input-slider": "@bcc/bcc-design-miniapp/src/forms/input-2/variants/slider/index" } }

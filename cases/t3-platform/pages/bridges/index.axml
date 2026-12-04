@@ -1,0 +1,43 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Мосты платформы">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="16px" width="100%" wrap="{{false}}">
+      <title size="block" title="Сценарии" caption="Тап — следующий исход. sdk — настоящая шторка песочницы на телефоне, остальное — мок. Действует на все кейсы." />
+      <card size="s">
+        <cell-action title="Платёжная шторка" description="{{ { text: scenarios.payment } }}" logoPlaceholderIcon="card" rightIcon="repeat" onTap="onNextPayment" />
+        <cell-action title="Геопозиция" description="{{ { text: scenarios.geo } }}" logoPlaceholderIcon="location" rightIcon="repeat" onTap="onNextGeo" />
+      </card>
+
+      <title size="block" title="Моки запросов" caption="Запросы MTK к вашему бэкенду: включено — отвечают моки, выключено — сеть" />
+      <card size="s">
+        <switch
+          label="Ответы из моков"
+          name="mocks"
+          reversed="{{true}}"
+          fullWidth="{{true}}"
+          justify="start"
+          checked="{{mocksEnabled}}"
+          onChange="onToggleMocks"
+        />
+      </card>
+
+      <title size="block" title="SDK песочницы" caption="Только на телефоне в приложении bcc sandbox. Ответ — в журнале ниже" />
+      <card size="s">
+        <cell-action title="Войти" description="{{ { text: 'platformSdk.signIn()' } }}" logoPlaceholderIcon="contacts" onTap="onSignIn" />
+        <cell-action title="Оплатить 100 ₸" description="{{ { text: 'paymentBridge.holdAmount()' } }}" logoPlaceholderIcon="card" onTap="onPay" />
+        <cell-action title="Выйти" description="{{ { text: 'platformSdk.signOut()' } }}" logoPlaceholderIcon="repeat" onTap="onSignOut" />
+      </card>
+
+      <title size="block" title="Вызвать мост" caption="Ответ — в журнале ниже" />
+      <card size="s">
+        <cell-action title="Пользователь" description="{{ { text: 'identityBridge.getIdentity()' } }}" logoPlaceholderIcon="contacts" onTap="onIdentity" />
+        <cell-action title="Геопозиция" description="{{ { text: 'geoBridge.getLocation()' } }}" logoPlaceholderIcon="gps" onTap="onGeo" />
+      </card>
+
+      <title size="subtitle" title="Журнал" />
+      <card size="s" height="auto">
+        <typography a:for="{{log}}" a:key="*this" type="caption" size="12" className="log-line">{{item}}</typography>
+        <typography a:if="{{!log.length}}" type="caption" size="12">Пока пусто</typography>
+      </card>
+    </flex>
+  </block>
+</page-layout>

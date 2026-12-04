@@ -1,0 +1,50 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Счёт" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="16px" width="100%" wrap="{{false}}" style="padding-bottom: 96px;">
+      <title size="paragraph" title="Стол 12 · Ресторан «Алатау»" caption="Отметьте, что ели вы" />
+      <card size="s">
+        <cell-controls
+          a:for="{{items}}"
+          a:key="id"
+          type="checkbox"
+          direction="left"
+          title="{{item.title}}"
+          value="{{item.priceText}}"
+          currency="₸"
+          checked="{{item.mine}}"
+          data-id="{{item.id}}"
+          onTap="onToggleItem"
+        />
+      </card>
+      <card size="s">
+        <view class="summary">
+          <typography type="caption" size="12" className="muted">Ваша часть с чаевыми {{tip}}%</typography>
+          <typography type="heading" size="4" weight="semibold">{{myTotalText}} ₸</typography>
+          <view class="summary__tips">
+            <segment-control items="{{tipItems}}" selectedId="{{tipIndex}}" onChange="onTip" />
+          </view>
+        </view>
+      </card>
+      <alert a:if="{{result}}" variant="{{result.variant}}" title="{{result.title}}" description="{{result.description}}" />
+      <view a:if="{{history.length}}" class="section">
+        <title size="subtitle" title="История оплат" />
+        <card size="s" height="auto">
+          <cell-action
+            a:for="{{history}}"
+            a:key="id"
+            title="{{item.title}}"
+            description="{{ { text: item.timeText } }}"
+            logoPlaceholderIcon="card"
+            rightValue="{{item.amountText}}"
+            rightCurrency="₸"
+          />
+        </card>
+      </view>
+    </flex>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" loading="{{paying}}" disabled="{{!myTotal}}" onTap="onPay">
+      Оплатить {{myTotalText}} ₸
+    </button-accent>
+  </view>
+</page-layout>

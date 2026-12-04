@@ -1,0 +1,9 @@
+{
+  "usingComponents": {
+    "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index",
+    "button-accent": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/accent/index",
+    "segment-control": "@bcc/bcc-design-miniapp/src/forms/segment-control/index",
+    "snackbar": "@bcc/bcc-design-miniapp/src/base/snackbar/index",
+    "modal": "@bcc/bcc-design-miniapp/src/dialogs/modal/index"
+  }
+}

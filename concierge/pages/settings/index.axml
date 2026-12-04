@@ -1,0 +1,57 @@
+<page-layout title="Подсказки">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <view class="cx-card cx-card--dark">
+        <view class="cx-row">
+          <view class="cx-orb cx-orb--busy"></view>
+          <view class="cx-col cx-grow">
+            <text class="cx-w cx-h3">{{consent ? 'Консьерж работает' : 'Консьерж молчит'}}</text>
+            <text class="cx-w70 cx-xs">{{consent ? 'Показано за неделю: ' + shownWeek + ' из ' + (limit || '∞') : 'Нет согласия на подсказки'}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="cx-card">
+        <text class="cx-h3">Согласие и подсказки · M-10, M-08</text>
+        <switch label="Разрешить подсказки по операциям" hint="Можно отозвать в любой момент" checked="{{consent}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onConsent" />
+        <switch label="Показывать карточки" hint="Выключено — консьерж только пишет в X-Ray" checked="{{hintsOn}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onHints" />
+        <view class="cx-sep"></view>
+        <text class="cx-h3">Категории</text>
+        <switch label="✈ Поездки" checked="{{travelOn}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onTravel" />
+        <switch label="📉 Кассовый разрыв" checked="{{cashOn}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onCash" />
+      </view>
+
+      <view class="cx-card">
+        <text class="cx-h3">Частота</text>
+        <text class="cx-s">«2 карточки в неделю» — гипотеза пилота, проверим A/B.</text>
+        <segment-control items="{{limitItems}}" selectedId="{{limit}}" onChange="onLimit" />
+        <text class="cx-link" onTap="onClearShown">Обнулить счётчик недели</text>
+      </view>
+
+      <view class="cx-card">
+        <text class="cx-h3">Язык · M-11</text>
+        <segment-control items="{{langItems}}" selectedId="{{langIndex}}" onChange="onLang" />
+      </view>
+
+      <view class="cx-card">
+        <text class="cx-h3">Скрытые карточки</text>
+        <view a:if="{{!hidden.length}}"><text class="cx-s">Ничего не скрыто.</text></view>
+        <block a:for="{{hidden}}" a:key="key">
+          <view class="cx-item">
+            <view class="cx-ico cx-ico--coral">⦸</view>
+            <view class="cx-col cx-grow"><text class="cx-t">{{item.label}}</text><text class="cx-xs">{{item.key}}</text></view>
+            <text class="cx-link" data-key="{{item.key}}" onTap="onUnhide">Вернуть</text>
+          </view>
+        </block>
+      </view>
+
+      <view class="cx-card">
+        <text class="cx-h3">Источник ответов · G-06</text>
+        <switch label="Живая модель для уточнений" hint="{{liveHint}}" checked="{{live}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onLive" />
+      </view>
+
+      <button-neutral size="500" fill="{{true}}" onTap="onFactory">Сбросить всё, как при первом запуске</button-neutral>
+    </view>
+  </block>
+</page-layout>
+<snackbar />

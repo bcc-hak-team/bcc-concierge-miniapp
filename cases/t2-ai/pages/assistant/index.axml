@@ -1,0 +1,23 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="AI-помощник" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="12px" width="100%" wrap="{{false}}" style="padding-bottom: 96px;">
+      <typography type="caption" size="12" className="mode">{{mode}}</typography>
+      <view a:for="{{messages}}" a:key="id" class="msg msg_{{item.role}}">
+        <typography type="text" size="16">{{item.content}}</typography>
+      </view>
+      <view a:if="{{thinking}}" class="msg msg_assistant msg_thinking">
+        <spinner />
+        <typography type="text" size="14">Думает…</typography>
+      </view>
+      <flex a:if="{{messages.length <= 1}}" gap="8px">
+        <chip a:for="{{hints}}" a:key="*this" text="{{item}}" onTap="onHint" />
+      </flex>
+    </flex>
+  </block>
+  <view slot="actions" class="composer">
+    <view class="composer__input">
+      <input-text label="Сообщение" value="{{draft}}" onInput="onDraft" />
+    </view>
+    <button-accent size="500" iconOnly="{{true}}" leftIcon="up-1" disabled="{{!draft || thinking}}" onTap="onSend" />
+  </view>
+</page-layout>

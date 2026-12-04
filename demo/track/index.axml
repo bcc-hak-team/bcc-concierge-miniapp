@@ -1,0 +1,19 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="{{track.name}}">
+  <block slot-scope="layoutProps">
+    <flex a:if="{{track}}" direction="column" gap="8px" width="100%" wrap="{{false}}" style="padding-bottom: 24px;">
+      <title size="block" title="{{track.title}}" caption="{{track.caption}}" />
+      <card size="s">
+        <cell-action
+          a:for="{{track.cases}}"
+          a:key="path"
+          title="{{item.title}}"
+          description="{{ { text: item.description } }}"
+          logoPlaceholderIcon="{{item.icon}}"
+          rightIcon="right-1"
+          data-path="{{item.path}}"
+          onTap="onOpenCase"
+        />
+      </card>
+    </flex>
+  </block>
+</page-layout>

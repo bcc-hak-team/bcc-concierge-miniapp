@@ -1,0 +1,23 @@
+{
+  "name": "bcc-hackathon-starter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Стартер мини-приложения BCC для хакатона",
+  "main": "app.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "doctor": "node scripts/network-doctor.mjs"
+  },
+  "dependencies": {
+    "@bcc/bcc-design-miniapp": "file:libs/bcc-bcc-design-miniapp-5.1.0-protected.39.tgz",
+    "@bcc/mini-toolkit-query": "file:libs/bcc-mini-toolkit-query-3.2.1.tgz",
+    "bcc-sandbox-sdk": "file:libs/bcc-sandbox-sdk-1.0.0.tgz"
+  },
+  "devDependencies": {
+    "@mini-types/alipay": "^3.0.14",
+    "@types/node": "20.8",
+    "tsx": "^4.19.2",
+    "typescript": "^4.9.5"
+  }
+}

@@ -1,0 +1,39 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Рядом со мной">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="16px" width="100%" wrap="{{false}}" style="padding-bottom: 24px;">
+      <title size="paragraph" title="Кофейни" caption="{{caption}}" />
+
+      <view a:if="{{locating}}" class="state">
+        <spinner size="lg" />
+      </view>
+
+      <notice
+        a:if="{{geoError}}"
+        type="warning"
+        title="Не знаем, где вы"
+        description="{{geoError}}"
+        actionText="Повторить"
+        showClose="{{false}}"
+        onAction="locate"
+      />
+
+      <card a:if="{{!locating}}" size="s" height="auto">
+        <cell-location
+          a:for="{{places}}"
+          a:key="id"
+          data-id="{{item.id}}"
+          locationName="{{item.name}}"
+          address="{{item.address}}"
+          opened="{{item.opened}}"
+          openTime="{{item.openTime}}"
+          closeTime="{{item.closeTime}}"
+          distance="{{item.distanceText}}"
+          onTap="onPlace"
+        />
+      </card>
+    </flex>
+  </block>
+</page-layout>
+
+<!-- Окна и плашки — вне page-layout: внутри него, но вне слотов, они не рисуются -->
+<snackbar />

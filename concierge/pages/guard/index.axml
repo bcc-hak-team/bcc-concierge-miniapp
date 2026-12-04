@@ -1,0 +1,53 @@
+<page-layout title="Проверка операции">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <view class="cx-card shield shield--{{status}}">
+        <view class="shield__halo"></view>
+        <view class="shield__icon"><text class="shield__glyph">{{status === 'held' ? '🛡' : status === 'blocked' ? '✋' : '✓'}}</text></view>
+        <text class="cx-h2 center">{{statusTitle}}</text>
+        <text class="cx-s center">{{statusText}}</text>
+        <text class="cx-tag cx-tag--gray">статус от риск-сервиса (симулятор): {{statusCode}}</text>
+      </view>
+
+      <view class="cx-card">
+        <view class="cx-row">
+          <view class="cx-ico cx-ico--coral">→</view>
+          <view class="cx-col cx-grow"><text class="cx-h3">{{op.title}}</text><text class="cx-s">{{op.sub}}</text></view>
+          <text class="cx-h3 cx-money">{{op.amountText}}</text>
+        </view>
+      </view>
+
+      <view class="cx-card">
+        <view class="cx-between">
+          <text class="cx-h3">Почему остановили</text>
+          <view class="risk" style="background: conic-gradient(var(--b-color-coral-500) {{riskDeg}}deg, var(--b-color-object-bg-neutral-weak-200) {{riskDeg}}deg);">
+            <view class="risk__in"><text class="risk__n">{{risk}}</text></view>
+          </view>
+        </view>
+        <block a:for="{{signals}}" a:key="id">
+          <view class="sig {{item.shown ? 'sig--on' : ''}}">
+            <text class="sig__w">+{{item.w}}</text>
+            <view class="cx-col cx-grow"><text class="cx-t">{{item.title}}</text><text class="cx-xs">{{item.hint}}</text></view>
+          </view>
+        </block>
+        <view class="cx-card cx-card--warn note"><text class="cx-s">Банк никогда не просит перевести деньги на «безопасный счёт». Если сейчас идёт такой звонок — положите трубку.</text></view>
+      </view>
+
+      <view a:if="{{status === 'held'}}" class="cx-col btns">
+        <button-accent size="600" fill="{{true}}" onTap="onNotMe">Это не я — отменить</button-accent>
+        <button-neutral size="600" fill="{{true}}" onTap="onMe">Это я, провести</button-neutral>
+      </view>
+
+      <view class="cx-card trusted">
+        <view class="cx-row">
+          <text class="trusted__e">👩‍👧</text>
+          <view class="cx-col cx-grow"><text class="cx-h3">Доверенное лицо</text><text class="cx-s">{{trusted}}</text></view>
+        </view>
+        <text a:if="{{!notified}}" class="cx-link" onTap="onNotify">Сообщить ему(ей) ›</text>
+        <text a:else class="cx-tag">✓ уведомление отправлено</text>
+      </view>
+      <text class="cx-link" onTap="onRestart">↺ Новое событие риск-сервиса</text>
+    </view>
+  </block>
+</page-layout>
+<snackbar />

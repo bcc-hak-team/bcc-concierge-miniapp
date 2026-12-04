@@ -1,0 +1,45 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="{{tool.title}}" actionsIsland="{{!!tool.tryLabel}}">
+  <block slot-scope="layoutProps">
+    <flex a:if="{{tool}}" direction="column" gap="16px" width="100%" wrap="{{false}}" style="padding-bottom: {{tool.tryLabel ? 96 : 24}}px;">
+      <view class="head">
+        <typography type="text" size="16">{{tool.short}}</typography>
+        <view class="badge badge_{{tool.mode}}">
+          <typography type="caption" size="12" weight="medium">{{modeLabel}}</typography>
+        </view>
+      </view>
+
+      <alert a:if="{{result}}" variant="{{result.ok ? 'success' : 'warning'}}" title="{{result.title}}" description="{{result.description}}" />
+
+      <view a:if="{{result && result.image}}" class="demo">
+        <image class="demo__image" src="{{result.image}}" mode="aspectFill" onError="onImageError" />
+      </view>
+
+      <view class="section">
+        <title size="subtitle" title="Для каких задач" />
+        <card size="s" height="auto">
+          <view a:for="{{tool.useCases}}" a:key="*this" class="use">
+            <view class="use__dot" />
+            <typography type="text" size="14">{{item}}</typography>
+          </view>
+        </card>
+      </view>
+
+      <view class="section">
+        <title size="subtitle" title="Как вызвать" />
+        <view class="code-block">
+          <text class="code">{{tool.code}}</text>
+        </view>
+      </view>
+
+      <view class="section">
+        <title size="subtitle" title="Где в коде" />
+        <view class="code-block">
+          <text class="code">{{tool.source}}</text>
+        </view>
+      </view>
+    </flex>
+  </block>
+  <view a:if="{{tool.tryLabel}}" slot="actions">
+    <button-accent size="600" fill="{{true}}" loading="{{running}}" onTap="onTry">{{tool.tryLabel}}</button-accent>
+  </view>
+</page-layout>

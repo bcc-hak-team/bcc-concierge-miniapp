@@ -1,0 +1,20 @@
+@import '../../core/ui.less';
+.saved { gap: 6px; }
+.saved__num { font-size: 32px; letter-spacing: -0.6px; }
+.goal { gap: 12px; }
+.gring { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.gring__in { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--b-color-object-bg-neutral-weak-0); }
+.gring__e { font-size: 20px; }
+.offer { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px; background: var(--b-color-object-bg-brand-weak-50); }
+.habit { gap: 10px; }
+.dots { display: flex; gap: 6px; flex-wrap: wrap; }
+.hdot { padding: 4px 8px; border-radius: 8px; background: var(--b-color-object-bg-neutral-weak-100); }
+.hdot__t { font-size: 11px; font-weight: 700; color: var(--b-color-text-neutral-strong-700); }
+.toggle { width: 46px; height: 28px; border-radius: 14px; background: var(--b-color-object-bg-neutral-weak-300); position: relative; transition: background 0.25s ease; flex-shrink: 0; }
+.toggle--on { background: var(--b-color-object-bg-brand-strong-500); }
+.toggle__knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--b-color-object-bg-neutral-weak-0); transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.toggle--on .toggle__knob { transform: translateX(18px); }
+.sub { gap: 10px; transition: opacity 0.4s ease; }
+.sub--off { opacity: 0.6; }
+.letter { padding: 12px; border-radius: 14px; background: var(--b-color-object-bg-neutral-weak-50); }
+.letter__t { font-size: 13px; line-height: 19px; color: var(--b-color-text-neutral-strong-900); }

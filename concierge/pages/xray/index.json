@@ -1,0 +1,1 @@
+{ "usingComponents": { "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index", "button-neutral": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/neutral/index" } }

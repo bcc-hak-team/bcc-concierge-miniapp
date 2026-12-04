@@ -1,0 +1,81 @@
+<page-layout title="Скажи консьержу" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <view class="cx-card cx-card--dark intro">
+        <view class="cx-row">
+          <view class="cx-orb cx-orb--lg {{thinking ? 'cx-orb--busy' : ''}}"></view>
+          <view class="cx-col cx-grow">
+            <text class="cx-w cx-h3">Одна фраза — несколько дел</text>
+            <text class="cx-w70 cx-xs">Понимаю русский, қазақша и шала-казахский. Деньги двигаю только после вашего «Да».</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="cx-wrap">
+        <block a:for="{{examples}}" a:key="*this">
+          <view class="cx-chip" data-text="{{item}}" onTap="onExample">{{item}}</view>
+        </block>
+      </view>
+
+      <view class="chat">
+        <block a:for="{{messages}}" a:key="id">
+          <view class="cx-bubble {{item.me ? 'cx-bubble--me' : 'cx-bubble--ai'}}">{{item.text}}</view>
+        </block>
+        <view a:if="{{thinking}}" class="cx-bubble cx-bubble--ai"><view class="cx-dots"><view class="cx-dot"></view><view class="cx-dot"></view><view class="cx-dot"></view></view></view>
+      </view>
+
+      <!-- план -->
+      <view a:if="{{plan.length}}" class="cx-card plan">
+        <view class="cx-between">
+          <text class="cx-h3">План · {{plan.length}} {{plan.length === 1 ? 'шаг' : 'шага'}}</text>
+          <text class="cx-tag cx-tag--gray">язык: {{langText}}</text>
+        </view>
+        <block a:for="{{plan}}" a:key="id">
+          <view class="pstep pstep--{{item.state}}" style="animation-delay: {{index * 0.08}}s;">
+            <view class="pstep__ico">
+              <text a:if="{{item.state === 'done'}}" class="cx-tick">✓</text>
+              <text a:else class="pstep__glyph">{{item.icon}}</text>
+            </view>
+            <view class="cx-col cx-grow">
+              <text class="cx-h3">{{item.title}}</text>
+              <text class="cx-s">{{item.detail}}</text>
+              <text a:if="{{item.rule}}" class="cx-tag">по доверенности: {{item.rule}}</text>
+              <view a:if="{{item.choose}}" class="cx-col choose">
+                <text class="cx-s choose__q">{{item.choose.question}}</text>
+                <view class="cx-wrap">
+                  <block a:for="{{item.choose.options}}" a:for-item="opt" a:key="*this">
+                    <view class="cx-chip {{item.picked === opt ? 'cx-chip--on' : ''}}" data-step="{{item.id}}" data-opt="{{opt}}" onTap="onPick">{{opt}}</view>
+                  </block>
+                </view>
+              </view>
+            </view>
+            <text class="cx-h3 cx-money">{{item.amountText}}</text>
+          </view>
+        </block>
+        <view class="cx-sep"></view>
+        <view class="cx-between"><text class="cx-s">Всего</text><text class="cx-h2 cx-money">{{totalText}}</text></view>
+        <view a:if="{{blocked}}"><text class="cx-s cx-minus">{{blocked}}</text></view>
+      </view>
+
+      <view a:if="{{executed}}" class="cx-card cx-card--soft">
+        <text class="cx-h3">Готово ✓</text>
+        <text class="cx-s">{{executedText}}</text>
+        <text class="cx-link" onTap="onHistory">Открыть историю ›</text>
+      </view>
+
+      <view class="cx-card composer">
+        <view class="cx-between">
+          <text class="cx-h3">Ваша фраза</text>
+          <view class="mic {{listening ? 'mic--on' : ''}}" onTap="onMic"><text>🎙</text></view>
+        </view>
+        <input-text label="Напишите или скажите" value="{{draft}}" onInput="onDraft" />
+        <text class="cx-link" onTap="onSend">Разобрать ›</text>
+      </view>
+    </view>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" disabled="{{!plan.length || !!blocked || executed}}" loading="{{executing}}" onTap="onAsk">Выполнить план · {{totalText}}</button-accent>
+  </view>
+</page-layout>
+<modal isOpen="{{confirmOpen}}" status="none" title="Выполнить {{plan.length}} операции на {{totalText}}?" description="{{confirmText}}" primaryAction="{{ { title: 'Да, выполнить', disabled: false, loading: false } }}" onPrimaryAction="onYes" tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}" onTertiaryAction="onNo" onClose="onNo" />
+<snackbar />

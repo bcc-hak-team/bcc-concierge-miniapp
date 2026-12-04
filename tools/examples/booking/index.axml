@@ -1,0 +1,85 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Бронь столика" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="24px" width="100%" wrap="{{false}}" style="padding-bottom: 96px;">
+      <view class="block">
+        <title size="subtitle" title="Дата" caption="Ближайшие 30 дней" />
+        <view class="pad">
+          <!-- Календарь в шторке: fullscreen=false, закрывается сразу после выбора дня -->
+          <date-picker
+            inputName="date"
+            minDate="{{minDate}}"
+            maxDate="{{maxDate}}"
+            fullscreen="{{false}}"
+            closeAfterSelect="{{true}}"
+            onApplyDatePicker="onDate"
+          />
+        </view>
+      </view>
+
+      <view class="block pad">
+        <chip-group
+          title="Время"
+          titleCaption="{{date ? 'Занятое время недоступно' : 'Сначала выберите дату'}}"
+          options="{{slots}}"
+          size="500"
+          onTap="onSlot"
+        />
+      </view>
+
+      <view class="block">
+        <title size="subtitle" title="Гостей" />
+        <view class="pad">
+          <segment-control items="{{guestItems}}" selectedId="{{guests}}" size="md" onChange="onGuests" />
+        </view>
+      </view>
+
+      <view class="block">
+        <title size="subtitle" title="Где сидеть" />
+        <view class="pad">
+          <radiogroup name="zone" direction="vertical" options="{{zones}}" value="{{zone}}" onChange="onZone" />
+        </view>
+      </view>
+
+      <card size="s" height="auto">
+        <view class="opts">
+          <switch label="Напомнить за час" hint="Пришлём пуш" checked="{{remind}}" onChange="onRemind" />
+          <input-text label="Пожелания" value="{{comment}}" maxlength="{{120}}" onInput="onComment" />
+        </view>
+      </card>
+    </flex>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" disabled="{{!date || slot < 0}}" onTap="onReview">
+      {{!date ? 'Выберите дату' : slot < 0 ? 'Выберите время' : 'Проверить бронь'}}
+    </button-accent>
+  </view>
+</page-layout>
+
+<!-- Итог — в modal со своим содержимым в слоте: календарь уже занимает шторку
+     (page-container), вторая bottom-sheet на странице открылась бы пустой -->
+<modal
+  isOpen="{{reviewing}}"
+  title="Ваша бронь"
+  primaryAction="{{ { title: 'Подтвердить', disabled: false, loading: false } }}"
+  onPrimaryAction="onConfirm"
+  tertiaryAction="{{ { title: 'Изменить', disabled: false, loading: false } }}"
+  onTertiaryAction="onCloseReview"
+  onClose="onCloseReview"
+>
+  <view class="review">
+    <info-field label="Когда" title="{{date}}, {{slotText}}" size="500" />
+    <info-field label="Гостей" title="{{guestItems[guests].label}}" size="500" />
+    <info-field label="Где" title="{{zoneText}}" caption="{{remind ? 'Напомним за час' : ''}}" size="500" />
+    <info-field a:if="{{comment}}" label="Пожелания" title="{{comment}}" size="500" />
+  </view>
+</modal>
+<modal
+  isOpen="{{done}}"
+  status="success"
+  title="Столик забронирован"
+  description="{{date}}, {{slotText}} · {{guestItems[guests].label}}"
+  primaryAction="{{ { title: 'Готово', disabled: false, loading: false } }}"
+  onPrimaryAction="onCloseDone"
+  onClose="onCloseDone"
+/>
+<overlay-loader a:if="{{sending}}" withProgress="{{false}}" />

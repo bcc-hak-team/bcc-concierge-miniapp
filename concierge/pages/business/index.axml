@@ -1,0 +1,112 @@
+<page-layout title="Агент продавца">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <segment-control items="{{tabs}}" selectedId="{{tab}}" onChange="onTab" />
+
+      <!-- I-15 · агент для продавца -->
+      <block a:if="{{tab === 0}}">
+        <view class="cx-hero cx-hero--biz">
+          <view class="cx-hero__blob"></view>
+          <text class="cx-w70 cx-xs">Выручка сегодня · ИП «Coffee Point»</text>
+          <text class="cx-w rev cx-money">{{revenueText}}</text>
+          <text class="cx-w70 cx-xs">+18% к среднему вторнику · 412 чеков</text>
+          <view class="hours">
+            <block a:for="{{hours}}" a:key="id">
+              <view class="hours__col"><view class="hours__bar" style="height: {{item.h}}%; animation-delay: {{index * 0.03}}s;"></view><text class="hours__t">{{item.label}}</text></view>
+            </block>
+          </view>
+        </view>
+        <view class="cx-card">
+          <view class="cx-row">
+            <view class="cx-ico cx-ico--dark">☕</view>
+            <view class="cx-col cx-grow"><text class="cx-h3">Повторить заказ зерна</text><text class="cx-s">Coffee Roasters KZ · как 26 ноября · хватит до 9 декабря</text></view>
+            <text class="cx-h3 cx-money">640 000 ₸</text>
+          </view>
+          <text a:if="{{!reordered}}" class="cx-link" onTap="onReorder">Повторить ›</text>
+          <text a:else class="cx-tag">✓ заказ отправлен поставщику</text>
+        </view>
+        <view class="cx-card">
+          <text class="cx-h3">Должники · напоминания по нарастающей</text>
+          <block a:for="{{debtors}}" a:key="id">
+            <view class="debtor">
+              <view class="cx-col cx-grow">
+                <text class="cx-h3">{{item.name}}</text>
+                <text class="cx-s">{{item.amountText}} · просрочка {{item.days}} дн.</text>
+                <view class="stages">
+                  <block a:for="{{stages}}" a:for-item="s" a:for-index="si" a:key="*this">
+                    <view class="stage {{si < item.stage ? 'stage--done' : ''}} {{si === item.stage ? 'stage--next' : ''}}"><text class="stage__t">{{s}}</text></view>
+                  </block>
+                </view>
+              </view>
+              <text a:if="{{item.stage < stages.length}}" class="cx-link" data-id="{{item.id}}" onTap="onNudge">{{stages[item.stage]}} ›</text>
+              <text a:else class="cx-tag cx-tag--coral">в суд? решите сами</text>
+            </view>
+          </block>
+        </view>
+        <view class="cx-card cx-card--soft">
+          <text class="cx-tag">Факторинг</text>
+          <text class="cx-h3">Получите {{factoringText}} сегодня</text>
+          <text class="cx-s">85% от неоплаченных счетов сетевых клиентов. Комиссия 1,5% — {{factoringFee}}. Без залога.</text>
+          <text class="cx-link" onTap="onFactoring">Узнать условия ›</text>
+        </view>
+      </block>
+
+      <!-- S-06 · свободный остаток -->
+      <block a:if="{{tab === 1}}">
+        <view class="cx-card cx-card--dark surplus">
+          <text class="cx-w70 cx-xs">Остаток на конец дня</text>
+          <text class="cx-w rev cx-money">15 000 000 ₸</text>
+          <view class="split">
+            <view class="split__busy" style="width: {{busyPct}}%;"></view>
+            <view class="split__free" style="width: {{freePct}}%;"></view>
+          </view>
+          <view class="cx-between">
+            <text class="cx-w70 cx-xs">● обязательства {{busyText}}</text>
+            <text class="cx-w cx-xs">● свободно {{freeText}}</text>
+          </view>
+        </view>
+        <view class="cx-card">
+          <text class="cx-h3">Календарь обязательств, 14 дней</text>
+          <block a:for="{{duties}}" a:key="id">
+            <view class="cx-between brow"><text class="cx-s">{{item.date}} · {{item.title}}</text><text class="cx-t cx-money">−{{item.amountText}}</text></view>
+          </block>
+        </view>
+        <view class="cx-card cx-card--soft">
+          <text class="cx-tag">AI-CFO предлагает</text>
+          <text class="cx-h3">Разместить {{freeText}} на 14 дней</text>
+          <text class="cx-s">Депозит 13,2% годовых (тестовая котировка) → доход {{incomeText}}. Деньги вернутся за день до зарплаты.</text>
+          <text a:if="{{!placed}}" class="cx-link" onTap="onPlace">Разместить ›</text>
+          <text a:else class="cx-tag">✓ размещено до {{returnDate}}</text>
+          <text class="cx-xs">Овердрафт, FX и скоринг — расширения, в демо не показываем.</text>
+        </view>
+      </block>
+
+      <!-- I-16 · агент к агенту -->
+      <block a:if="{{tab === 2}}">
+        <view class="cx-card cx-card--dark">
+          <text class="cx-tag cx-tag--white">I-16 · сценарий переговоров (без реального агента)</text>
+          <text class="cx-w cx-h3">Агент Coffee Point ⇄ агент Roasters KZ</text>
+          <text class="cx-w70 cx-xs">Задача: зерно на январь дешевле, без потери качества.</text>
+        </view>
+        <view class="nego">
+          <block a:for="{{nego}}" a:key="id">
+            <view class="cx-bubble {{item.me ? 'cx-bubble--me' : 'cx-bubble--ai'}}">
+              <text class="nego__who">{{item.who}}</text>
+              <text>{{item.text}}</text>
+            </view>
+          </block>
+          <view a:if="{{negoTyping}}" class="cx-bubble cx-bubble--ai"><view class="cx-dots"><view class="cx-dot"></view><view class="cx-dot"></view><view class="cx-dot"></view></view></view>
+        </view>
+        <view a:if="{{deal}}" class="cx-card deal">
+          <text class="cx-h3">Договорились: 598 000 ₸ вместо 640 000 ₸</text>
+          <text class="cx-s">Экономия 42 000 ₸ · оплата через 10 дней · подпишите сами.</text>
+          <text a:if="{{!dealOk}}" class="cx-link" onTap="onDeal">Подтвердить сделку ›</text>
+          <text a:else class="cx-tag">✓ подтверждено вами</text>
+        </view>
+        <text class="cx-link" onTap="onNego">{{nego.length ? '↺ Заново' : '▶ Запустить переговоры'}}</text>
+      </block>
+    </view>
+  </block>
+</page-layout>
+<modal isOpen="{{askOpen}}" status="none" title="{{askTitle}}" description="{{askText}}" primaryAction="{{ { title: 'Подтвердить', disabled: false, loading: false } }}" onPrimaryAction="onAskYes" tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}" onTertiaryAction="onAskNo" onClose="onAskNo" />
+<snackbar />

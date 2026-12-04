@@ -1,0 +1,74 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Кредитный калькулятор" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="24px" width="100%" wrap="{{false}}" style="padding-bottom: 96px;">
+      <view class="pad">
+        <input-slider
+          label="Сумма"
+          value="{{amount}}"
+          min="{{100000}}"
+          max="{{5000000}}"
+          step="{{50000}}"
+          measureUnit="₸"
+          onInput="onAmount"
+        />
+      </view>
+
+      <view class="block">
+        <title size="subtitle" title="Срок" />
+        <view class="pad">
+          <segment-control items="{{termItems}}" selectedId="{{term}}" size="md" onChange="onTerm" />
+        </view>
+      </view>
+
+      <card size="s" height="auto">
+        <view class="opts">
+          <switch label="Страхование" hint="Ставка ниже на 2 п. п." checked="{{insurance}}" onChange="onInsurance" />
+          <switch label="Зарплатный клиент" hint="Ещё −1 п. п." checked="{{salary}}" onChange="onSalary" />
+        </view>
+      </card>
+
+      <card size="s" height="auto">
+        <view class="result">
+          <info-field label="Ежемесячный платёж" title="{{paymentText}}" currency="₸" size="900" />
+          <view class="result__row">
+            <info-field label="Ставка" title="{{rateText}}" size="500" />
+            <info-field label="Переплата" title="{{overpayText}}" currency="₸" size="500" />
+          </view>
+        </view>
+      </card>
+
+      <notice
+        a:if="{{tooHigh}}"
+        type="warning"
+        title="Платёж больше 50% от дохода 400 000 ₸"
+        description="Увеличьте срок или уменьшите сумму"
+        showClose="{{false}}"
+      />
+
+      <view class="pad">
+        <button-neutral size="500" fill="{{true}}" onTap="onSchedule">График платежей</button-neutral>
+      </view>
+    </flex>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" onTap="onApply">Оформить</button-accent>
+  </view>
+</page-layout>
+
+<!-- График в шторке со второй точкой: потяните вверх — раскроется -->
+<bottom-sheet ref="setSheetRef" height="{{420}}" snapPoint="{{680}}" drag="{{true}}" scrollable="{{true}}" closeOnBlur="{{true}}" closeOnSwipeDown="{{true}}">
+  <view slot="topbar" class="sheet-head">
+    <typography type="heading" size="5" weight="bold">График платежей</typography>
+    <typography type="text" size="14">{{months}} мес. · {{rateText}}</typography>
+  </view>
+  <view class="schedule">
+    <cell-action
+      a:for="{{schedule}}"
+      a:key="n"
+      title="{{item.title}}"
+      description="{{ { text: item.caption } }}"
+      rightValue="{{item.paymentText}}"
+      rightCurrency="₸"
+    />
+  </view>
+</bottom-sheet>

@@ -1,0 +1,56 @@
+<page-layout title="Под капотом">
+  <block slot-scope="layoutProps">
+    <view class="x">
+      <view a:if="{{!has}}" class="x__empty">
+        <text class="x__empty-title">Пока пусто</text>
+        <text class="x__empty-text">Проведите операцию на главном экране — здесь появится, что сделал AI.</text>
+        <view class="x__back" onTap="onBack"><text class="x__back-text">На главный</text></view>
+      </view>
+
+      <block a:else>
+        <view class="x__head">
+          <text class="x__caption">Последнее срабатывание · {{at}}</text>
+          <text class="x__title">{{title}}</text>
+          <text class="x__latency">{{totalMs}} мс от операции до предложения</text>
+        </view>
+
+        <view class="x__pipe">
+          <block a:for="{{steps}}" a:key="id">
+            <view class="xs">
+              <view class="xs__rail">
+                <view class="xs__num"><text class="xs__num-text">{{index + 1}}</text></view>
+                <view a:if="{{index < steps.length - 1}}" class="xs__line"></view>
+              </view>
+              <view class="xs__body">
+                <view class="xs__top">
+                  <text class="xs__title">{{item.title}}</text>
+                  <text class="xs__ms">{{item.ms}} мс</text>
+                </view>
+                <block a:for="{{item.lines}}" a:for-item="line" a:key="*this">
+                  <text class="xs__line-text">{{line}}</text>
+                </block>
+              </view>
+            </view>
+          </block>
+        </view>
+
+        <view class="x__metrics">
+          <view class="xm">
+            <text class="xm__label">Вероятность отклика</text>
+            <text class="xm__value">{{propensity}}%</text>
+            <view class="xm__bar"><view class="xm__fill" style="width: {{propensity}}%;"></view></view>
+          </view>
+          <view class="xm">
+            <text class="xm__label">{{danger ? 'Сохранено клиенту' : 'Доход банка'}}</text>
+            <text class="xm__value">{{danger ? '950 000 ₸' : revenueText}}</text>
+          </view>
+        </view>
+
+        <view class="x__note">
+          <text class="x__note-title">Как считаем эффект</text>
+          <text class="x__note-text">MAU × доля клиентов с моментом × конверсия × доход с продукта. Проверяем пилотом: A/B против контрольной группы без подсказок.</text>
+        </view>
+      </block>
+    </view>
+  </block>
+</page-layout>

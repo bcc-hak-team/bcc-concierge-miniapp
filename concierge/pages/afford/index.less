@@ -1,0 +1,12 @@
+@import '../../core/ui.less';
+.verdict { gap: 8px; border: 1.5px solid var(--b-color-object-bg-brand-weak-200); }
+.verdict--warn { border-color: var(--b-color-object-bg-warning-weak-200); }
+.verdict--bad { border-color: var(--b-color-object-bg-error-weak-200); }
+.nums { gap: 18px; margin-top: 6px; }
+.spark { display: flex; align-items: flex-end; gap: 3px; height: 110px; }
+.spark__col { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.spark__bar { width: 100%; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--b-color-emerald-300), var(--b-color-emerald-600)); transform-origin: bottom; animation: up 0.5s ease both; transition: height 0.35s ease; }
+.spark__bar--neg { background: linear-gradient(180deg, var(--b-color-coral-300), var(--b-color-coral-600)); }
+@keyframes up { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.brow { padding: 4px 0; }
+.alt { padding: 12px; animation: none; }

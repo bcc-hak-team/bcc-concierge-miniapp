@@ -1,0 +1,11 @@
+{
+  "usingComponents": {
+    "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index",
+    "flex": "@bcc/bcc-design-miniapp/src/views/flex/index",
+    "card": "@bcc/bcc-design-miniapp/src/views/card/index",
+    "title": "@bcc/bcc-design-miniapp/src/base/title/index",
+    "cell-action": "@bcc/bcc-design-miniapp/src/base/cell/cell-action/index",
+    "typography": "@bcc/bcc-design-miniapp/src/base/typography/index",
+    "switch": "@bcc/bcc-design-miniapp/src/forms/switch/index"
+  }
+}

@@ -1,0 +1,254 @@
+<page-layout title="AI-консьерж" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+
+      <!-- M-01 · герой: персона, баланс, статус -->
+      <view class="cx-hero {{mode === 'b2b' ? 'cx-hero--biz' : ''}}">
+        <view class="cx-hero__blob"></view>
+        <view class="cx-hero__blob2"></view>
+        <view class="cx-between hero__top">
+          <view class="cx-row">
+            <view class="hero__avatar"><text class="hero__initials">{{persona.initials}}</text></view>
+            <view class="cx-col">
+              <text class="hero__name">{{persona.name}}</text>
+              <text class="cx-w70 hero__role">{{persona.role}}</text>
+            </view>
+          </view>
+          <view class="cx-row">
+            <view class="hero__pill" onTap="onLang"><text class="hero__pill-text">{{lang === 'ru' ? 'RU' : 'ҚАЗ'}}</text></view>
+            <view class="hero__pill" onTap="onSettings"><text class="hero__pill-text">⚙</text></view>
+          </view>
+        </view>
+        <text class="cx-w70 hero__label">{{mode === 'b2c' ? tr.balance : tr.account}}</text>
+        <text class="hero__balance">{{balanceText}}</text>
+        <view class="cx-between">
+          <view class="hero__status">
+            <view class="cx-pulse"></view>
+            <text class="hero__status-text">{{mode === 'b2c' ? tr.online : tr.onlineBiz}}</text>
+          </view>
+          <text a:if="{{signedIn}}" class="cx-tag cx-tag--white">bcc.sandbox · {{signedIn}}</text>
+        </view>
+      </view>
+
+      <segment-control items="{{modeItems}}" selectedId="{{modeIndex}}" onChange="onMode" />
+
+      <view class="personas">
+        <block a:for="{{personas}}" a:key="id">
+          <view class="persona {{item.active ? 'persona--active' : ''}}" data-id="{{item.id}}" onTap="onPersona">
+            <text class="persona__name">{{item.name}}</text>
+            <text class="persona__role">{{item.role}}</text>
+          </view>
+        </block>
+      </view>
+
+      <!-- M-03 · AI Island -->
+      <view class="island island--{{island}}" onTap="onIsland">
+        <view class="cx-orb {{island === 'busy' ? 'cx-orb--busy' : ''}}"></view>
+        <view class="cx-grow cx-col">
+          <text class="island__title">{{islandTitle}}</text>
+          <text a:if="{{islandSub}}" class="island__sub">{{islandSub}}</text>
+        </view>
+        <view a:if="{{island === 'busy'}}" class="cx-dots"><view class="cx-dot island__dot"></view><view class="cx-dot island__dot"></view><view class="cx-dot island__dot"></view></view>
+        <text a:if="{{island === 'ready' || island === 'silent'}}" class="island__arrow">›</text>
+      </view>
+      <view a:if="{{island === 'busy'}}" class="cx-card steps">
+        <block a:for="{{liveSteps}}" a:key="id">
+          <view class="lstep">
+            <view class="lstep__dot {{item.done ? 'lstep__dot--done' : ''}}"><text a:if="{{item.done}}" class="cx-tick">✓</text></view>
+            <view class="cx-col cx-grow">
+              <text class="cx-h3">{{item.title}}</text>
+              <text class="cx-s">{{item.detail}}</text>
+            </view>
+          </view>
+        </block>
+        <view a:if="{{liveSteps.length < 5}}" class="cx-shimmer" style="width: 60%;"></view>
+      </view>
+
+      <!-- M-04 · карточка момента: поездка -->
+      <view a:if="{{card && card.kind === 'travel'}}" class="cx-card moment">
+        <view class="moment__glow"></view>
+        <view class="cx-between">
+          <text class="cx-tag">AI заметил · {{card.reason}}</text>
+          <text class="cx-xs">v{{version}}</text>
+        </view>
+        <text class="cx-h2">{{tr.tripTitle}}: {{card.city}}</text>
+        <text class="cx-s">Билеты оплачены. Чтобы не думать в аэропорту — страховка и связь в один тап.</text>
+        <block a:for="{{services}}" a:key="id">
+          <view class="cx-opt {{item.checked ? 'cx-opt--on' : ''}} opt-anim" data-id="{{item.id}}" onTap="onToggleService">
+            <view class="cx-box"><text a:if="{{item.checked}}" class="cx-tick">✓</text></view>
+            <view class="cx-col cx-grow">
+              <view class="cx-row"><text class="cx-h3">{{item.title}}</text><text a:if="{{item.optional}}" class="cx-tag cx-tag--coral">опция</text></view>
+              <text class="cx-s">{{item.note}}</text>
+            </view>
+            <text class="cx-h3 cx-money">{{item.priceText}}</text>
+          </view>
+        </block>
+        <view class="cx-between total">
+          <text class="cx-s">{{tr.total}}</text>
+          <text class="total__sum cx-money {{totalBump ? 'total__sum--bump' : ''}}">{{totalText}}</text>
+        </view>
+
+        <!-- M-06 · уточнение своими словами -->
+        <view class="refine">
+          <view class="cx-between">
+            <text class="cx-h3">{{tr.refine}}</text>
+            <view class="mic {{listening ? 'mic--on' : ''}}" onTap="onMic"><text class="mic__icon">🎙</text></view>
+          </view>
+          <input-text label="{{tr.refineHint}}" value="{{draft}}" onInput="onDraft" />
+          <view class="cx-wrap">
+            <block a:for="{{hints}}" a:key="*this">
+              <view class="cx-chip" data-text="{{item}}" onTap="onHint">{{item}}</view>
+            </block>
+          </view>
+          <view a:if="{{refining}}" class="cx-row"><view class="cx-dots"><view class="cx-dot"></view><view class="cx-dot"></view><view class="cx-dot"></view></view><text class="cx-s">Меняю состав…</text></view>
+          <view a:if="{{refineNote}}" class="refine__note {{refineAsk ? 'refine__note--ask' : ''}}">
+            <text class="cx-t">{{refineNote}}</text>
+            <text class="cx-xs">{{refineSource === 'live' ? 'ответ модели' : 'правила на устройстве (demo)'}}{{refineWhy ? ' · ' + refineWhy : ''}}</text>
+          </view>
+          <view class="refine__go" onTap="onRefine"><text class="cx-link">{{tr.send}} ›</text></view>
+        </view>
+
+        <view class="cx-col btns">
+          <button-accent size="500" fill="{{true}}" disabled="{{total === 0}}" loading="{{paying}}" onTap="onConfirm">{{tr.confirm}} · {{totalText}}</button-accent>
+          <view class="cx-between">
+            <text class="cx-link" onTap="onLater">{{tr.later}}</text>
+            <text class="cx-link cx-link--muted" onTap="onHide">{{tr.hide}}</text>
+          </view>
+        </view>
+        <view class="why" onTap="onWhy"><text class="cx-link">{{showWhy ? tr.whyHide : tr.why}}</text></view>
+        <view a:if="{{showWhy}}" class="cx-col">
+          <block a:for="{{facts}}" a:key="id">
+            <view class="fact">
+              <view class="fact__dot {{item.ok ? '' : 'fact__dot--no'}}"></view>
+              <view class="cx-col cx-grow">
+                <text class="cx-t">{{item.label}}: {{item.value}}</text>
+                <text class="cx-tag cx-tag--gray">источник: {{item.sourceText}}</text>
+              </view>
+            </view>
+          </block>
+        </view>
+      </view>
+
+      <!-- M-04 · карточка момента: кассовый разрыв -->
+      <view a:if="{{card && card.kind === 'cashgap'}}" class="cx-card moment moment--warn">
+        <view class="cx-between">
+          <text class="cx-tag cx-tag--warn">AI-CFO · прогноз</text>
+          <text class="cx-xs">{{card.dateText}}</text>
+        </view>
+        <text class="cx-h2">{{tr.deficit}}: {{card.deficitText}}</text>
+        <text class="cx-s">Зарплата {{card.payrollText}} через {{card.inDays}} дн. — {{card.dateText}}. Поступлений до выплаты не видно.</text>
+        <view class="chart">
+          <block a:for="{{bars}}" a:key="id">
+            <view class="chart__col">
+              <text class="chart__val cx-money">{{item.valueText}}</text>
+              <view class="chart__track"><view class="chart__bar chart__bar--{{item.tone}}" style="height: {{item.h}}%; animation-delay: {{item.delay}}s;"></view></view>
+              <text class="chart__label">{{item.label}}</text>
+            </view>
+          </block>
+        </view>
+        <view class="cx-card cx-card--soft tip"><text class="cx-s">Прогноз и фактический остаток — разные числа. Фактический сейчас {{card.balanceText}}.</text></view>
+        <view class="cx-col btns">
+          <button-accent size="500" fill="{{true}}" loading="{{paying}}" onTap="onConfirm">{{tr.remind}}</button-accent>
+          <view class="cx-between">
+            <text class="cx-link" onTap="onLater">{{tr.later}}</text>
+            <text class="cx-link cx-link--muted" onTap="onHide">{{tr.hide}}</text>
+          </view>
+        </view>
+        <view class="why" onTap="onWhy"><text class="cx-link">{{showWhy ? tr.whyHide : tr.why}}</text></view>
+        <view a:if="{{showWhy}}" class="cx-col">
+          <block a:for="{{facts}}" a:key="id">
+            <view class="fact">
+              <view class="fact__dot"></view>
+              <view class="cx-col cx-grow">
+                <text class="cx-t">{{item.label}}: {{item.value}}</text>
+                <text class="cx-tag cx-tag--gray">источник: {{item.sourceText}}</text>
+              </view>
+            </view>
+          </block>
+        </view>
+      </view>
+
+      <!-- M-07 · результат -->
+      <view a:if="{{result}}" class="cx-card receipt">
+        <view class="cx-success">
+          <view class="cx-success__ring"></view>
+          <view class="cx-confetti cx-c1"></view><view class="cx-confetti cx-c2"></view><view class="cx-confetti cx-c3"></view><view class="cx-confetti cx-c4"></view><view class="cx-confetti cx-c5"></view>
+          <view class="cx-success__circle"><text class="cx-success__check">✓</text></view>
+          <text class="cx-h2">{{result.title}}</text>
+          <text class="cx-tag {{result.channel === 'sandbox' ? '' : 'cx-tag--coral'}}">{{result.channel === 'sandbox' ? 'Оплачено в bcc.sandbox' : tr.testReceipt}}</text>
+        </view>
+        <view class="receipt__cut"></view>
+        <block a:for="{{result.lines}}" a:key="*this">
+          <text class="cx-t">{{item}}</text>
+        </block>
+        <view class="cx-between"><text class="cx-s">№ {{result.receiptNo}}</text><text class="cx-h3 cx-money">{{result.totalText}}</text></view>
+        <text class="cx-link" onTap="onCloseResult">{{tr.close}}</text>
+      </view>
+
+      <!-- M-02 · пульт ведущего -->
+      <view class="cx-card pult">
+        <view class="cx-between">
+          <text class="cx-h3">🎛 {{tr.pult}}</text>
+          <text class="cx-link" onTap="onReset">↺ {{tr.reset}}</text>
+        </view>
+        <view class="cx-row">
+          <view class="cx-ico cx-ico--dark">{{sim.letter}}</view>
+          <view class="cx-col cx-grow">
+            <text class="cx-h3">{{sim.title}}</text>
+            <text class="cx-s">{{sim.subtitle}}</text>
+          </view>
+          <text class="cx-h3 cx-money">−{{sim.amountText}}</text>
+        </view>
+        <view class="cx-wrap">
+          <block a:for="{{toggles}}" a:key="id">
+            <view class="cx-chip {{item.on ? 'cx-chip--on' : ''}}" data-id="{{item.id}}" onTap="onToggle">{{item.on ? '✓ ' : ''}}{{item.label}}</view>
+          </block>
+        </view>
+        <text a:if="{{fired}}" class="cx-xs">Платёж уже проведён. «Сброс» вернёт баланс и историю.</text>
+      </view>
+
+      <!-- лента операций -->
+      <view class="cx-card">
+        <view class="cx-between">
+          <text class="cx-h3">{{tr.ops}}</text>
+          <text class="cx-link" onTap="onXray">{{tr.xray}} ›</text>
+        </view>
+        <block a:for="{{feed}}" a:key="id">
+          <view class="cx-item {{item.fresh ? 'op--fresh' : ''}}">
+            <view class="cx-ico {{item.positive ? '' : 'cx-ico--coral'}}">{{item.icon}}</view>
+            <view class="cx-col cx-grow">
+              <text class="cx-h3">{{item.title}}</text>
+              <text class="cx-s">{{item.subtitle}}</text>
+            </view>
+            <text class="cx-h3 cx-money {{item.positive ? 'cx-plus' : ''}}">{{item.amountText}}</text>
+          </view>
+        </block>
+      </view>
+
+      <!-- ещё от консьержа -->
+      <text class="cx-h2 section">{{tr.more}}</text>
+      <view class="cx-grid">
+        <block a:for="{{tiles}}" a:key="id">
+          <view class="cx-tile" style="animation-delay: {{index * 0.04}}s;" data-url="{{item.url}}" onTap="onTile">
+            <text class="cx-tile__id">{{item.ids}}</text>
+            <text class="cx-tile__emoji">{{item.emoji}}</text>
+            <text class="cx-tile__title">{{item.title}}</text>
+            <text class="cx-tile__sub">{{item.sub}}</text>
+          </view>
+        </block>
+      </view>
+      <view class="cx-between footer">
+        <text class="cx-link" onTap="onClassic">Классическое демо ›</text>
+        <text class="cx-link" onTap="onStarter">Витрина стартера ›</text>
+      </view>
+    </view>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" disabled="{{fired || island === 'busy'}}" onTap="onSimulate">{{tr.simulate}} · −{{sim.amountText}}</button-accent>
+  </view>
+</page-layout>
+
+<modal isOpen="{{consentOpen}}" status="none" title="Подсказки консьержа" description="Консьерж смотрит на ваши операции и иногда предлагает следующий шаг: страховку к билетам, напоминание о зарплате. Не чаще двух раз в неделю. Решение всегда за вами." primaryAction="{{ { title: 'Разрешить', disabled: false, loading: false } }}" onPrimaryAction="onConsentYes" tertiaryAction="{{ { title: 'Не сейчас', disabled: false, loading: false } }}" onTertiaryAction="onConsentNo" closeOnBlur="{{false}}" onClose="onConsentNo" />
+<modal isOpen="{{confirmOpen}}" status="none" title="{{confirmTitle}}" description="{{confirmText}}" primaryAction="{{ { title: confirmCta, disabled: false, loading: false } }}" onPrimaryAction="onConfirmYes" tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}" onTertiaryAction="onConfirmNo" onClose="onConfirmNo" />
+<modal isOpen="{{errorOpen}}" status="error" title="{{tr.errorPay}}" description="{{errorText}}" primaryAction="{{ { title: 'Понятно', disabled: false, loading: false } }}" onPrimaryAction="onErrorClose" onClose="onErrorClose" />
+<snackbar />

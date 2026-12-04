@@ -1,0 +1,136 @@
+// AI-консьерж: контрольные примеры из FEATURES.md (S-01…S-04, G-02…G-05, G-08, I-01…I-11).
+import './runtime';
+
+import { describe, test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { detect, refine, total, tripCatalog, defaultSelection } from '../concierge/core/engine';
+import type { Prefs } from '../concierge/core/engine';
+import { buildEvent, personaById, EVALS } from '../concierge/core/data';
+import { store } from '../concierge/core/store';
+import { runPipeline, redact } from '../concierge/core/pipeline';
+import { planFromPhrase, parseAmount, askGiftBook, ruleFromPhrase } from '../concierge/core/agent';
+
+const open: Prefs = { hintsOn: true, categoriesOff: [], hidden: [], consent: true, weeklyLimit: 0, shownThisWeek: 0 };
+const aigerim = personaById('aigerim');
+const coffee = personaById('coffee');
+
+describe('S-01 · поездка', () => {
+  const services = tripCatalog('TR', 2);
+
+  test('с квитанцией → показать пакет 9 990 ₸', () => {
+    const d = detect(buildEvent(aigerim, 'op-1', aigerim.balance, { receipt: true, arrival: false, expected: false }), open);
+    assert.equal(d.kind, 'show');
+    assert.equal(total(services, defaultSelection(services)), 9990);
+  });
+
+  test('«Полис уже есть, оставь интернет» → только eSIM 4 990 ₸', () => {
+    const r = refine('Полис уже есть, оставь интернет', services, ['insurance', 'esim']);
+    assert.ok(r.kind === 'apply');
+    if (r.kind !== 'apply') return;
+    assert.deepEqual(r.selected, ['esim']);
+    assert.equal(total(services, r.selected), 4990);
+  });
+
+  test('«это убери» при двух услугах → уточнение', () => {
+    assert.equal(refine('это убери', services, ['insurance', 'esim']).kind, 'clarify');
+  });
+
+  test('шала-казахский: «сақтандыру керек емес» убирает страховку (I-03)', () => {
+    const r = refine('сақтандыру керек емес', services, ['insurance', 'esim']);
+    assert.ok(r.kind === 'apply' && r.selected.join() === 'esim');
+  });
+});
+
+describe('S-02 · тот же платёж без квитанции', () => {
+  test('промолчать и назвать недостающий факт', () => {
+    const d = detect(buildEvent(aigerim, 'op-2', aigerim.balance, { receipt: false, arrival: false, expected: false }), open);
+    assert.equal(d.kind, 'skip');
+    assert.match(d.reason, /маршрут/i);
+  });
+});
+
+describe('S-03 · кассовый разрыв', () => {
+  test('не хватает 410 000 ₸', () => {
+    const o = runPipeline(buildEvent(coffee, 'op-3', 2140000, { receipt: false, arrival: false, expected: false }), open);
+    assert.equal(o.decision.kind, 'show');
+    assert.equal(o.forecast && o.forecast.deficit, 410000);
+    assert.equal(o.tools[0].name, 'liquidity_forecast');
+  });
+  test('ожидается 600 000 ₸ → +190 000 ₸, молчим', () => {
+    const o = runPipeline(buildEvent(coffee, 'op-4', 2140000, { receipt: false, arrival: false, expected: true }), open);
+    assert.equal(o.decision.kind, 'skip');
+    assert.equal(o.forecast && o.forecast.after, 190000);
+  });
+});
+
+describe('S-04 · трансфер', () => {
+  test('с временем прилёта — опция, не входит в пакет сразу', () => {
+    const s = tripCatalog('TR', 2, '14:20');
+    assert.equal(s.length, 3);
+    assert.deepEqual(defaultSelection(s), ['insurance', 'esim']);
+    const r = refine('добавь трансфер', s, ['insurance', 'esim']);
+    assert.ok(r.kind === 'apply' && r.selected.indexOf('transfer') >= 0);
+  });
+});
+
+describe('G-02 · право промолчать (M-08, M-10)', () => {
+  const e = () => buildEvent(aigerim, 'op-5', aigerim.balance, { receipt: true, arrival: false, expected: false });
+  test('без согласия — молчим', () => assert.equal(detect(e(), { ...open, consent: false }).kind, 'skip'));
+  test('скрытая карточка не возвращается', () => assert.equal(detect(e(), { ...open, hidden: ['travel:ALA-IST'] }).kind, 'skip'));
+  test('лимит в неделю исчерпан', () => assert.equal(detect(e(), { ...open, weeklyLimit: 2, shownThisWeek: 2 }).kind, 'skip'));
+  test('категория выключена', () => assert.equal(detect(e(), { ...open, categoriesOff: ['travel'] }).kind, 'skip'));
+});
+
+describe('G-05 · проверки и повтор', () => {
+  test('реквизиты маскируются', () => {
+    assert.doesNotMatch(redact('карта 4400 1234 5678 9012, тел +7 701 123 45 67'), /4400|701/);
+  });
+  test('платёж симулятора проводится один раз', () => {
+    store.reset();
+    const op = { id: 'x', title: 't', subtitle: 's', amount: -100, icon: 't' };
+    assert.equal(store.applyPayment('aigerim', 'k1', op), true);
+    assert.equal(store.applyPayment('aigerim', 'k1', op), false);
+    assert.equal(store.balance('aigerim'), aigerim.balance - 100);
+    store.reset();
+    assert.equal(store.balance('aigerim'), aigerim.balance);
+  });
+});
+
+describe('G-08 · evals', () => {
+  test('все 24 размеченные операции совпадают с детектором', () => {
+    const miss = EVALS.filter((c) => detect(c.event, open).kind !== c.expect).map((c) => c.id);
+    assert.deepEqual(miss, []);
+  });
+});
+
+describe('I-01 / I-03 / I-06 / I-09 / I-11 · агент', () => {
+  beforeEach(() => store.factoryReset());
+  test('числа словами и сокращениями', () => {
+    assert.equal(parseAmount('отложи 50 тысяч'), 50000);
+    assert.equal(parseAmount('елу мың'), 50000);
+    assert.equal(parseAmount('50к'), 50000);
+  });
+  test('три операции из одной фразы, коммуналка по доверенности', () => {
+    const p = planFromPhrase('Оплати коммуналку, раздели ужин с Асетом и отложи 50 тысяч', store.rules(), 30000);
+    assert.deepEqual(p.steps.map((s) => s.kind), ['utility', 'split', 'save']);
+    assert.ok(p.steps[0].rule);
+    assert.equal(p.total, 24300 + 12500 + 50000);
+  });
+  test('шала-казахский распознан как смешанный', () => {
+    const p = planFromPhrase('Мамаға елу мың скинь, и коммуналку оплати', store.rules(), 30000);
+    assert.equal(p.lang, 'mixed');
+    assert.equal(p.steps[0].amount, 50000);
+  });
+  test('көрімдік: два Ерлана → нужен выбор', () => {
+    const p = planFromPhrase('Ерланға көрімдік жібер', store.rules(), 30000);
+    assert.ok(p.steps[0].choose && p.steps[0].choose.options.length === 2);
+  });
+  test('книга подарков отвечает на вопрос', () => {
+    assert.match(askGiftBook('сколько мы дарили Ерлану на свадьбу?').answer, /100.000/);
+  });
+  test('правило словами', () => {
+    const r = ruleFromPhrase('Маме каждое 1-е число 50 тысяч');
+    assert.ok(r && r.limit === 50000 && r.what === 'Перевод маме');
+  });
+});

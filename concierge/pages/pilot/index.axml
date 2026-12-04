@@ -1,0 +1,36 @@
+<page-layout title="Экономика пилота">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <view class="cx-card cx-card--dark big">
+        <text class="cx-w70 cx-xs">Дополнительный доход за месяц (оценка)</text>
+        <text class="cx-w big__num cx-money">{{incomeText}}</text>
+        <text class="cx-w70 cx-xs">= {{eligibleText}} × ({{convTest}}% − {{convCtrl}}%) × {{marginText}} − {{costText}}</text>
+        <view class="cx-bar big__bar"><view class="cx-bar__fill" style="width: {{gauge}}%;"></view></view>
+      </view>
+
+      <view class="cx-card">
+        <text class="cx-h3">Допущения · X-02</text>
+        <text class="cx-s">Слайдеры иллюстрируют допущения. Реальный прирост конверсии измерит A/B-пилот.</text>
+        <input-slider label="Подходящих клиентов в месяц" value="{{eligible}}" min="{{10000}}" max="{{300000}}" step="{{5000}}" measureUnit="чел." onInput="onEligible" />
+        <input-slider label="Конверсия теста" value="{{convTest}}" min="{{1}}" max="{{30}}" step="{{1}}" measureUnit="%" onInput="onConvTest" />
+        <input-slider label="Конверсия контроля" value="{{convCtrl}}" min="{{0}}" max="{{20}}" step="{{1}}" measureUnit="%" onInput="onConvCtrl" />
+        <input-slider label="Маржа банка с оформления" value="{{margin}}" min="{{200}}" max="{{5000}}" step="{{100}}" measureUnit="₸" onInput="onMargin" />
+        <input-slider label="Доп. расходы в месяц" value="{{cost}}" min="{{0}}" max="{{20000000}}" step="{{500000}}" measureUnit="₸" onInput="onCost" />
+        <view class="cx-card cx-card--warn note"><text class="cx-s">Чек покупки ≠ доход банка. Конверсия считается по всем подходящим клиентам группы, а не по тем, кто увидел карточку.</text></view>
+      </view>
+
+      <view class="cx-card">
+        <text class="cx-h3">Метрики ценности · X-03</text>
+        <text class="cx-xs">Период: эта сессия демо · знаменатель указан рядом</text>
+        <block a:for="{{metrics}}" a:key="id">
+          <view class="cx-col metric">
+            <view class="cx-between"><text class="cx-t">{{item.label}}</text><text class="cx-h3 cx-money">{{item.valueText}}</text></view>
+            <view class="cx-bar"><view class="cx-bar__fill {{item.coral ? 'cx-bar__fill--coral' : ''}}" style="width: {{item.pct}}%;"></view></view>
+            <text class="cx-xs">{{item.base}}</text>
+          </view>
+        </block>
+        <text class="cx-s">Из одного демо нельзя вычислить предотвращённый отток или вероятность покупки — это измерит пилот.</text>
+      </view>
+    </view>
+  </block>
+</page-layout>

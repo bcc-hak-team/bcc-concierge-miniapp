@@ -1,0 +1,27 @@
+<page-layout title="История консьержа">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <segment-control items="{{tabs}}" selectedId="{{tab}}" onChange="onTab" />
+      <view a:if="{{!items.length}}" class="cx-card empty">
+        <text class="empty__emoji">🕘</text>
+        <text class="cx-h3">Здесь пока пусто</text>
+        <text class="cx-s">Оформленные пакеты, напоминания, скрытые карточки и случаи, когда консьерж промолчал.</text>
+      </view>
+      <block a:for="{{items}}" a:key="id">
+        <view class="cx-card hitem" style="animation-delay: {{index * 0.04}}s;" data-id="{{item.id}}" onTap="onOpen">
+          <view class="cx-row">
+            <view class="cx-ico {{item.tone}}">{{item.icon}}</view>
+            <view class="cx-col cx-grow">
+              <text class="cx-h3">{{item.title}}</text>
+              <text class="cx-xs">{{item.at}} · {{item.modeText}}</text>
+            </view>
+            <text a:if="{{item.amountText}}" class="cx-h3 cx-money">{{item.amountText}}</text>
+          </view>
+          <view a:if="{{item.open}}" class="cx-col hitem__lines">
+            <block a:for="{{item.lines}}" a:for-item="line" a:key="*this"><text class="cx-s">• {{line}}</text></block>
+          </view>
+        </view>
+      </block>
+    </view>
+  </block>
+</page-layout>

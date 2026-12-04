@@ -1,0 +1,98 @@
+<page-layout title="Деньги под контролем">
+  <block slot-scope="layoutProps">
+    <view class="cx">
+      <view class="cx-card cx-card--dark saved">
+        <text class="cx-w70 cx-xs">Консьерж сэкономил и сохранил вам</text>
+        <text class="cx-w saved__num cx-money">{{savedText}}</text>
+        <text class="cx-w70 cx-xs">за всё время · отменённые подписки, возвраты, проценты по копилкам</text>
+      </view>
+      <segment-control items="{{tabs}}" selectedId="{{tab}}" onChange="onTab" />
+
+      <!-- I-04 · оффер под цель -->
+      <block a:if="{{tab === 0}}">
+        <block a:for="{{goals}}" a:key="id">
+          <view class="cx-card goal" style="animation-delay: {{index * 0.06}}s;">
+            <view class="cx-row">
+              <view class="gring" style="background: conic-gradient(var(--b-color-emerald-500) {{item.deg}}deg, var(--b-color-object-bg-neutral-weak-200) {{item.deg}}deg);">
+                <view class="gring__in"><text class="gring__e">{{item.emoji}}</text></view>
+              </view>
+              <view class="cx-col cx-grow">
+                <text class="cx-h3">{{item.title}}</text>
+                <text class="cx-s">{{item.savedText}} из {{item.targetText}} · к {{item.date}}</text>
+              </view>
+              <text class="cx-h3">{{item.pct}}%</text>
+            </view>
+            <view class="offer">
+              <text class="cx-tag">AI предлагает</text>
+              <text class="cx-t">{{item.offer}}</text>
+              <text class="cx-xs">{{item.offerCalc}}</text>
+              <view class="cx-between">
+                <text a:if="{{!item.accepted}}" class="cx-link" data-id="{{item.id}}" onTap="onOffer">{{item.cta}} ›</text>
+                <text a:else class="cx-tag">✓ подключено</text>
+              </view>
+            </view>
+          </view>
+        </block>
+        <view class="cx-card cx-card--soft">
+          <text class="cx-h3">💱 Курс к поездке</text>
+          <text class="cx-s">После билетов в Стамбул: зафиксировать курс USD на 30 дней для 300 $ — 1 доллар = 512 ₸. Сейчас в обменниках 519 ₸.</text>
+          <text class="cx-link" onTap="onFx">Зафиксировать ›</text>
+        </view>
+      </block>
+
+      <!-- I-05 · автоплатёж по привычке -->
+      <block a:if="{{tab === 1}}">
+        <view class="cx-card cx-card--soft"><text class="cx-s">Нашёл платежи, которые вы делаете вручную каждый месяц. Автоплатёж — с лимитом: выше лимита сначала спрошу.</text></view>
+        <block a:for="{{habits}}" a:key="id">
+          <view class="cx-card habit" style="animation-delay: {{index * 0.06}}s;">
+            <view class="cx-row">
+              <view class="cx-ico">{{item.icon}}</view>
+              <view class="cx-col cx-grow"><text class="cx-h3">{{item.title}}</text><text class="cx-s">{{item.pattern}}</text></view>
+              <view class="toggle {{item.on ? 'toggle--on' : ''}}" data-id="{{item.id}}" onTap="onHabit"><view class="toggle__knob"></view></view>
+            </view>
+            <view class="dots">
+              <block a:for="{{item.history}}" a:for-item="h" a:key="*this"><view class="hdot"><text class="hdot__t">{{h}}</text></view></block>
+            </view>
+            <text class="cx-xs">Лимит {{item.limitText}} · кэшбэк {{item.cashback}}% за автоплатёж</text>
+          </view>
+        </block>
+      </block>
+
+      <!-- I-14 · AI-переговорщик -->
+      <block a:if="{{tab === 2}}">
+        <text class="cx-h3">Забытые подписки</text>
+        <block a:for="{{subs}}" a:key="id">
+          <view class="cx-card sub {{item.state === 'cancelled' ? 'sub--off' : ''}}" style="animation-delay: {{index * 0.05}}s;">
+            <view class="cx-row">
+              <view class="cx-ico cx-ico--dark">{{item.icon}}</view>
+              <view class="cx-col cx-grow"><text class="cx-h3">{{item.title}}</text><text class="cx-s">{{item.why}}</text></view>
+              <text class="cx-h3 cx-money">{{item.priceText}}</text>
+            </view>
+            <view class="cx-between">
+              <view a:if="{{item.state === 'working'}}" class="cx-row"><view class="cx-dots"><view class="cx-dot"></view><view class="cx-dot"></view><view class="cx-dot"></view></view><text class="cx-s">агент пишет в поддержку…</text></view>
+              <text a:if="{{item.state === 'cancelled'}}" class="cx-tag">✓ отменено · −{{item.priceText}}/мес</text>
+              <text a:if="{{item.state === 'idle'}}" class="cx-link" data-id="{{item.id}}" onTap="onCancelSub">Отменить за меня ›</text>
+            </view>
+          </view>
+        </block>
+
+        <view class="cx-card cx-card--warn">
+          <text class="cx-h3">⚠ Двойное списание</text>
+          <text class="cx-s">Magnum · 38 400 ₸ списано дважды за 2 минуты (3 декабря, 19:42 и 19:44).</text>
+          <text a:if="{{!disputed}}" class="cx-link" onTap="onDispute">Оспорить (chargeback) ›</text>
+          <view a:else class="letter"><text class="letter__t">{{disputeText}}</text></view>
+        </view>
+
+        <view class="cx-card">
+          <text class="cx-h3">✉ Письмо об отсрочке</text>
+          <text class="cx-s">Для поставщика или арендодателя — вежливо, с цифрами.</text>
+          <text a:if="{{!letterOn}}" class="cx-link" onTap="onLetter">Написать ›</text>
+          <view a:else class="letter"><text class="letter__t">{{letterText}}</text></view>
+          <text a:if="{{letterDone}}" class="cx-link" onTap="onCopyLetter">Скопировать ›</text>
+        </view>
+      </block>
+    </view>
+  </block>
+</page-layout>
+<modal isOpen="{{askOpen}}" status="none" title="{{askTitle}}" description="{{askText}}" primaryAction="{{ { title: 'Подтвердить', disabled: false, loading: false } }}" onPrimaryAction="onAskYes" tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}" onTertiaryAction="onAskNo" onClose="onAskNo" />
+<snackbar />

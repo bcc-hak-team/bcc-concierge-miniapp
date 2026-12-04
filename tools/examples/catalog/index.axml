@@ -1,0 +1,73 @@
+<page-layout hasBackground="{{true}}" rounded="{{true}}" padding="12px 16px 16px 16px" title="Партнёры с кэшбэком">
+  <block slot-scope="layoutProps">
+    <flex direction="column" gap="12px" width="100%" wrap="{{false}}" style="padding-bottom: 24px;">
+      <view class="pad">
+        <input-search value="{{query}}" placeholder="Кафе, аптека, такси…" onInput="onQuery" onClear="onClearQuery" />
+      </view>
+
+      <filter-group>
+        <filter type="sort" isActive="{{sort !== 'cashback'}}" onTap="onOpenSort" />
+        <filter
+          type="default"
+          text="{{minCashback ? 'от ' + minCashback + '%' : 'Кэшбэк'}}"
+          leftIcon="percentt"
+          rightIcon="{{minCashback ? 'close' : 'down-1'}}"
+          isActive="{{!!minCashback}}"
+          onTap="onOpenCashback"
+          onRightIconTap="onClearCashback"
+        />
+        <filter
+          a:for="{{categories}}"
+          a:key="id"
+          type="tab"
+          text="{{item.label}}"
+          data-id="{{item.id}}"
+          isActive="{{category === item.id}}"
+          onTap="onCategory"
+        />
+      </filter-group>
+
+      <view class="found"><typography type="caption" size="12">{{foundText}}</typography></view>
+
+      <card a:if="{{items.length}}" size="s" height="auto">
+        <cell-action
+          a:for="{{items}}"
+          a:key="id"
+          title="{{item.name}}"
+          description="{{ { text: item.caption } }}"
+          logoPlaceholderIcon="{{item.icon}}"
+          rightValue="{{item.cashback}}"
+          rightCurrency="%"
+        />
+      </card>
+
+      <view a:else class="empty">
+        <widget-empty
+          type="nothing-found"
+          title="Ничего не нашли"
+          description="Измените запрос или сбросьте фильтры"
+          showButton="{{true}}"
+          actionButtonLabel="Сбросить"
+          onButtonTap="onReset"
+        />
+      </view>
+    </flex>
+  </block>
+</page-layout>
+
+<!-- Одна шторка на страницу: bottom-sheet-4-0 живёт на нативном page-container,
+     две шторки на одной странице мешают друг другу (вторая открывается пустой).
+     Содержимое переключаем через sheetMode. -->
+<bottom-sheet ref="setSheetRef" height="{{sheetMode === 'sort' ? 300 : 320}}" closeOnBlur="{{true}}" closeOnSwipeDown="{{true}}">
+  <view a:if="{{sheetMode === 'sort'}}" class="sheet">
+    <typography type="heading" size="5" weight="bold">Сортировка</typography>
+    <radiogroup name="sort" direction="vertical" options="{{sorts}}" value="{{sort}}" onChange="onSort" />
+  </view>
+  <view a:if="{{sheetMode === 'cashback'}}" class="sheet">
+    <typography type="heading" size="5" weight="bold">Кэшбэк не меньше</typography>
+    <input-slider label="Кэшбэк" value="{{draftCashback}}" min="{{0}}" max="{{15}}" step="{{1}}" discrete="{{true}}" measureUnit="%" onInput="onDraftCashback" />
+  </view>
+  <view a:if="{{sheetMode === 'cashback'}}" slot="fab">
+    <button-accent size="600" fill="{{true}}" onTap="onApplyCashback">Показать {{draftCount}}</button-accent>
+  </view>
+</bottom-sheet>

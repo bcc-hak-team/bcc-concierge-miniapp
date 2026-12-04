@@ -1,0 +1,139 @@
+<page-layout title="Команда 10" actionsIsland="{{true}}">
+  <block slot-scope="layoutProps">
+    <view class="screen">
+
+      <!-- Карточка клиента: градиент бренда, баланс, живой статус AI -->
+      <view class="hero">
+        <view class="hero__glow"></view>
+        <view class="hero__top">
+          <view class="hero__avatar"><text class="hero__initials">{{persona.initials}}</text></view>
+          <view class="hero__who">
+            <text class="hero__name">{{persona.name}}</text>
+            <text class="hero__role">{{persona.role}}</text>
+          </view>
+        </view>
+        <text class="hero__label">{{modeIndex === 0 ? 'Баланс' : 'Остаток на счёте'}}</text>
+        <text class="hero__balance">{{persona.balanceText}}</text>
+        <view class="hero__status">
+          <view class="pulse"></view>
+          <text class="hero__status-text">{{modeIndex === 0 ? 'AI-консьерж на связи' : 'AI-CFO на связи'}}</text>
+        </view>
+      </view>
+
+      <segment-control items="{{modeItems}}" selectedId="{{modeIndex}}" onChange="onMode" />
+
+      <view class="personas">
+        <block a:for="{{personas}}" a:key="id">
+          <view class="persona {{item.active ? 'persona--active' : ''}}" data-id="{{item.id}}" onTap="onPersona">
+            <text class="persona__name">{{item.name}}</text>
+            <text class="persona__role">{{item.role}}</text>
+          </view>
+        </block>
+      </view>
+
+      <!-- AI Island: раскрывается и показывает, что AI делает прямо сейчас -->
+      <view a:if="{{phase !== 'idle'}}" class="island {{danger ? 'island--danger' : ''}} {{phase === 'island' ? 'island--thinking' : ''}}">
+        <view class="island__head">
+          <view class="orb {{phase === 'island' ? 'orb--spin' : ''}}"><view class="orb__core"></view></view>
+          <text class="island__text">{{islandText}}</text>
+        </view>
+        <view a:if="{{phase === 'island'}}" class="island__body">
+          <block a:for="{{steps}}" a:key="id">
+            <view class="step step--{{item.state}}">
+              <view class="step__dot"><text a:if="{{item.state === 'done'}}" class="step__check">✓</text></view>
+              <text class="step__title">{{item.title}}</text>
+            </view>
+          </block>
+          <view class="agents">
+            <block a:for="{{agents}}" a:key="name">
+              <view class="agent {{item.shown ? 'agent--shown' : ''}}">
+                <text class="agent__name">{{item.name}}</text>
+              </view>
+            </block>
+          </view>
+        </view>
+      </view>
+
+      <!-- Карточка момента: что заметил AI и пакет действий в один тап -->
+      <view a:if="{{phase === 'card' || phase === 'paying'}}" class="moment {{scenario.danger ? 'moment--danger' : ''}}">
+        <view class="moment__badge-row">
+          <text class="moment__badge">{{scenario.danger ? 'Защита' : 'AI заметил'}}</text>
+          <text class="moment__conf">уверенность {{scenario.confidence}}%</text>
+        </view>
+        <text class="moment__msg">{{scenario.message}}</text>
+
+        <view a:if="{{actions.length}}" class="moment__actions">
+          <block a:for="{{actions}}" a:key="id">
+            <view class="act {{item.checked ? 'act--on' : ''}}" data-id="{{item.id}}" onTap="onToggleAction">
+              <view class="act__box"><text a:if="{{item.checked}}" class="act__tick">✓</text></view>
+              <view class="act__info">
+                <text class="act__title">{{item.title}}</text>
+                <text a:if="{{item.hint}}" class="act__hint">{{item.hint}}</text>
+              </view>
+              <text class="act__price">{{item.priceText}}</text>
+            </view>
+          </block>
+          <view class="moment__total">
+            <text class="moment__total-label">Итого</text>
+            <text class="moment__total-sum">{{totalText}}</text>
+          </view>
+        </view>
+
+        <view class="moment__buttons">
+          <block a:if="{{scenario.danger}}">
+            <button-destructive size="500" fill="{{true}}" onTap="onFraudBlock">Это не я — заблокировать</button-destructive>
+            <button-neutral size="500" fill="{{true}}" onTap="onFraudMine">Это я</button-neutral>
+          </block>
+          <block a:else>
+            <button-accent size="500" fill="{{true}}" onTap="onAccept">{{phase === 'paying' ? 'Оформляем…' : 'Оформить в 1 тап'}}</button-accent>
+            <button-neutral size="500" fill="{{true}}" onTap="onClose">Не сейчас</button-neutral>
+          </block>
+        </view>
+
+        <view class="why" onTap="onToggleWhy">
+          <text class="why__toggle">{{showWhy ? 'Скрыть' : 'Почему я это вижу?'}}</text>
+        </view>
+        <view a:if="{{showWhy}}" class="why__list">
+          <text class="why__pattern">{{scenario.pattern}}</text>
+          <block a:for="{{scenario.signals}}" a:key="*this">
+            <view class="why__item"><view class="why__dot"></view><text class="why__text">{{item}}</text></view>
+          </block>
+        </view>
+      </view>
+
+      <!-- Успех -->
+      <view a:if="{{phase === 'done'}}" class="done">
+        <view class="done__ring"></view>
+        <view class="done__circle"><text class="done__check">✓</text></view>
+        <text class="done__title">{{doneTitle}}</text>
+        <text class="done__text">{{doneText}}</text>
+        <view class="done__close" onTap="onClose"><text class="done__close-text">Закрыть</text></view>
+      </view>
+
+      <!-- Лента операций -->
+      <view class="feed">
+        <view class="feed__head">
+          <text class="feed__title">Операции</text>
+          <text class="feed__link" onTap="onXray">Под капотом ›</text>
+        </view>
+        <view class="feed__list">
+          <block a:for="{{feed}}" a:key="id">
+            <view class="op {{item.fresh ? 'op--fresh' : ''}}">
+              <view class="op__icon"><text class="op__letter">{{item.letter}}</text></view>
+              <view class="op__info">
+                <text class="op__title">{{item.title}}</text>
+                <text class="op__sub">{{item.subtitle}}</text>
+              </view>
+              <text class="op__amount {{item.positive ? 'op__amount--plus' : ''}}">{{item.amountText}}</text>
+            </view>
+          </block>
+        </view>
+      </view>
+
+    </view>
+  </block>
+  <view slot="actions">
+    <button-accent size="600" fill="{{true}}" onTap="onSimulate">Провести операцию</button-accent>
+  </view>
+</page-layout>
+<snackbar />
