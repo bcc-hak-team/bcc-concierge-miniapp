@@ -2,6 +2,21 @@
   <block slot-scope="layoutProps">
     <view class="chat cx-root {{th}}">
 
+      <scroll-view scroll-x="{{true}}" class="chat__categories">
+        <view class="chat__categories-row">
+          <block a:for="{{categories}}" a:key="id">
+            <view class="chat__category {{item.active ? 'chat__category--active' : ''}}" data-id="{{item.id}}" onTap="onToolCategory"><text>{{item.label}}</text></view>
+          </block>
+        </view>
+      </scroll-view>
+      <scroll-view scroll-x="{{true}}" class="chat__tools">
+        <view class="chat__tools-row">
+          <block a:for="{{tools}}" a:key="id">
+            <view class="chat__tool" data-id="{{item.id}}" onTap="onTool"><icon icon="{{item.icon}}" size="17" /><text>{{item.label}}</text></view>
+          </block>
+        </view>
+      </scroll-view>
+
       <!-- переписка -->
       <scroll-view scroll-y="{{true}}" class="chat__list" scroll-into-view="{{anchor}}" scroll-with-animation="{{true}}">
         <view class="chat__inner">

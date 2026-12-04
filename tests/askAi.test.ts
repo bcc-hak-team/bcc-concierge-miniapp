@@ -4,15 +4,15 @@ import './runtime';
 
 import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mtkErrors, mtkHost, mtkTesting } from '@bcc/mini-toolkit-query';
+import { mtkErrors, mtkTesting } from '@bcc/mini-toolkit-query';
 
 import { askAi } from '../src/shared/api/ai';
+import { setMocksEnabled } from '../src/shared/api/mocks';
 
 describe('askAi', () => {
   afterEach(() => {
     askAi.mockClear();
     mtkTesting.enableMocks();
-    mtkHost.setTransport(null);
   });
 
   test('при включённых моках отвечает мок', async () => {
@@ -39,21 +39,9 @@ describe('askAi', () => {
     });
   });
 
-  test('без моков уходит POST /chat с историей диалога', async () => {
-    const sent: any[] = [];
-    mtkTesting.disableMocks();
-    mtkHost.setTransport({
-      request: async (props: any) => {
-        sent.push(props);
-        return { data: { content: 'из сети' }, status: 200, statusCode: 200, headers: {}, header: {} };
-      }
-    } as any);
-
+  test('в автономной демо-сборке моки нельзя отключить для сетевого вызова', async () => {
+    setMocksEnabled(false);
     const answer = await askAi.useQuery({ messages: [{ role: 'user', content: 'Привет' }] });
-
-    assert.equal(answer.content, 'из сети');
-    assert.equal(sent.length, 1);
-    assert.equal(sent[0].method, 'POST');
-    assert.match(sent[0].url, /\/chat$/);
+    assert.match(answer.content, /AI-помощник/);
   });
 });

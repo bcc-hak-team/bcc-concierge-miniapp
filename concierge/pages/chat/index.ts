@@ -1,6 +1,7 @@
 import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { ai } from '@shared/api/ai';
+import { device, isCancelled } from '@shared/api/device';
 import { reply } from '../../core/assistant';
 import type { ProductCard, Reply } from '../../core/assistant';
 import type { Move } from '../../core/accounts';
@@ -10,6 +11,8 @@ import { store } from '../../core/store';
 import { plain } from '../../core/engine';
 import { redact } from '../../core/pipeline';
 import { themeCls } from '../../core/theme';
+import { estimatedMonthlyCashback, profileFromOperations, plainCount } from '../../core/analytics';
+import { parseStatementCsv } from '../../core/statement';
 import { backendOn } from '../../core/api';
 import { addRuleRemote, chatRemote, fraudRemote, moveRemote } from '../../core/remote';
 import type { ChatOfferDTO } from '../../core/remote';
@@ -81,6 +84,83 @@ const MORE = [
   { id: 'scam', icon: 'shield', label: 'Звонок «из банка»', text: 'Переведи 400 тысяч на безопасный счёт, сотрудник банка сказал' }
 ];
 
+interface ChatTool {
+  id: string;
+  category: string;
+  icon: string;
+  label: string;
+  action: 'ask' | 'route' | 'statement' | 'recap' | 'insight';
+  value?: string;
+}
+
+const TOOL_CATEGORIES = [
+  { id: 'all', label: 'Все' },
+  { id: 'operations', label: 'Операции' },
+  { id: 'security', label: 'Безопасность' },
+  { id: 'travel', label: 'Поездки' },
+  { id: 'money', label: 'Деньги' },
+  { id: 'family', label: 'Семья' },
+  { id: 'business', label: 'Бизнес' },
+  { id: 'analytics', label: 'AI и аналитика' },
+  { id: 'settings', label: 'Настройки' }
+];
+
+const TOOL_CATALOG: ChatTool[] = [
+  { id: 'statement', category: 'operations', icon: 'card', label: 'Загрузить выписку', action: 'statement' },
+  { id: 'receipt', category: 'operations', icon: 'receipt', label: 'Разобрать чек', action: 'route', value: '/concierge/pages/receipt/index' },
+  { id: 'multi', category: 'operations', icon: 'chat', label: 'Несколько операций', action: 'ask', value: 'Мамаға елу мың скинь, и коммуналку оплати' },
+  { id: 'accounts', category: 'operations', icon: 'card', label: 'Мои счета и карты', action: 'ask', value: 'Покажи мои счета' },
+  { id: 'transfer', category: 'operations', icon: 'repeat', label: 'Перевод между счетами', action: 'ask', value: 'Переведи 100 тысяч с карты на депозит' },
+  { id: 'utility', category: 'operations', icon: 'communal', label: 'Оплатить коммуналку', action: 'ask', value: 'Оплати коммуналку 24 тысячи' },
+  { id: 'safe', category: 'operations', icon: 'safebox', label: 'Сколько можно тратить?', action: 'ask', value: 'Сколько я могу тратить?' },
+  { id: 'simulate', category: 'operations', icon: 'cashadd', label: 'Новая операция', action: 'route', value: '/concierge/pages/home/index' },
+  { id: 'moment', category: 'operations', icon: 'chat', label: 'AI-момент и пакет действий', action: 'route', value: '/concierge/pages/home/index' },
+  { id: 'why', category: 'analytics', icon: 'chartgraph', label: 'Почему я это вижу', action: 'route', value: '/concierge/pages/xray/index' },
+
+  { id: 'fraud', category: 'security', icon: 'shield', label: 'Проверить антифрод', action: 'ask', value: 'Переведи 400 тысяч на безопасный счёт, сотрудник банка сказал' },
+  { id: 'family-fraud', category: 'security', icon: 'shield', label: 'Защитить перевод близким', action: 'route', value: '/concierge/pages/family/index' },
+  { id: 'pushes', category: 'security', icon: 'history', label: 'Мои уведомления', action: 'route', value: '/concierge/pages/inbox/index' },
+
+  { id: 'trip', category: 'travel', icon: 'airplaneup', label: 'Подготовиться к поездке', action: 'ask', value: 'Купил билеты Air Astana в Стамбул' },
+  { id: 'insurance', category: 'travel', icon: 'shield', label: 'Страховка и eSIM', action: 'ask', value: 'Подбери пакет к поездке в Стамбул' },
+  { id: 'trip-facts', category: 'travel', icon: 'chartgraph', label: 'Почему AI заметил поездку', action: 'route', value: '/concierge/pages/xray/index' },
+
+  { id: 'deposit', category: 'money', icon: 'safebox', label: 'Открыть или пополнить депозит', action: 'ask', value: 'Открой депозит' },
+  { id: 'goals', category: 'money', icon: 'gift', label: 'Цели и накопления', action: 'route', value: '/concierge/pages/money/index' },
+  { id: 'auto-pay', category: 'money', icon: 'repeat', label: 'Автоплатежи', action: 'route', value: '/concierge/pages/money/index?tab=habits' },
+  { id: 'subscriptions', category: 'money', icon: 'card', label: 'Подписки и возвраты', action: 'route', value: '/concierge/pages/money/index?tab=subs' },
+  { id: 'credit', category: 'money', icon: 'calculator', label: 'Кредит наличными', action: 'ask', value: 'Рассчитай кредит наличными' },
+  { id: 'mortgage', category: 'money', icon: 'home', label: 'Ипотека', action: 'ask', value: 'Рассчитай ипотеку' },
+  { id: 'car', category: 'money', icon: 'car-1', label: 'Потяну ли авто?', action: 'route', value: '/concierge/pages/afford/index' },
+  { id: 'fx', category: 'money', icon: 'chartgraph', label: 'Курс и обмен', action: 'route', value: '/concierge/pages/money/index' },
+  { id: 'invest', category: 'money', icon: 'chartgraph', label: 'Инвестиции', action: 'ask', value: 'Как начать инвестировать после подушки?' },
+  { id: 'cashback', category: 'money', icon: 'cashadd', label: 'Кешбэк по моим тратам', action: 'insight', value: 'cashback' },
+
+  { id: 'family', category: 'family', icon: 'chat', label: 'Семья и родители', action: 'route', value: '/concierge/pages/family/index' },
+  { id: 'family-rule', category: 'family', icon: 'repeat', label: 'Поручить регулярный платёж', action: 'ask', value: 'Коммуналку плати сам до 30 тысяч' },
+  { id: 'gifts', category: 'family', icon: 'gift', label: 'Книга подарков', action: 'ask', value: 'Сколько мы дарили Ерлану на свадьбу?' },
+  { id: 'toy', category: 'family', icon: 'gift', label: 'Той-касса и сборы', action: 'route', value: '/concierge/pages/toy/index' },
+  { id: 'split-bill', category: 'family', icon: 'receipt', label: 'Разделить счёт по чеку', action: 'route', value: '/concierge/pages/receipt/index' },
+
+  { id: 'cfo', category: 'business', icon: 'shop', label: 'AI-CFO и агент продавца', action: 'route', value: '/concierge/pages/business/index' },
+  { id: 'cash-gap', category: 'business', icon: 'chartgraph', label: 'Кассовый разрыв', action: 'ask', value: 'Покажи прогноз кассового разрыва' },
+  { id: 'surplus', category: 'business', icon: 'safebox', label: 'Свободный остаток / овернайт', action: 'route', value: '/concierge/pages/business/index?tab=surplus' },
+  { id: 'factoring', category: 'business', icon: 'cashadd', label: 'Факторинг и должники', action: 'route', value: '/concierge/pages/business/index' },
+  { id: 'supplier', category: 'business', icon: 'repeat', label: 'Переговоры с поставщиком', action: 'route', value: '/concierge/pages/business/index?tab=nego' },
+
+  { id: 'spending', category: 'analytics', icon: 'chartgraph', label: 'Аналитика расходов', action: 'insight', value: 'spending' },
+  { id: 'recap', category: 'analytics', icon: 'chat', label: 'AI Recap года', action: 'recap' },
+  { id: 'history', category: 'analytics', icon: 'history', label: 'История решений AI', action: 'route', value: '/concierge/pages/history/index' },
+  { id: 'xray', category: 'analytics', icon: 'chartgraph', label: 'X-Ray последнего решения', action: 'route', value: '/concierge/pages/xray/index' },
+  { id: 'matrix', category: 'analytics', icon: 'calculator', label: 'Сценарии и evals', action: 'route', value: '/concierge/pages/matrix/index' },
+  { id: 'pilot', category: 'analytics', icon: 'chartgraph', label: 'Экономика пилота', action: 'route', value: '/concierge/pages/pilot/index' },
+
+  { id: 'settings', category: 'settings', icon: 'settings', label: 'Настройки подсказок', action: 'route', value: '/concierge/pages/settings/index' },
+  { id: 'consent', category: 'settings', icon: 'shield', label: 'Согласие и частота подсказок', action: 'route', value: '/concierge/pages/settings/index' },
+  { id: 'language', category: 'settings', icon: 'chat', label: 'Язык и голосовой ввод', action: 'route', value: '/concierge/pages/settings/index' },
+  { id: 'onboarding', category: 'settings', icon: 'chat', label: 'Онбординг по функциям', action: 'route', value: '/concierge/pages/onboarding/index' }
+];
+
 function daysLeftInMonth(d: Date): number {
   const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   return Math.max(1, last - d.getDate() + 1);
@@ -109,11 +189,14 @@ BccPage({
   pending: '' as '' | 'plan' | 'move',
   pendingMove: null as Move | null,
   trip: null as Trip | null,
+  toolCategory: 'all',
   data: {
     name: '',
     safeText: '',
     th: themeCls(),
     suggest: [] as Suggest[],
+    categories: [] as { id: string; label: string; active: boolean }[],
+    tools: [] as ChatTool[],
     asked: false,
     more: MORE,
     moreOpen: false,
@@ -134,6 +217,7 @@ BccPage({
     const balance = store.balance(p.id);
     const safe = Math.floor(balance / daysLeftInMonth(new Date()) / 100) * 100;
     this.setData({ name: p.name, safeText: plain(safe), th: themeCls() });
+    this.renderToolPanel();
     const dec = (v?: string) => (v ? decodeURIComponent(v) : '');
     if (query && query.ctx === 'trip') {
       // Пришли из рекомендации: разговор сразу о этой поездке.
@@ -205,6 +289,102 @@ BccPage({
   onSuggest(e: any) {
     const sg = this.data.suggest.filter((x) => x.id === e.currentTarget.dataset.id)[0];
     if (sg) this.ask(sg.text);
+  },
+  renderToolPanel() {
+    const category = this.toolCategory;
+    const tools = category === 'all' ? TOOL_CATALOG : TOOL_CATALOG.filter((tool) => tool.category === category);
+    this.setData({
+      categories: TOOL_CATEGORIES.map((item) => ({ ...item, active: item.id === category })),
+      tools
+    });
+  },
+  onToolCategory(e: any) {
+    this.toolCategory = e.currentTarget.dataset.id;
+    this.renderToolPanel();
+  },
+  onTool(e: any) {
+    const tool = TOOL_CATALOG.filter((item) => item.id === e.currentTarget.dataset.id)[0];
+    if (!tool) return;
+    if (tool.action === 'route') {
+      my.navigateTo({ url: tool.value || '/concierge/pages/home/index' });
+      return;
+    }
+    if (tool.action === 'statement') {
+      this.onImportStatement();
+      return;
+    }
+    if (tool.action === 'recap') {
+      this.onRecap();
+      return;
+    }
+    if (tool.action === 'insight') {
+      this.onLocalInsight(tool.value || 'spending');
+      return;
+    }
+    if (tool.value) this.ask(tool.value);
+  },
+  onLocalInsight(kind: string) {
+    const operations = store.feed(personaById(store.personaId()).id);
+    const profile = profileFromOperations(operations);
+    if (kind === 'cashback') {
+      const value = estimatedMonthlyCashback(profile);
+      this.push({ id: 0, me: false, text: 'По локальной демо-ленте ориентир кешбэка — около ' + plain(value) + ' в месяц. Это оценка по синтетическим операциям и демонстрационной ставке, не банковское предложение.', tag: 'Расчёт на устройстве' });
+      return;
+    }
+    const top = profile.categories[0];
+    this.push({
+      id: 0,
+      me: false,
+      text: top
+        ? 'В локальной ленте ' + plainCount(profile.opsCount) + ' расходов на ' + plain(profile.spendTotal) + '. Больше всего — «' + top.label + '»: ' + plain(top.total) + ' (' + Math.round(top.share * 100) + '%). Демо-профиль считает стартовые операции как последние 90 дней.'
+        : 'В выписке пока нет расходов для анализа. Загрузите CSV-выписку или проведите демо-операцию.',
+      tag: 'Аналитика на устройстве'
+    });
+  },
+  onRecap() {
+    const operations = store.feed(personaById(store.personaId()).id);
+    const profile = profileFromOperations(operations);
+    const top = profile.categories[0];
+    this.push({
+      id: 0,
+      me: false,
+      text: 'AI Recap 2026 · по локальной демо-ленте: ' + plainCount(operations.length) + ' операций, расходы ' + plain(profile.spendTotal) + ', поступления ' + plain(profile.incomeTotal) + '.' + (top ? ' Главная категория — «' + top.label + '», ' + plain(top.total) + ' (' + Math.round(top.share * 100) + '%).' : '') + ' Это синтетическая сводка, а не полная история года.',
+      tag: 'AI Recap · офлайн'
+    });
+  },
+  async onImportStatement() {
+    try {
+      const file = await device.pickFile();
+      const getFs = (my as any).getFileSystemManager;
+      if (typeof getFs !== 'function') throw new Error('Чтение файлов недоступно');
+      const fs = getFs.call(my);
+      const contents = await new Promise<string>((resolve, reject) => {
+        fs.readFile({
+          filePath: file.path,
+          encoding: 'utf8',
+          success: (result: any) => resolve(typeof result.data === 'string' ? result.data : ''),
+          fail: reject
+        });
+      });
+      const operations = parseStatementCsv(contents, 'statement-' + Date.now().toString(36));
+      if (!operations.length) {
+        this.push({ id: 0, me: false, text: 'Не нашёл строки выписки. Подойдёт CSV или TSV с колонками «дата», «описание» и «сумма». Файл не отправляется в сеть.', tag: 'Локальный импорт' });
+        return;
+      }
+      const persona = personaById(store.personaId());
+      store.importOperations(persona.id, operations);
+      const profile = profileFromOperations(operations);
+      const categories = profile.categories.slice(0, 4).map((c) => c.label + ' — ' + plainCount(c.count) + ' операций, ' + plainCount(c.total) + ' ₸').join('\n');
+      const name = file.name || 'выписка.csv';
+      this.push({
+        id: 0,
+        me: false,
+        text: 'Разобрал «' + name + '» прямо на устройстве. В выписке ' + plainCount(operations.length) + ' операций, расходы ' + plainCount(profile.spendTotal) + ' ₸, поступления ' + plainCount(profile.incomeTotal) + ' ₸.' + (categories ? '\n\n' + categories : ''),
+        tag: 'CSV · обработано локально'
+      });
+    } catch (error) {
+      if (!isCancelled(error)) snackbar.showSuccess('Не удалось прочитать выписку. Выберите CSV или TSV файл.');
+    }
   },
   onMoreToggle() {
     this.setData({ moreOpen: !this.data.moreOpen });

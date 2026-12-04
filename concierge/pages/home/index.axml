@@ -21,8 +21,51 @@
         </view>
       </view>
 
+      <view class="mode-switch"><segment-control items="{{modeItems}}" selectedId="{{modeIndex}}" onChange="onMode" /></view>
+      <view a:if="{{mode === 'b2c'}}" class="fraud-notice" onTap="onFraudScenario">
+        <view class="fraud-notice__icon"><icon icon="shield" size="20" color="var(--b-color-white-solid)" /></view>
+        <view class="cx-col cx-grow"><text class="fraud-notice__title">Подозрительный перевод остановлен</text><text class="fraud-notice__body">Ночная операция на 480 000 ₸ · проверьте, кто её начал</text></view>
+        <text class="fraud-notice__go">Проверить ›</text>
+      </view>
+      <view a:if="{{mode === 'b2b'}}" class="biz-home">
+        <view class="biz-hero">
+          <view class="biz-hero__top">
+            <view class="biz-hero__avatar"><text>{{persona.initials}}</text></view>
+            <view class="cx-col cx-grow"><text class="biz-hero__name">{{persona.name}}</text><text class="biz-hero__role">{{persona.role}}</text></view>
+          </view>
+          <text class="biz-hero__label">Остаток на счёте</text>
+          <text class="biz-hero__balance" onTap="onHideBalance">{{hideBalance ? '•••••• ₸' : balanceText}}</text>
+          <view class="biz-hero__status"><view class="biz-hero__pulse"></view><text>AI-CFO на связи · офлайн-демо</text></view>
+        </view>
+        <view class="biz-personas">
+          <block a:for="{{personas}}" a:key="id">
+            <view class="biz-persona {{item.active ? 'biz-persona--active' : ''}}" data-id="{{item.id}}" onTap="onPersona">
+              <text class="biz-persona__name">{{item.name}}</text><text class="biz-persona__role">{{item.role}}</text>
+            </view>
+          </block>
+        </view>
+        <view class="biz-alert">
+          <view class="biz-alert__title"><view class="biz-alert__orb {{bizBusy ? 'biz-alert__orb--scan' : ''}}"></view><text>{{bizBusy ? 'AI-CFO собирает данные' : !bizAnalyzed ? 'AI-момент для бизнеса' : bizCovered ? 'Поступление закрывает обязательства' : 'Кассовый разрыв через ' + bizDays + ' дней'}}</text></view>
+          <view a:if="{{bizBusy}}" class="biz-scan">
+            <block a:for="{{bizSteps}}" a:key="id"><view class="biz-scan__step {{item.done ? 'biz-scan__step--done' : item.active ? 'biz-scan__step--active' : ''}}"><view class="biz-scan__mark">{{item.done ? '✓' : item.active ? '◌' : '·'}}</view><text>{{item.label}}</text><text class="biz-scan__value">{{item.value}}</text></view></block>
+            <view class="biz-scan__track"><view class="biz-scan__progress" style="width: {{bizProgress}}%;"></view></view>
+            <text class="biz-scan__caption">Проверяю поступления, обязательства и остаток по счетам</text>
+          </view>
+          <view a:if="{{!bizBusy && !bizAnalyzed}}" class="biz-covered"><text class="biz-covered__title">Собрать AI-момент?</text><text class="biz-covered__body">Сверю остаток, платежи, долги и выручку, затем покажу персональный прогноз.</text><view class="biz-run" onTap="onBizAnalyze"><text>Собрать данные и показать AI-момент</text></view></view>
+          <view a:if="{{bizAnalyzed && bizCovered}}" class="biz-covered"><text class="biz-covered__title">Свободного остатка хватит</text><text class="biz-covered__body">С учётом ожидаемого поступления кассового разрыва нет. Прогноз обновлён из локального сценария.</text></view>
+          <view a:if="{{bizAnalyzed && !bizCovered}}" class="biz-offer">
+            <view class="biz-offer__head"><text class="biz-offer__tag">AI заметил</text><text class="biz-offer__confidence">уверенность 89%</text></view>
+            <text class="biz-offer__copy">Через {{bizDays}} дней на обязательства не хватит {{bizGapText}}. Подготовил варианты, решение за вами.</text>
+            <view class="biz-offer__row"><view class="biz-offer__check">✓</view><view class="cx-col cx-grow"><text class="biz-offer__name">Овердрафт до 3 млн ₸</text><text class="biz-offer__detail">3 дня бесплатно · далее по дням использования</text></view><text class="biz-offer__price">условия</text></view>
+            <view class="biz-offer__row"><view class="biz-offer__check">↗</view><view class="cx-col cx-grow"><text class="biz-offer__name">Перенести 2 платежа поставщикам</text><text class="biz-offer__detail">{{bizSupplierText}} · черновик без отправки</text></view></view>
+            <text class="biz-offer__foot">Прогноз по синтетическим данным · ничего не проводится без подтверждения</text>
+          </view>
+          <view a:if="{{bizAnalyzed && !bizCovered}}" class="biz-run" onTap="onBizScenario"><text>Провести операцию</text></view>
+        </view>
+      </view>
+
       <!-- Горизонтальные продуктовые карточки -->
-      <scroll-view scroll-x="{{true}}" class="promo-strip">
+      <scroll-view a:if="{{mode === 'b2c'}}" scroll-x="{{true}}" class="promo-strip">
         <view class="promo-row">
           <block a:for="{{promos}}" a:key="id">
             <view class="story story--{{item.tone}}" data-id="{{item.id}}" onTap="onPromo">
@@ -37,7 +80,7 @@
 
       <!-- 2 · что сейчас важно -->
       <!-- операция пришла: консьерж разбирает её на глазах -->
-      <view a:if="{{island === 'busy'}}" class="now now--live">
+      <view a:if="{{mode === 'b2c' && island === 'busy'}}" class="now now--live">
         <view class="cx-row now__head">
           <view class="aim aim--live"><view class="aim__star"></view><view class="aim__dot"></view></view>
           <view class="cx-col cx-grow">
@@ -56,7 +99,7 @@
       </view>
 
       <!-- M-07 · результат -->
-      <view a:if="{{result}}" class="cx-card receipt">
+      <view a:if="{{mode === 'b2c' && result}}" class="cx-card receipt">
         <view class="cx-success">
           <view class="cx-success__ring"></view>
           <view class="cx-confetti cx-c1"></view><view class="cx-confetti cx-c2"></view><view class="cx-confetti cx-c3"></view><view class="cx-confetti cx-c4"></view><view class="cx-confetti cx-c5"></view>
@@ -73,7 +116,7 @@
       </view>
 
       <!-- промолчал: спокойная строка, не карточка-тревога -->
-      <view a:if="{{island === 'silent'}}" class="quiet" onTap="onXray">
+      <view a:if="{{mode === 'b2c' && island === 'silent'}}" class="quiet" onTap="onXray">
         <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
         <view class="cx-col cx-grow">
           <text class="quiet__title">Без подсказки — фактов мало</text>
@@ -83,7 +126,7 @@
       </view>
 
       <!-- спокойное состояние: что важно сегодня -->
-      <view class="widgets">
+      <view a:if="{{mode === 'b2c'}}" class="widgets">
         <view class="widget" onTap="onXray">
           <text class="widget__label">Моя аналитика</text>
           <text class="widget__caption">Доходы и расходы</text>
@@ -107,7 +150,7 @@
       </view>
 
       <!-- 3 · действия -->
-      <scroll-view scroll-x="{{true}}" class="actions-scroll">
+      <scroll-view a:if="{{mode === 'b2c'}}" scroll-x="{{true}}" class="actions-scroll">
         <view class="acts">
           <block a:for="{{actions}}" a:key="id">
             <view class="act act--{{item.id}}" data-id="{{item.id}}" onTap="onQuick">
@@ -140,7 +183,7 @@
       </view>
 
       <!-- мой банк -->
-      <view class="cx-card bankcard">
+      <view a:if="{{mode === 'b2c'}}" class="cx-card bankcard">
         <view class="cx-between">
           <text class="cx-h2">Мой банк</text>
           <text class="cx-link" onTap="onHideBalance">{{hideBalance ? 'Показать баланс' : 'Скрыть баланс'}}</text>
@@ -199,7 +242,7 @@
       </view>
 
       <!-- история -->
-      <view class="cx-card">
+      <view a:if="{{mode === 'b2c'}}" class="cx-card">
         <view class="cx-between">
           <text class="cx-h2">История</text>
           <text class="cx-xs">{{feed.length}} операций</text>
@@ -244,7 +287,7 @@
           <view class="cx-wrap">
             <view class="cx-chip" onTap="onReset">↺ {{tr.reset}}</view>
             <view class="cx-chip" onTap="onOnboarding">🎓 Знакомство</view>
-            <view class="cx-chip" onTap="onDataSrc">{{dataSrc === 'live' ? 'Данные: бэкенд' : dataSrc === 'wait' ? 'Данные: жду бэкенд…' : 'Данные: телефон'}}</view>
+            <view class="cx-chip">Синтетические данные · офлайн</view>
             <view class="cx-chip" onTap="onTheme">{{th ? 'Тема: тёмная → светлая' : 'Тема: светлая → тёмная'}}</view>
             <view class="cx-chip" onTap="onLang">{{lang === 'ru' ? 'RU → ҚАЗ' : 'ҚАЗ → RU'}}</view>
             <block a:for="{{jury}}" a:key="id">
@@ -378,6 +421,35 @@
     </view>
     <text class="sh-hide" onTap="onHideCard">Не показывать такие предложения</text>
     <text class="trust">{{decisionMs}} мс · без вашего подтверждения ничего не выполняется</text>
+  </view>
+</bottom-sheet>
+
+<bottom-sheet ref="setRecapSheetRef" height="520" drag="{{true}}" closeOnBlur="{{true}}" closeOnSwipeDown="{{true}}" onClose="closeRecap">
+  <view a:if="{{recapOpen}}" class="recap-story cx-root {{th}}">
+    <view class="recap-story__top">
+      <view class="recap-story__progress">
+        <block a:for="{{recapProgress}}" a:key="id">
+          <view class="recap-story__track"><view class="recap-story__fill {{item.active ? 'recap-story__fill--active' : ''}} {{item.done ? 'recap-story__fill--done' : ''}}"></view></view>
+        </block>
+      </view>
+      <view class="recap-story__head">
+        <view class="recap-story__brand"><icon icon="chat" size="17" color="var(--b-color-white-solid)" /></view>
+        <text class="recap-story__label">AI RECAP</text>
+        <view class="recap-story__close" onTap="closeRecap"><text>×</text></view>
+      </view>
+    </view>
+    <view a:if="{{recapPages.length}}" class="recap-story__content">
+      <text class="recap-story__kicker">{{recapPages[recapPage].kicker}}</text>
+      <text class="recap-story__title">{{recapPages[recapPage].title}}</text>
+      <text class="recap-story__value">{{recapPages[recapPage].value}}</text>
+      <text class="recap-story__body">{{recapPages[recapPage].body}}</text>
+      <view class="recap-story__note"><text>{{recapPages[recapPage].foot}}</text></view>
+    </view>
+    <view class="recap-story__actions">
+      <view class="recap-story__prev" onTap="onRecapPrev"><text>Назад</text></view>
+      <button-accent a:if="{{recapPage === recapPages.length - 1}}" size="500" fill="{{true}}" onTap="onRecapChat">Спросить AI</button-accent>
+      <button-accent a:else size="500" fill="{{true}}" onTap="onRecapNext">Дальше</button-accent>
+    </view>
   </view>
 </bottom-sheet>
 

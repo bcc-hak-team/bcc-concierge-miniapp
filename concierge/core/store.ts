@@ -91,6 +91,22 @@ export interface Rule {
   on: boolean;
 }
 
+export interface LocalNotification {
+  id: string;
+  kind: 'transaction' | 'interest' | 'reminder';
+  rule: string;
+  title: string;
+  body: string;
+  evidence: string[];
+  source: 'mock';
+  target: 'home' | 'chat' | 'money' | 'family' | 'afford' | 'services';
+  cta: string;
+  priority: number;
+  createdAt: string;
+  readAt?: string;
+  openedAt?: string;
+}
+
 interface Persisted {
   consent: boolean;
   consentAsked: boolean;
@@ -107,6 +123,7 @@ interface Persisted {
   history: HistoryItem[];
   metrics: { shown: number; accepted: number; hidden: number; skipped: number; reminders: number; warnings: number };
   rules: Rule[];
+  notifications: LocalNotification[];
 }
 
 const DEFAULTS: Persisted = {
@@ -126,7 +143,8 @@ const DEFAULTS: Persisted = {
   rules: [
     { id: 'r1', text: 'Коммуналку плати сам до 25 000 ₸', what: 'Коммунальные', limit: 25000, when: 'по квитанции', on: true },
     { id: 'r2', text: 'Маме 50 000 ₸ каждое 1-е число', what: 'Перевод маме', limit: 50000, when: '1-е число', on: true }
-  ]
+  ],
+  notifications: []
 };
 
 function clone<T>(v: T): T {
@@ -134,6 +152,7 @@ function clone<T>(v: T): T {
 }
 
 let p: Persisted = Object.assign(clone(DEFAULTS), disk.load() || {});
+p.notifications = p.notifications || [];
 
 // Сессия: балансы и ленты персон, выполненные действия, последний прогон.
 interface Session {
@@ -271,12 +290,27 @@ export const store = {
     p.lang = l;
     persist();
   },
+  notifications(): LocalNotification[] {
+    return (p.notifications || []).map((n) => clone(n));
+  },
+  addNotification(n: LocalNotification): boolean {
+    if ((p.notifications || []).some((x) => x.id === n.id)) return false;
+    p.notifications.unshift(clone(n));
+    p.notifications = p.notifications.slice(0, 50);
+    persist();
+    return true;
+  },
+  markNotification(id: string, action: 'read' | 'open'): void {
+    const at = new Date().toISOString();
+    p.notifications = (p.notifications || []).map((n) => n.id === id ? Object.assign({}, n, action === 'read' ? { readAt: at } : { openedAt: at, readAt: n.readAt || at }) : n);
+    persist();
+  },
   backend(): boolean {
-    return p.backend !== false;
+    return false;
   },
   setBackend(on: boolean): void {
-    p.backend = on;
-    if (!on) s.remote = {};
+    p.backend = false;
+    s.remote = {};
     persist();
   },
   remote(id: string): RemoteBank | null {
@@ -286,10 +320,10 @@ export const store = {
     s.remote[id] = { accounts, feed, at: Date.now() };
   },
   live(): boolean {
-    return p.live;
+    return false;
   },
-  setLive(on: boolean): void {
-    p.live = on;
+  setLive(_on: boolean): void {
+    p.live = false;
     persist();
   },
 
@@ -406,6 +440,14 @@ export const store = {
     if (r) return r.feed.slice();
     return s.feeds[id].slice();
   },
+  /** Импортированные операции становятся частью локальной ленты и аналитики, баланс не меняется. */
+  importOperations(id: string, operations: FeedOp[]): number {
+    const existing = s.feeds[id];
+    const known = new Set(existing.map((op) => op.id));
+    const added = operations.filter((op) => !known.has(op.id));
+    s.feeds[id] = added.concat(existing);
+    return added.length;
+  },
   /** Провести платёж один раз (M-02). Повтор того же события — false. */
   applyPayment(personaId: string, eventKey: string, op: FeedOp): boolean {
     if (s.fired[eventKey]) return false;
@@ -450,6 +492,7 @@ export const store = {
     s.personaId = ids;
     p.hidden = [];
     p.shownAt = [];
+    p.notifications = [];
     persist();
   },
   /** Полный сброс, как при первом запуске. */
