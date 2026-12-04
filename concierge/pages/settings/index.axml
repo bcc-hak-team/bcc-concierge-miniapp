@@ -47,6 +47,7 @@
 
       <view class="cx-card">
         <text class="cx-h3">Источник ответов · G-06</text>
+        <switch label="Счета, переводы и антифрод с бэкенда" hint="{{backendHint}}" checked="{{backend}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onBackend" />
         <switch label="Живая модель для уточнений" hint="{{liveHint}}" checked="{{live}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onLive" />
       </view>
 

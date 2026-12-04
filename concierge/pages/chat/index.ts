@@ -10,6 +10,8 @@ import { store } from '../../core/store';
 import { plain } from '../../core/engine';
 import { redact } from '../../core/pipeline';
 import { themeCls } from '../../core/theme';
+import { backendOn } from '../../core/api';
+import { chatRemote, fraudRemote, moveRemote } from '../../core/remote';
 
 // I-01 · финансовый ассистент: чат поверх всего приложения.
 // Ответ — карточка продукта, план операций (одно подтверждение) или переход
@@ -267,7 +269,12 @@ BccPage({
   async answer(text: string) {
     let r: Reply = this.tripReply(text) || reply(text, this.ctx());
     const unknown = r.tag === 'Правила на устройстве';
-    if (unknown && store.live()) {
+    if (unknown && backendOn()) {
+      // Свободный вопрос — модели на бэкенде; реквизиты маскируем до отправки.
+      const ans = await chatRemote([{ role: 'user', content: redact(text) }]);
+      if (ans) r = { text: ans.text, tag: 'Бэкенд · ' + ans.source };
+      else r = { ...r, tag: 'Бэкенд не ответил — правила на устройстве' };
+    } else if (unknown && store.live()) {
       try {
         const ans = await withTimeout(
           ai.ask([
@@ -285,7 +292,9 @@ BccPage({
     if (r.rule) store.addRule(r.rule);
     if (r.fraud) {
       // S-05: удержание сработало само — открываем проверку без кнопки.
-      store.setFraud(r.fraud);
+      // Риск-сервис бэкенда перепроверяет; не ответил — решение телефона.
+      const fc = (backendOn() && (await fraudRemote(r.fraud))) || r.fraud;
+      store.setFraud(fc);
       this.later(() => my.navigateTo({ url: '/concierge/pages/guard/index' }), 1300);
     }
     const msg: Msg = { id: 0, me: false, text: r.text, tag: r.tag, card: r.card };
@@ -329,14 +338,17 @@ BccPage({
     this.pendingMove = mv;
     this.setData({ confirmOpen: true, confirmTitle: 'Перевести ' + vm.amountText + '?', confirmText: vm.fromName + ' → ' + vm.toName + '. Между своими счетами, без комиссии.' });
   },
-  doMove() {
+  async doMove() {
     const id = this.activeMsg;
     const mv = this.pendingMove as Move;
     const p = personaById(store.personaId());
     const vm = this.moveVM(mv);
-    const ok = store.move(p.id, mv);
     this.setData({ confirmOpen: false });
-    this.patch(id, (x) => ({ ...x, mv: { ...(x.mv || vm), done: ok, error: ok ? '' : 'Не хватает денег на счёте' } }));
+    // С бэкендом деньги двигает он (preview → confirm); не ответил — на телефоне.
+    const remote = store.remote(p.id) ? await moveRemote(p.id, mv) : null;
+    const ok = remote ? remote.ok : store.move(p.id, mv);
+    const err = remote && !remote.ok ? remote.error || 'Перевод не прошёл' : 'Не хватает денег на счёте';
+    this.patch(id, (x) => ({ ...x, mv: { ...(x.mv || vm), done: ok, error: ok ? '' : err } }));
     if (ok) {
       store.addHistory({ mode: 'b2c', kind: 'agent', title: 'Между своими счетами', lines: [vm.fromName + ' → ' + vm.toName], amount: mv.amount });
       snackbar.showSuccess('Переведено ' + vm.amountText);

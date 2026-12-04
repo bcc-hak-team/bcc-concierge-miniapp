@@ -40,6 +40,9 @@ export interface FraudCase {
   status: FraudStatus;
   code: string;
   signals: FraudSignal[];
+  /** Номер кейса в риск-сервисе бэкенда; нет — решение принято на телефоне. */
+  caseId?: string;
+  source?: 'live' | 'demo';
 }
 
 /** Слова, которые мошенники диктуют жертве. */

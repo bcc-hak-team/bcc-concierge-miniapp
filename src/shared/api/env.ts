@@ -15,5 +15,15 @@ export const env = {
    * serviceId оплаты в SDK песочницы: без него SDK не отправит платёж.
    * Своё значение выдают организаторы; до этого — демо-значение из README SDK.
    */
-  paymentServiceId: 'demo-service'
+  paymentServiceId: 'demo-service',
+
+  /**
+   * Бэкенд AI-консьержа (bcc-hak-team/bcc-concierge-api): счета, операции,
+   * переводы, антифрод, чат. Пусто — консьерж целиком работает на телефоне.
+   * Домен нужно добавить в белый список доменов mPaaS.
+   */
+  conciergeApiUrl: 'https://bcc-concierge-api.onrender.com',
+
+  /** Сколько ждать бэкенд консьержа, мс; дольше — откат на правила на телефоне. */
+  conciergeTimeoutMs: 6000
 };

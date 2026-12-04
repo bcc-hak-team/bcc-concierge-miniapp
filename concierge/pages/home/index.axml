@@ -245,6 +245,7 @@
           <view class="cx-wrap">
             <view class="cx-chip" onTap="onReset">↺ {{tr.reset}}</view>
             <view class="cx-chip" onTap="onOnboarding">🎓 Знакомство</view>
+            <view class="cx-chip" onTap="onDataSrc">{{dataSrc === 'live' ? 'Данные: бэкенд' : dataSrc === 'wait' ? 'Данные: жду бэкенд…' : 'Данные: телефон'}}</view>
             <view class="cx-chip" onTap="onTheme">{{th ? 'Тема: тёмная → светлая' : 'Тема: светлая → тёмная'}}</view>
             <view class="cx-chip" onTap="onLang">{{lang === 'ru' ? 'RU → ҚАЗ' : 'ҚАЗ → RU'}}</view>
             <block a:for="{{jury}}" a:key="id">

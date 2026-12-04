@@ -100,6 +100,8 @@ interface Persisted {
   shownAt: number[];
   lang: Lang;
   live: boolean;
+  /** Счета, операции, переводы, антифрод и чат — с бэкенда (откат на телефон). */
+  backend: boolean;
   history: HistoryItem[];
   metrics: { shown: number; accepted: number; hidden: number; skipped: number; reminders: number; warnings: number };
   rules: Rule[];
@@ -116,6 +118,7 @@ const DEFAULTS: Persisted = {
   shownAt: [],
   lang: 'ru',
   live: false,
+  backend: true,
   history: [],
   metrics: { shown: 0, accepted: 0, hidden: 0, skipped: 0, reminders: 0, warnings: 0 },
   rules: [
@@ -143,6 +146,14 @@ interface Session {
   extra: Record<string, Account[]>;
   /** Чат → главная: уточнить пакет или открыть карточку предложения. */
   handoff: Handoff | null;
+  /** Счета и лента с бэкенда; есть — показываем их вместо демо-данных телефона. */
+  remote: Record<string, RemoteBank>;
+}
+
+export interface RemoteBank {
+  accounts: Account[];
+  feed: FeedOp[];
+  at: number;
 }
 
 export interface Handoff {
@@ -159,7 +170,7 @@ function freshSession(): Session {
     feeds[x.id] = x.feed.slice();
     extra[x.id] = extraAccounts(x.mode);
   });
-  return { mode: 'b2c', personaId: { b2c: 'aigerim', b2b: 'coffee' }, balances, feeds, fired: {}, done: {}, run: null, fraud: null, extra, handoff: null };
+  return { mode: 'b2c', personaId: { b2c: 'aigerim', b2b: 'coffee' }, balances, feeds, fired: {}, done: {}, run: null, fraud: null, extra, handoff: null, remote: {} };
 }
 
 let s: Session = freshSession();
@@ -258,6 +269,20 @@ export const store = {
     p.lang = l;
     persist();
   },
+  backend(): boolean {
+    return p.backend !== false;
+  },
+  setBackend(on: boolean): void {
+    p.backend = on;
+    if (!on) s.remote = {};
+    persist();
+  },
+  remote(id: string): RemoteBank | null {
+    return s.remote[id] || null;
+  },
+  setRemote(id: string, accounts: Account[], feed: FeedOp[]): void {
+    s.remote[id] = { accounts, feed, at: Date.now() };
+  },
   live(): boolean {
     return p.live;
   },
@@ -333,6 +358,8 @@ export const store = {
   },
   /** Все счета персоны: основная карта (баланс персоны) + остальные. */
   accounts(id: string): Account[] {
+    const r = s.remote[id];
+    if (r) return r.accounts.map((a) => ({ ...a }));
     const p = personaById(id);
     const main: Account =
       p.mode === 'b2c'
@@ -346,6 +373,12 @@ export const store = {
     const from = list.filter((a) => a.id === m.fromId)[0];
     const to = list.filter((a) => a.id === m.toId)[0];
     if (!from || !to || m.amount <= 0 || from.balance < m.amount) return false;
+    const r = s.remote[id];
+    if (r) {
+      r.accounts = r.accounts.map((a) => (a.id === m.fromId ? { ...a, balance: a.balance - m.amount } : a.id === m.toId ? { ...a, balance: a.balance + m.amount } : a));
+      r.feed.unshift({ id: 'mv-' + Date.now().toString(36), title: 'Между своими счетами', subtitle: from.name + ' → ' + to.name, amount: -m.amount, icon: '⇄' });
+      return true;
+    }
     const add = (accId: string, v: number) => {
       if (accId === 'main') s.balances[id] += v;
       else s.extra[id] = s.extra[id].map((a) => (a.id === accId ? { ...a, balance: a.balance + v } : a));
@@ -357,23 +390,32 @@ export const store = {
   },
 
   balance(id: string): number {
+    const r = s.remote[id];
+    if (r && r.accounts.length) return r.accounts[0].balance;
     return s.balances[id];
   },
   feed(id: string): FeedOp[] {
+    const r = s.remote[id];
+    if (r) return r.feed.slice();
     return s.feeds[id].slice();
   },
   /** Провести платёж один раз (M-02). Повтор того же события — false. */
   applyPayment(personaId: string, eventKey: string, op: FeedOp): boolean {
     if (s.fired[eventKey]) return false;
     s.fired[eventKey] = true;
-    s.balances[personaId] += op.amount;
-    s.feeds[personaId].unshift(op);
+    store.charge(personaId, op);
     return true;
   },
   fired(eventKey: string): boolean {
     return !!s.fired[eventKey];
   },
   charge(personaId: string, op: FeedOp): void {
+    const r = s.remote[personaId];
+    if (r && r.accounts.length) {
+      r.accounts[0] = { ...r.accounts[0], balance: r.accounts[0].balance + op.amount };
+      r.feed.unshift(op);
+      return;
+    }
     s.balances[personaId] += op.amount;
     s.feeds[personaId].unshift(op);
   },

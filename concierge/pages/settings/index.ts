@@ -29,7 +29,9 @@ BccPage({
     ],
     hidden: [] as { key: string; label: string }[],
     live: false,
-    liveHint: ''
+    liveHint: '',
+    backend: true,
+    backendHint: ''
   },
 
   onShow() {
@@ -48,6 +50,8 @@ BccPage({
       shownWeek: prefs.shownThisWeek,
       langIndex: r.lang === 'kk' ? 1 : 0,
       hidden: store.hiddenList(),
+      backend: store.backend(),
+      backendHint: env.conciergeApiUrl ? env.conciergeApiUrl.replace('https://', '') + ' · не ответил за ' + env.conciergeTimeoutMs / 1000 + ' с — данные телефона' : 'Адрес не задан (env.conciergeApiUrl)',
       live: r.live,
       liveHint: env.aiBaseUrl ? 'Бэкенд: ' + env.aiBaseUrl : 'Бэкенд не задан — при включении будет откат на правила с пометкой'
     });
@@ -86,6 +90,10 @@ BccPage({
     store.unhide(e.currentTarget.dataset.key);
     this.read();
     snackbar.showSuccess('Карточка снова может появиться');
+  },
+  onBackend() {
+    store.setBackend(!store.backend());
+    this.read();
   },
   onLive() {
     store.setLive(!store.raw().live);

@@ -1,6 +1,8 @@
 import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { themeCls } from '../../core/theme';
+import { backendOn, warmUp } from '../../core/api';
+import { fraudRemote, resetRemote, syncBank } from '../../core/remote';
 import { toggleTheme } from '@shared/api/theme';
 import { identityBridge, paymentBridge, hasSdk } from '@shared/api/platform';
 import { plain, signed, total, dayMonth, addDays, SOURCE_LABEL } from '../../core/engine';
@@ -143,6 +145,7 @@ BccPage({
   capFlash: false,
 
   data: {
+    dataSrc: 'demo' as 'live' | 'demo' | 'wait',
     tr: pack('ru'),
     lang: 'ru' as Lang,
     mode: 'b2c' as Mode,
@@ -233,6 +236,8 @@ BccPage({
       /* оставляем 560 */
     }
     this.refresh(false);
+    warmUp();
+    this.pull();
     // Первый запуск — онбординг по фичам; согласие спрашивается на его последнем слайде.
     if (!store.onboarded()) my.navigateTo({ url: '/concierge/pages/onboarding/index' });
     else if (!store.consentAsked()) this.setData({ consentOpen: true });
@@ -248,6 +253,7 @@ BccPage({
     const lang = store.lang();
     if (lang !== this.data.lang) this.setData({ lang, tr: pack(lang) });
     this.refresh(true);
+    this.pull();
     this.setData({ th: themeCls() });
     this.syncCap();
     // Вернулись из чата о поездке: уточнение применяем к пакету и показываем карточку.
@@ -410,11 +416,13 @@ BccPage({
     store.setMode(id === 0 ? 'b2c' : 'b2b');
     this.shown = 0;
     this.refresh(false);
+    this.pull();
   },
   onPersona(e: any) {
     store.setPersona(e.currentTarget.dataset.id);
     this.shown = 0;
     this.refresh(false);
+    this.pull();
   },
   onLang() {
     const lang: Lang = this.data.lang === 'ru' ? 'kk' : 'ru';
@@ -446,6 +454,29 @@ BccPage({
     this.shown = 0;
     this.refresh(false);
     snackbar.showSuccess('Демо сброшено: баланс и история как в начале');
+    if (backendOn()) resetRemote().then(() => this.pull());
+  },
+
+  // Счета и операции с бэкенда. Не ответил за 6 с — остаёмся на данных телефона.
+  pull() {
+    if (!backendOn()) {
+      this.setData({ dataSrc: 'demo' });
+      return;
+    }
+    const pid = store.personaId();
+    if (!store.remote(pid)) this.setData({ dataSrc: 'wait' });
+    syncBank(pid).then((ok) => {
+      if (store.personaId() !== pid) return;
+      this.setData({ dataSrc: ok || store.remote(pid) ? 'live' : 'demo' });
+      if (ok && this.data.island !== 'busy') this.refresh(true);
+    });
+  },
+  onDataSrc() {
+    const on = !store.backend();
+    store.setBackend(on);
+    this.refresh(true);
+    this.pull();
+    snackbar.showSuccess(on ? 'Счета и операции — с бэкенда' : 'Счета и операции — демо-данные телефона');
   },
 
   onSimulate() {
@@ -496,8 +527,11 @@ BccPage({
 
   // S-05 · антифрод срабатывает сам: перевод → скоринг → удержание → экран проверки.
   // Деньги не списываются, пока клиент не ответит (списание — на экране guard).
-  runFraud() {
-    const fc = fraudCheck(scamTransfer('self'));
+  async runFraud() {
+    const local = fraudCheck(scamTransfer('self'));
+    this.setData({ island: 'busy', islandTitle: 'Проверяю перевод…', islandSub: 'риск-сервис', liveSteps: [] });
+    this.syncCap();
+    const fc = (backendOn() && (await fraudRemote(local))) || local;
     store.setFraud(fc);
     const token = ++this.token;
     this.closeSheet();

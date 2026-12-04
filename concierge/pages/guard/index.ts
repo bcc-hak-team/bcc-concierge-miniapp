@@ -4,6 +4,7 @@ import { plain } from '../../core/engine';
 import { store } from '../../core/store';
 import { personaById } from '../../core/data';
 import { fraudCheck, scamTransfer } from '../../core/fraud';
+import { fraudAnswer } from '../../core/remote';
 import type { FraudCase } from '../../core/fraud';
 import { themeCls } from '../../core/theme';
 
@@ -58,7 +59,7 @@ BccPage({
       statusCode: fc.code,
       statusTitle: 'Операция на удержании',
       statusText: 'Деньги не ушли. Сработал антифрод: риск ' + fc.score + ' из 100.',
-      trigger: 'Триггер: ' + where + ' · порог удержания 60',
+      trigger: 'Триггер: ' + where + ' · порог удержания 60 · ' + (fc.source === 'live' ? 'риск-сервис бэкенда' : 'правила на телефоне'),
       op: { title: 'Перевод: ' + e.payee, sub: e.channel + (mom ? ' · из профиля мамы' : ''), amountText: plain(e.amount) },
       trusted: mom ? 'Вы — для мамы, Гульнары' : 'Сестра · Динара (по вашему выбору)',
       notified: false,
@@ -81,6 +82,8 @@ BccPage({
     const r = riskService.decide(answer);
     const blocked = r.status === 'blocked';
     const fc = this.fc as FraudCase;
+    // Кейс из риск-сервиса бэкенда — ответ клиента уходит туда же.
+    if (fc.caseId) fraudAnswer(fc.caseId, answer);
     this.setData({
       status: r.status,
       statusCode: r.code,

@@ -157,6 +157,19 @@
 4. B-13 — чат.
 5. P1: B-06, B-14, B-15, B-17, B-18.
 
-## Что сделать на фронте (после B-01…B-05)
-- MTK-запросы `getAccounts`, `getOperations`, `previewTransfer`, `confirmTransfer`, `checkFraud`, `chat` — с моками рядом, как `src/shared/api/ai/askAi.ts`.
-- `store.accounts` / `store.move` / `fraudCheck` / `reply` остаются как запасной путь, если бэкенд не ответил.
+## Фронт: что подключено
+
+Адрес — `env.conciergeApiUrl`, тайм-аут 6 с (`env.conciergeTimeoutMs`), клиент — заголовок `X-Demo-Persona`. Код: `concierge/core/api.ts`, `concierge/core/remote.ts`, тесты `tests/remote.test.ts`.
+
+| Маршрут | Где | Если бэкенд не ответил |
+|---|---|---|
+| `GET /accounts`, `GET /operations` | главная, чат («мои счета») | демо-данные телефона |
+| `POST /transfers/preview` → `/transfers/confirm` | чат: перевод между своими счетами | перевод на телефоне |
+| `POST /fraud/check`, `/fraud/{id}/answer` | чат и демо-перевод с главной → экран проверки | правила `core/fraud.ts` |
+| `POST /chat` | чат: вопрос, который не поняли правила | ответ правил с пометкой |
+| `POST /demo/reset` | «Сброс» в демо-пульте | — |
+| `GET /health` | прогрев при запуске (Render спит) | — |
+
+Тумблер: «Настройки → Счета, переводы и антифрод с бэкенда» и чип «Данные: …» в демо-пульте.
+
+Ещё не подключено: `/events` → `/refine` → `/runs/{id}/confirm` (карточка поездки), `/rules`, `/settings`, `/history`, `/metrics`, подарки, `/profile`.
