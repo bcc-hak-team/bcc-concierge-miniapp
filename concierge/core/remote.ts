@@ -403,3 +403,54 @@ export async function affordRemote(title: string, price: number, downPayment: nu
   if (!r.ok || !r.data || !r.data.zone) return null;
   return r.data;
 }
+
+// ── персональные пуши: бэкенд строит их из собранных данных клиента ──
+
+export interface PushMessage {
+  id: string;
+  kind: 'transaction' | 'interest' | 'reminder';
+  rule: string;
+  title: string;
+  body: string;
+  /** Цифры из данных клиента, на которых построен пуш. */
+  evidence: string[];
+  source: string;
+  target: 'home' | 'chat' | 'money' | 'family' | 'afford' | 'services';
+  cta: string;
+  priority: number;
+  createdAt: string;
+  readAt?: string;
+  openedAt?: string;
+}
+
+export interface PushInbox {
+  pushes: PushMessage[];
+  unread: number;
+  /** Почему новых нет: нет согласия, подсказки выключены. */
+  reason: string;
+}
+
+export async function pushesRemote(): Promise<PushInbox | null> {
+  const r = await request<{ pushes?: PushMessage[]; unread?: number; reason?: string }>('GET', '/pushes');
+  // Старый бэкенд отвечает на неизвестный путь заглушкой с 200 — проверяем форму.
+  if (!r.ok || !r.data || !Array.isArray(r.data.pushes)) return null;
+  const pushes = r.data.pushes.filter((p) => p && p.id && p.title && Array.isArray(p.evidence) && p.evidence.length > 0);
+  return { pushes, unread: pushes.filter((p) => !p.readAt).length, reason: r.data.reason || '' };
+}
+
+export async function pushMark(id: string, action: 'read' | 'open'): Promise<boolean> {
+  const r = await request('POST', '/pushes/' + encodeURIComponent(id) + '/' + action, {});
+  return r.ok;
+}
+
+/** Экран мини-приложения для пуша. */
+export function pushUrl(target: PushMessage['target']): string {
+  const map: Record<string, string> = {
+    chat: '/concierge/pages/chat/index',
+    money: '/concierge/pages/money/index',
+    family: '/concierge/pages/family/index?tab=1',
+    afford: '/concierge/pages/afford/index',
+    services: '/concierge/pages/services/index'
+  };
+  return map[target] || '';
+}

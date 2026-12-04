@@ -28,6 +28,7 @@
     "concierge/pages/xray/index",
     "concierge/pages/settings/index",
     "concierge/pages/history/index",
+    "concierge/pages/inbox/index",
     "concierge/pages/pilot/index",
     "concierge/pages/matrix/index",
     "concierge/pages/agent/index",

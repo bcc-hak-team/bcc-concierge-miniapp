@@ -1,0 +1,36 @@
+<page-layout title="Уведомления">
+  <block slot-scope="layoutProps">
+    <view class="cx {{th}}">
+      <view a:if="{{loading && !items.length}}" class="cx-card empty">
+        <view class="aim aim--live"><view class="aim__star"></view><view class="aim__dot"></view></view>
+        <text class="cx-s">Смотрю ваши операции…</text>
+      </view>
+      <view a:elif="{{!items.length}}" class="cx-card empty">
+        <view class="aim aim--lg"><view class="aim__star"></view><view class="aim__dot"></view></view>
+        <text class="cx-h3">Пока нечего сказать</text>
+        <text class="cx-s">{{emptyText}}</text>
+      </view>
+      <block a:for="{{items}}" a:key="id">
+        <view class="cx-card push {{item.unread ? 'push--new' : ''}}" style="animation-delay: {{index * 0.04}}s;">
+          <view class="cx-row push__head">
+            <view class="cx-ic {{item.tone}}"><icon icon="{{item.icon}}" size="{{18}}" /></view>
+            <view class="cx-col cx-grow">
+              <text class="cx-h3">{{item.title}}</text>
+              <text class="cx-xs">{{item.kindText}} · {{item.at}}</text>
+            </view>
+            <view a:if="{{item.unread}}" class="push__dot"></view>
+          </view>
+          <text class="cx-s push__body">{{item.body}}</text>
+          <view class="push__why" data-id="{{item.id}}" onTap="onWhy">
+            <text class="cx-xs push__why-title">{{item.open ? 'Скрыть' : 'Почему я это вижу'}}</text>
+            <block a:if="{{item.open}}">
+              <block a:for="{{item.evidence}}" a:for-item="e" a:key="*this"><text class="cx-xs push__fact">✓ {{e}}</text></block>
+            </block>
+          </view>
+          <view a:if="{{item.url}}" class="push__cta" data-id="{{item.id}}" onTap="onCta"><text class="push__cta-text">{{item.cta}}</text></view>
+        </view>
+      </block>
+      <text a:if="{{items.length}}" class="cx-xs foot">Уведомления собраны по вашим операциям и счетам за 90 дней. Отключить — в «Подсказках».</text>
+    </view>
+  </block>
+</page-layout>

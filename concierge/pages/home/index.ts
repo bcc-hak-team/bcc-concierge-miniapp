@@ -2,8 +2,8 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { themeCls } from '../../core/theme';
 import { backendOn, warmUp } from '../../core/api';
-import { confirmRemote, eventRemote, profileRemote, rulesRemote, fraudRemote, refineRemote, resetRemote, syncBank } from '../../core/remote';
-import type { ClientProfile, RemoteRun } from '../../core/remote';
+import { confirmRemote, eventRemote, profileRemote, pushesRemote, pushSettings, rulesRemote, fraudRemote, refineRemote, resetRemote, syncBank } from '../../core/remote';
+import type { ClientProfile, PushMessage, RemoteRun } from '../../core/remote';
 import { toggleTheme } from '@shared/api/theme';
 import { identityBridge, paymentBridge, hasSdk } from '@shared/api/platform';
 import { plain, signed, total, dayMonth, addDays, SOURCE_LABEL } from '../../core/engine';
@@ -152,6 +152,8 @@ BccPage({
   capFlash: false,
 
   data: {
+    pushUnread: 0,
+    pushTop: null as { id: string; title: string; cta: string } | null,
     dataSrc: 'demo' as 'live' | 'demo' | 'wait',
     tr: pack('ru'),
     lang: 'ru' as Lang,
@@ -473,6 +475,7 @@ BccPage({
     }
     const pid = store.personaId();
     if (!store.remote(pid)) this.setData({ dataSrc: 'wait' });
+    this.pullPushes();
     profileRemote().then((pr) => {
       if (!pr || store.personaId() !== pid) return;
       this.profile = pr;
@@ -503,6 +506,21 @@ BccPage({
     if (!pr || this.profileFor !== store.personaId() || !pr.categories.length) return '';
     const top = pr.categories[0];
     return top.label + ' — ' + Math.round(top.share * 100) + '% трат · ~' + plain(pr.avgDaySpend) + '/день';
+  },
+  // Уведомления строит бэкенд по данным клиента; капсула раскрывается в самое важное.
+  pullPushes() {
+    const pid = store.personaId();
+    // Сначала согласие и подсказки: без них бэкенд новых уведомлений не строит.
+    pushSettings().then(() => pushesRemote()).then((inbox) => {
+      if (store.personaId() !== pid) return;
+      const unread = inbox ? inbox.pushes.filter((p: PushMessage) => !p.readAt) : [];
+      const top = unread.slice().sort((a: PushMessage, b: PushMessage) => b.priority - a.priority)[0];
+      this.setData({ pushUnread: unread.length, pushTop: top ? { id: top.id, title: top.title, cta: top.cta } : null });
+      this.syncCap();
+    });
+  },
+  onInbox() {
+    my.navigateTo({ url: '/concierge/pages/inbox/index' });
   },
   onDataSrc() {
     const on = !store.backend();
@@ -778,6 +796,7 @@ BccPage({
     const c = this.data.capState;
     if (c === 'alert') my.navigateTo({ url: '/concierge/pages/guard/index' });
     else if (c === 'ready') this.openSheet();
+    else if (c === 'push') this.onInbox();
     else if (c === 'flash' && this.data.island === 'silent') this.onXray();
     else if (c !== 'live') this.onChat();
   },
@@ -804,6 +823,10 @@ BccPage({
       capState = 'alert';
       capTitle = 'Перевод на удержании';
       capSub = 'деньги не ушли · проверьте';
+    } else if (i === 'idle' && d.pushTop) {
+      capState = 'push';
+      capTitle = d.pushTop.title;
+      capSub = d.pushTop.cta + (d.pushUnread > 1 ? ' · ещё ' + (d.pushUnread - 1) : '');
     } else if ((i === 'silent' || i === 'done') && this.capFlash) {
       capState = 'flash';
       capTitle = i === 'silent' ? 'Без подсказки' : 'Готово';

@@ -5,7 +5,7 @@ import { describe, test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { store } from '../concierge/core/store';
-import { syncBank, moveRemote, fraudRemote, chatRemote, eventRemote, refineRemote, confirmRemote, rulesRemote, historyRemote } from '../concierge/core/remote';
+import { syncBank, moveRemote, fraudRemote, chatRemote, eventRemote, refineRemote, confirmRemote, rulesRemote, historyRemote, pushesRemote, pushMark, pushUrl } from '../concierge/core/remote';
 import { fraudCheck, scamTransfer } from '../concierge/core/fraud';
 import { parseMove } from '../concierge/core/accounts';
 
@@ -251,5 +251,39 @@ describe('счета бэкенда и разбор фраз', () => {
     await moveRemote('aigerim', m as any);
     assert.equal(pv.fromId, 'acc-aig-kk');
     assert.equal(pv.toId, 'acc-aig-dep');
+  });
+});
+
+describe('персональные уведомления', () => {
+  afterEach(() => {
+    g.my.request = realRequest;
+  });
+
+  const PUSH = { id: 'psh_1', kind: 'transaction', rule: 'txn_income', title: 'Зарплата пришла: +890 000 ₸', body: '…', evidence: ['Зачисление 03.12: 890 000 ₸'], source: 'operation:op-3', target: 'money', cta: 'Отложить', priority: 80, createdAt: '2026-12-04T10:00:00Z' };
+
+  test('уведомления с основаниями; без оснований — отбрасываются', async () => {
+    serve({ 'GET /pushes': () => ({ status: 200, data: { pushes: [PUSH, { ...PUSH, id: 'psh_2', evidence: [] }, { ...PUSH, id: 'psh_3', readAt: '2026-12-04T11:00:00Z' }], unread: 2 } }) });
+    const inbox = await pushesRemote();
+    assert.ok(inbox);
+    assert.deepEqual(inbox && inbox.pushes.map((p) => p.id), ['psh_1', 'psh_3']);
+    assert.equal(inbox && inbox.unread, 1);
+    assert.equal(pushUrl('money'), '/concierge/pages/money/index');
+  });
+
+  test('старый бэкенд без /pushes (заглушка 200) → null, а не пустые входящие', async () => {
+    serve({ 'GET /pushes': () => ({ status: 200, data: { name: 'Финансовый ассистент', status: 'ok' } }) });
+    assert.equal(await pushesRemote(), null);
+  });
+
+  test('нет согласия → причина от бэкенда', async () => {
+    serve({ 'GET /pushes': () => ({ status: 200, data: { pushes: [], unread: 0, reason: 'Нет согласия на персональные подсказки' } }) });
+    const inbox = await pushesRemote();
+    assert.equal(inbox && inbox.reason, 'Нет согласия на персональные подсказки');
+  });
+
+  test('нажатие на уведомление уходит в аналитику', async () => {
+    serve({ 'POST /pushes/psh_1/open': () => ({ status: 200, data: PUSH }) });
+    assert.equal(await pushMark('psh_1', 'open'), true);
+    assert.equal(calls[0].url, '/pushes/psh_1/open');
   });
 });

@@ -1,0 +1,1 @@
+{ "usingComponents": { "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index", "icon": "@bcc/bcc-design-miniapp/src/base/icon/index" } }

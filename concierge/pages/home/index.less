@@ -65,6 +65,15 @@
 .cap--alert .cap__title, .cap--alert .cap__sub { color: var(--b-color-white-solid); }
 .cap--alert .cap__go { color: var(--b-color-coral-300); }
 .cap--flash { animation: cx-rise 0.3s ease both; }
+/* Персональное уведомление: спокойнее, чем предложение по операции */
+.cap--push { height: 40px; border-color: var(--b-color-lavender-400); background: var(--b-color-lavender-950); animation: cap-open 0.5s @spring both; }
+.cap--push .cap__title, .cap--push .cap__sub { color: var(--b-color-white-solid); }
+.cap--push .cap__sub { opacity: 0.75; }
+.cap--push .cap__go { color: var(--b-color-lavender-300); }
+/* Колокольчик уведомлений в шапке */
+.bell { position: relative; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: var(--cx-raise); color: var(--b-color-text-neutral-strong-900); flex-shrink: 0; }
+.bell__n { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--b-color-coral-500); display: flex; align-items: center; justify-content: center; animation: cap-open 0.4s @spring both; }
+.bell__n-text { font-size: 11px; font-weight: 800; color: var(--b-color-white-solid); }
 @keyframes cap-open {
   from { transform: scale(0.92); opacity: 0.6; }
   to { transform: scale(1); opacity: 1; }
