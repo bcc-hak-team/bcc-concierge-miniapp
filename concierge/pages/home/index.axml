@@ -365,7 +365,7 @@
       <view class="sh-btn" onTap="onAskChat"><text class="sh-btn__text">Уточнить в чате</text></view>
       <view class="sh-btn" onTap="onLater"><text class="sh-btn__text">{{tr.later}}</text></view>
     </view>
-    <text class="sh-hide" onTap="onHide">Не показывать такие предложения</text>
+    <text class="sh-hide" onTap="onHideCard">Не показывать такие предложения</text>
     <text class="trust">{{decisionMs}} мс · без вашего подтверждения ничего не выполняется</text>
   </view>
 </bottom-sheet>
