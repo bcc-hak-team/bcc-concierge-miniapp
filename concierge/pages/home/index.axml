@@ -21,12 +21,30 @@
         <view class="head__avatar"><text class="head__initials">{{persona.initials}}</text></view>
         <view class="cx-col cx-grow head__who">
           <text class="head__name">{{persona.name}}</text>
-          <text class="head__meta">{{mode === 'b2c' ? 'Standard' : 'Бизнес Smart'}}<text a:if="{{safe.value}}"> · {{safe.label}} {{safe.value}}</text></text>
+          <view class="head__meta-row">
+            <text class="head__meta">{{mode === 'b2c' ? 'Подписка Standard' : 'Бизнес Smart'}}</text>
+            <view class="head__ai-tag"><text class="head__ai-tag-text">AI</text></view>
+          </view>
+          <text a:if="{{safe.value}}" class="head__safe">{{safe.label}} · {{safe.value}} ₸</text>
         </view>
         <view class="themebtn" onTap="onTheme">
           <icon icon="{{th ? 'sun' : 'moon'}}" size="{{20}}" className="themebtn__ico {{themeSpin ? 'themebtn__ico--spin' : ''}}" />
         </view>
       </view>
+
+      <!-- Карточки сервисов как в главном экране BCC SuperApp -->
+      <scroll-view scroll-x="{{true}}" class="promo-strip">
+        <view class="promo-row">
+          <block a:for="{{promos}}" a:key="id">
+            <view class="story story--{{item.tone}}" data-id="{{item.id}}" onTap="onPromo">
+              <view class="story__top"><icon icon="{{item.icon}}" size="{{18}}" /></view>
+              <text class="story__title">{{item.title}}</text>
+              <text class="story__sub">{{item.id === 'cashback' ? cashbackText : item.sub}}</text>
+              <text a:if="{{item.id === 'moment'}}" class="story__ai">AI</text>
+            </view>
+          </block>
+        </view>
+      </scroll-view>
 
       <!-- 2 · что сейчас важно -->
       <!-- операция пришла: консьерж разбирает её на глазах -->
@@ -46,27 +64,6 @@
             </view>
           </block>
         </view>
-      </view>
-
-      <!-- M-04 · предложение готово -->
-      <view a:if="{{card}}" class="now now--ready" onTap="openSheet">
-        <view class="cx-between">
-          <view class="cx-row now__tags">
-            <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
-            <text class="now__kicker now__kicker--ai">AI заметил</text>
-          </view>
-          <text class="now__hide" catchTap="onLater">Скрыть</text>
-        </view>
-        <text class="now__title now__title--big">{{momentText}}</text>
-        <view class="cx-wrap now__chips">
-          <block a:for="{{chips}}" a:key="id">
-            <text class="mchip" style="animation-delay: {{index * 0.06}}s;">✓ {{item.text}}</text>
-          </block>
-        </view>
-        <view class="now__cta">
-          <text class="now__cta-text">{{card.kind === 'travel' ? 'Собрать в дорогу · ' + totalText : 'Напомнить заранее'}}</text>
-        </view>
-        <text class="now__why">{{factsOk}} из {{factsAll}} фактов совпало · решение за {{decisionMs}} мс</text>
       </view>
 
       <!-- M-07 · результат -->
@@ -99,7 +96,7 @@
       <!-- спокойное состояние: что важно сегодня -->
       <view class="widgets">
         <view class="widget" onTap="onXray">
-          <text class="widget__label">Расходы за месяц</text>
+          <text class="widget__label">Моя аналитика</text>
           <text class="widget__ai">{{insight}}</text>
           <view class="segs">
             <block a:for="{{segs}}" a:key="id">
@@ -108,8 +105,8 @@
           </view>
         </view>
         <view class="widget" onTap="onChat">
-          <text class="widget__label">Кешбэк</text>
           <text class="widget__big">{{cashbackText}}</text>
+          <text class="widget__label">Кешбэк и скидки</text>
           <view class="faces">
             <block a:for="{{faces}}" a:key="*this">
               <view class="face face--{{index}}"><text class="face__text">{{item}}</text></view>
@@ -120,28 +117,37 @@
       </view>
 
       <!-- 3 · действия -->
-      <view class="acts">
-        <block a:for="{{actions}}" a:key="id">
-          <view class="act" data-id="{{item.id}}" onTap="onQuick">
-            <view class="act__ic"><icon icon="{{item.icon}}" size="{{22}}" /></view>
-            <text class="act__title">{{item.title}}</text>
-          </view>
-        </block>
-      </view>
-
-      <!-- для вас: семья, той, цели — единая система иконок -->
-      <view class="cx-between sect"><text class="sect__title">Для вас</text></view>
-      <scroll-view scroll-x="{{true}}" class="tiles">
-        <view class="tiles__row">
-          <block a:for="{{promos}}" a:key="id">
-            <view class="tile" style="animation-delay: {{index * 0.04}}s;" data-id="{{item.id}}" onTap="onPromo">
-              <view class="tile__ic tile__ic--{{item.tone}}"><icon icon="{{item.icon}}" size="{{20}}" /></view>
-              <text class="tile__title">{{item.title}}</text>
-              <text class="tile__sub">{{item.sub}}</text>
+      <scroll-view scroll-x="{{true}}" class="actions-scroll">
+        <view class="acts">
+          <block a:for="{{actions}}" a:key="id">
+            <view class="act" data-id="{{item.id}}" onTap="onQuick">
+              <view class="act__ic"><icon icon="{{item.icon}}" size="{{18}}" /></view>
+              <text class="act__title">{{item.title}}</text>
             </view>
           </block>
         </view>
       </scroll-view>
+
+      <!-- M-04 · персональное предложение в ленте главной -->
+      <view a:if="{{card}}" class="now now--ready" onTap="openSheet">
+        <view class="cx-between">
+          <view class="cx-row now__tags">
+            <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
+            <text class="now__kicker now__kicker--ai">AI заметил</text>
+          </view>
+          <text class="now__hide" catchTap="onLater">Скрыть</text>
+        </view>
+        <text class="now__title now__title--big">{{momentText}}</text>
+        <view class="cx-wrap now__chips">
+          <block a:for="{{chips}}" a:key="id">
+            <text class="mchip" style="animation-delay: {{index * 0.06}}s;">✓ {{item.text}}</text>
+          </block>
+        </view>
+        <view class="now__cta">
+          <text class="now__cta-text">{{card.kind === 'travel' ? 'Собрать в дорогу · ' + totalText : 'Напомнить заранее'}}</text>
+        </view>
+        <text class="now__why">{{factsOk}} из {{factsAll}} фактов совпало · решение за {{decisionMs}} мс</text>
+      </view>
 
       <!-- мой банк -->
       <view class="cx-card bankcard">
@@ -258,6 +264,21 @@
         </view>
       </view>
 
+    </view>
+
+    <view class="chatfab cx-root {{th}}" onTap="onChat" aria-label="Открыть AI-помощника">
+      <icon icon="chat" size="23" color="var(--b-color-white-solid)" />
+    </view>
+
+    <!-- уведомление как на iPhone: выезжает сверху, тап — открыть, смахнуть вверх — скрыть -->
+    <view a:if="{{banner}}" class="iosban cx-root {{th}} {{bannerOn ? 'iosban--on' : ''}}" catchTap="onBanner" onTouchStart="onBanStart" onTouchEnd="onBanEnd">
+      <view class="iosban__app"><icon icon="{{banner.icon}}" size="{{20}}" color="var(--b-color-white-solid)" /></view>
+      <view class="iosban__main">
+        <view class="iosban__head"><text class="iosban__name">BCC KZ</text><text class="iosban__time">сейчас</text></view>
+        <text class="iosban__title">{{banner.title}}</text>
+        <text class="iosban__text">{{banner.body}}</text>
+      </view>
+      <view class="iosban__grab"></view>
     </view>
 
     <!-- уведомления: плавающая кнопка снизу справа -->

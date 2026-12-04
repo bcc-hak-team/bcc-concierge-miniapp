@@ -2,7 +2,7 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { themeCls } from '../../core/theme';
 import { backendOn, warmUp } from '../../core/api';
-import { confirmRemote, eventRemote, profileRemote, pushesRemote, pushSettings, rulesRemote, fraudRemote, refineRemote, resetRemote, syncBank } from '../../core/remote';
+import { confirmRemote, eventRemote, profileRemote, pushesRemote, pushMark, pushSettings, pushUrl, rulesRemote, fraudRemote, refineRemote, resetRemote, syncBank, syncTransactionsRemote } from '../../core/remote';
 import type { ClientProfile, PushMessage, RemoteRun } from '../../core/remote';
 import { toggleTheme } from '@shared/api/theme';
 import { identityBridge, paymentBridge, hasSdk } from '@shared/api/platform';
@@ -17,6 +17,14 @@ import { fraudCheck, scamTransfer } from '../../core/fraud';
 import type { Outcome } from '../../core/pipeline';
 import { pack, t } from '../../core/i18n';
 import type { Lang } from '../../core/i18n';
+
+// Баннер «как на iPhone»: каждое уведомление выезжает сверху один раз за сессию.
+const BANNER_ICON: Record<string, string> = {
+  txn_travel: 'airplaneup', txn_income: 'kzt', txn_large: 'calculator', interest_cashback: 'cashback',
+  interest_spike: 'chartgraph', regular_transfer: 'repeat', regular_utilities: 'communal', inflow_soon: 'history', idle_balance: 'safebox'
+};
+const BANNER_MS = 5000;
+const bannered: Record<string, boolean> = {};
 
 // Главная AI-консьержа: M-01…M-09, сценарии S-01…S-04.
 // Решение принимает конвейер (pipeline.ts), экран только показывает его.
@@ -55,12 +63,11 @@ const TILES = [
 
 // Сторис-плитки после «AI-момента» (как в прототипе).
 const PROMOS = [
-  { id: 'toy', title: 'Той-касса', sub: 'Сбор с родни и бюджет тоя', icon: 'gift', tone: 'coral', url: '/concierge/pages/toy/index' },
-  { id: 'family', title: 'Семья и родители', sub: 'Книга подарков, доверенность', icon: 'kid', tone: 'blue', url: '/concierge/pages/family/index' },
-  { id: 'goals', title: 'Цели и копилка', sub: 'Откладывать с каждой покупки', icon: 'safebox', tone: 'gold', url: '/concierge/pages/money/index' },
-  { id: 'credit', title: 'Потяну ли?', sub: 'Авто или кредит по моим тратам', icon: 'calculator', tone: 'ai', url: '/concierge/pages/afford/index' },
-  { id: 'cashback', title: 'Кешбэк деньгами', sub: 'До 10% у партнёров', icon: 'cashback', tone: 'green', url: '' },
-  { id: 'premium', title: 'Премиальные карты', sub: 'Бизнес-залы и страховка', icon: 'card', tone: 'neutral', url: '' }
+  { id: 'moment', title: 'AI-момент', sub: 'Поездка в Стамбул', icon: 'airplaneup', tone: 'ai', url: '' },
+  { id: 'cashback', title: 'Кешбэк деньгами', sub: '12 480 ₸', icon: 'cashback', tone: 'green', url: '' },
+  { id: 'credit', title: 'Кредит наличными', sub: 'Условия под вас', icon: 'calculator', tone: 'neutral', url: '/concierge/pages/afford/index' },
+  { id: 'premium', title: 'Премиальные карты', sub: 'Залы и страховка', icon: 'card', tone: 'gold', url: '' },
+  { id: 'cards', title: 'Карты для всех', sub: 'Подберите свою', icon: 'card', tone: 'blue', url: '' }
 ];
 
 // Экраны для жюри — в демо-панели, чтобы не мешали «банку».
@@ -150,10 +157,15 @@ BccPage({
   sheet: null as Sheet | null,
   sheetShown: false,
   capFlash: false,
+  banQ: [] as PushMessage[],
+  banTimer: 0 as any,
+  banY: 0,
 
   data: {
     pushUnread: 0,
     themeSpin: false,
+    banner: null as null | { id: string; title: string; body: string; target: PushMessage['target']; icon: string },
+    bannerOn: false,
     pushTop: null as { id: string; title: string; cta: string } | null,
     dataSrc: 'demo' as 'live' | 'demo' | 'wait',
     tr: pack('ru'),
@@ -515,13 +527,64 @@ BccPage({
   pullPushes() {
     const pid = store.personaId();
     // Сначала согласие и подсказки: без них бэкенд новых уведомлений не строит.
-    pushSettings().then(() => pushesRemote()).then((inbox) => {
+    pushSettings().then(() => syncTransactionsRemote(pid)).then(() => pushesRemote()).then((inbox) => {
       if (store.personaId() !== pid) return;
       const unread = inbox ? inbox.pushes.filter((p: PushMessage) => !p.readAt) : [];
       const top = unread.slice().sort((a: PushMessage, b: PushMessage) => b.priority - a.priority)[0];
       this.setData({ pushUnread: unread.length, pushTop: top ? { id: top.id, title: top.title, cta: top.cta } : null });
       this.syncCap();
+      this.queueBanners(unread);
     });
+  },
+  // Новые уведомления — баннерами по очереди: сначала по операции, потом по тратам.
+  queueBanners(unread: PushMessage[]) {
+    const fresh = unread
+      .filter((p) => !bannered[p.id])
+      .sort((a, b) => (b.createdAt > a.createdAt ? 1 : b.createdAt < a.createdAt ? -1 : b.priority - a.priority))
+      .slice(0, 4);
+    if (!fresh.length) return;
+    fresh.forEach((p) => {
+      bannered[p.id] = true;
+    });
+    this.banQ = this.banQ.concat(fresh).sort((a, b) => (a.kind === 'transaction' ? 0 : 1) - (b.kind === 'transaction' ? 0 : 1));
+    if (!this.data.banner) this.nextBanner();
+  },
+  nextBanner() {
+    clearTimeout(this.banTimer);
+    const p = this.banQ.shift();
+    if (!p) {
+      this.setData({ banner: null, bannerOn: false });
+      return;
+    }
+    this.setData({ banner: { id: p.id, title: p.title, body: p.body, target: p.target, icon: BANNER_ICON[p.rule] || 'bell' }, bannerOn: false });
+    this.banTimer = setTimeout(() => {
+      this.setData({ bannerOn: true });
+      this.banTimer = setTimeout(() => this.hideBanner(), BANNER_MS);
+    }, 60);
+  },
+  hideBanner() {
+    clearTimeout(this.banTimer);
+    this.setData({ bannerOn: false });
+    this.banTimer = setTimeout(() => this.nextBanner(), 450);
+  },
+  onBanner() {
+    const b = this.data.banner;
+    if (!b) return;
+    clearTimeout(this.banTimer);
+    this.banQ = [];
+    this.setData({ banner: null, bannerOn: false });
+    pushMark(b.id, 'open');
+    const url = pushUrl(b.target);
+    if (url) my.navigateTo({ url });
+    else this.onInbox();
+  },
+  // Смахнуть вверх — скрыть, как на iPhone.
+  onBanStart(e: any) {
+    this.banY = e.touches && e.touches[0] ? e.touches[0].clientY : 0;
+  },
+  onBanEnd(e: any) {
+    const y = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientY : this.banY;
+    if (this.banY - y > 24) this.hideBanner();
   },
   onInbox() {
     this.go('/concierge/pages/inbox/index');
@@ -1061,7 +1124,15 @@ BccPage({
   },
   onPromo(e: any) {
     const p = PROMOS.filter((x) => x.id === e.currentTarget.dataset.id)[0];
-    if (p && p.url) this.go(p.url);
+    if (p && p.id === 'moment') {
+      this.onMomentTile();
+      return;
+    }
+    if (p && p.id === 'cashback') {
+      my.navigateTo({ url: '/concierge/pages/services/index' });
+      return;
+    }
+    if (p && p.url) my.navigateTo({ url: p.url });
     else if (p) snackbar.showSuccess('«' + p.title + '» — раздел супераппа BCC, в демо не открывается');
   },
   onQuick(e: any) {

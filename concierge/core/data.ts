@@ -9,6 +9,9 @@ export interface FeedOp {
   subtitle: string;
   amount: number; // + зачисление, − списание
   icon: string;
+  mcc?: string;
+  at?: string;
+  accountId?: string;
 }
 
 export interface Persona {
@@ -36,6 +39,14 @@ export const PERSONAS: Persona[] = [
     balance: 1845300,
     trip: { from: 'ALA', to: 'IST', city: 'Стамбул', country: 'TR', passengers: 2, arrival: '14:20' },
     feed: [
+      { id: 'aig-delivery-1', title: 'Glovo', subtitle: 'Доставка еды · MCC 5814', amount: -6400, icon: 'G', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-2', title: 'Wolt', subtitle: 'Доставка еды · MCC 5814', amount: -5200, icon: 'W', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-3', title: 'Glovo', subtitle: 'Доставка еды · MCC 5814', amount: -7100, icon: 'G', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-4', title: 'Wolt', subtitle: 'Доставка еды · MCC 5814', amount: -4800, icon: 'W', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-5', title: 'Glovo', subtitle: 'Доставка еды · MCC 5814', amount: -6800, icon: 'G', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-6', title: 'Wolt', subtitle: 'Доставка еды · MCC 5814', amount: -5500, icon: 'W', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-7', title: 'Glovo', subtitle: 'Доставка еды · MCC 5814', amount: -5900, icon: 'G', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-8', title: 'Wolt', subtitle: 'Доставка еды · MCC 5814', amount: -6300, icon: 'W', mcc: '5814', accountId: 'main' },
       { id: 'c1', title: 'Starbucks Esentai', subtitle: 'Кафе · MCC 5814', amount: -2900, icon: 'S' },
       { id: 'c2', title: 'Yandex Go', subtitle: 'Такси · MCC 4121', amount: -1850, icon: 'Y' },
       { id: 'c3', title: 'Зарплата', subtitle: 'Зачисление', amount: 890000, icon: '₸' }
