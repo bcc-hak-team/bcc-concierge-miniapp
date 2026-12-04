@@ -559,6 +559,10 @@ BccPage({
     this.runSource = '';
     // Решение принимает бэкенд; анимация шагов идёт параллельно с запросом.
     const remote: Promise<RemoteRun | null> = backendOn() ? eventRemote(event, p.id) : Promise.resolve(null);
+    // Бэкенд записал покупку в историю и пересчитал пуши: колокольчик обновится сразу.
+    remote.then((rr) => {
+      if (rr) this.pullPushes();
+    });
     const token = ++this.token;
     const started = Date.now();
 
