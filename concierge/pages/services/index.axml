@@ -2,7 +2,7 @@
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view class="cx-card cx-card--soft">
-        <text class="cx-h3">✨ AI-консьерж помогает в {{ai}} разделах</text>
+        <text class="cx-h3">AI-консьерж помогает в {{ai}} разделах</text>
         <text class="cx-s">Отмечены звёздочкой. Остальные — разделы супераппа, в демо не открываются.</text>
       </view>
       <view class="cx-card">
@@ -11,7 +11,7 @@
             <view class="svc__item" style="animation-delay: {{index * 0.03}}s;" data-id="{{item.id}}" onTap="onService">
               <view class="svc__ico svc__ico--{{item.tone}}">
                 <icon icon="{{item.icon}}" size="{{24}}" className="svc__emoji" />
-                <text a:if="{{item.url}}" class="svc__ai">✨</text>
+                <icon a:if="{{item.url}}" icon="starfilled" size="{{12}}" className="svc__ai" />
               </view>
               <text class="svc__title">{{item.title}}</text>
             </view>

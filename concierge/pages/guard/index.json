@@ -1,1 +1,9 @@
-{ "usingComponents": { "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index", "button-accent": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/accent/index", "button-neutral": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/neutral/index", "snackbar": "@bcc/bcc-design-miniapp/src/base/snackbar/index" } }
+{
+  "usingComponents": {
+    "page-layout": "@bcc/bcc-design-miniapp/src/page/page-layout/index",
+    "button-accent": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/accent/index",
+    "button-neutral": "@bcc/bcc-design-miniapp/src/base/button-2-0/variants/neutral/index",
+    "snackbar": "@bcc/bcc-design-miniapp/src/base/snackbar/index",
+    "icon": "@bcc/bcc-design-miniapp/src/base/icon/index"
+  }
+}

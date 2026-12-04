@@ -72,9 +72,8 @@
       <!-- M-07 · результат -->
       <view a:if="{{result}}" class="cx-card receipt">
         <view class="cx-success">
-          <view class="cx-success__ring"></view>
-          <view class="cx-confetti cx-c1"></view><view class="cx-confetti cx-c2"></view><view class="cx-confetti cx-c3"></view><view class="cx-confetti cx-c4"></view><view class="cx-confetti cx-c5"></view>
-          <view class="cx-success__circle"><text class="cx-success__check">✓</text></view>
+                    <view class="cx-confetti cx-c1"></view><view class="cx-confetti cx-c2"></view><view class="cx-confetti cx-c3"></view><view class="cx-confetti cx-c4"></view><view class="cx-confetti cx-c5"></view>
+          <image class="cx-success__art" src="/assets/images/concierge/success.webp" mode="aspectFit" />
           <text class="cx-h2">{{result.title}}</text>
           <text class="cx-tag {{result.channel === 'sandbox' ? '' : 'cx-tag--coral'}}">{{result.channel === 'sandbox' ? 'Оплачено в bcc.sandbox' : tr.testReceipt}}</text>
         </view>
@@ -171,7 +170,7 @@
           <text class="cx-s">Счета</text>
           <block a:for="{{accs}}" a:key="id">
             <view class="ccard" data-id="{{item.id}}" onTap="onAccount">
-              <view class="ccard__pic ccard__pic--{{item.tone}} ccard__pic--acc"><text class="ccard__ico">₸</text></view>
+              <view class="ccard__pic ccard__pic--{{item.tone}} ccard__pic--acc"><icon icon="kzt" size="{{18}}" color="var(--b-color-text-ultimate-white)" /></view>
               <view class="cx-col cx-grow">
                 <text class="ccard__sum">{{hideBalance ? '•••• ₸' : item.sumText}}</text>
                 <view class="cx-row ccard__meta"><text class="cx-s">{{item.name}} •• {{item.last}}</text></view>
@@ -186,7 +185,7 @@
           <text class="cx-s">Депозиты</text>
           <block a:for="{{deps}}" a:key="id">
             <view class="ccard" data-id="{{item.id}}" onTap="onAccount">
-              <view class="ccard__pic ccard__pic--{{item.tone}} ccard__pic--acc"><text class="ccard__ico">%</text></view>
+              <view class="ccard__pic ccard__pic--{{item.tone}} ccard__pic--acc"><icon icon="safebox" size="{{18}}" color="var(--b-color-text-ultimate-white)" /></view>
               <view class="cx-col cx-grow">
                 <text class="ccard__sum">{{hideBalance ? '•••• ₸' : item.sumText}}</text>
                 <view class="cx-row ccard__meta"><text class="cx-s">{{item.name}}</text><text class="ccard__rate">{{item.rate}}</text></view>
@@ -224,7 +223,7 @@
       <view class="demo">
         <view class="demo__row">
           <view class="demo__go {{fired || island === 'busy' ? 'demo__go--off' : ''}}" onTap="onSimulate">
-            <text class="demo__go-text">⚡ {{tr.simulate}} · −{{sim.amountText}}</text>
+            <text class="demo__go-text">{{tr.simulate}} · −{{sim.amountText}}</text>
           </view>
           <view class="demo__more" onTap="onPult"><text class="demo__more-text">Демо {{pultOpen ? '▴' : '▾'}}</text></view>
         </view>
@@ -247,12 +246,12 @@
           <text a:if="{{fired}}" class="cx-xs">Платёж уже проведён. «Сброс» вернёт баланс и историю.</text>
           <view class="cx-wrap">
             <view class="cx-chip" onTap="onReset">↺ {{tr.reset}}</view>
-            <view class="cx-chip" onTap="onOnboarding">🎓 Знакомство</view>
+            <view class="cx-chip" onTap="onOnboarding"><icon icon="graduationcap" size="{{14}}" /> Знакомство</view>
             <view class="cx-chip" onTap="onDataSrc">{{dataSrc === 'live' ? 'Данные: бэкенд' : dataSrc === 'wait' ? 'Данные: жду бэкенд…' : 'Данные: телефон'}}</view>
             <view class="cx-chip" onTap="onTheme">{{th ? 'Тема: тёмная → светлая' : 'Тема: светлая → тёмная'}}</view>
             <view class="cx-chip" onTap="onLang">{{lang === 'ru' ? 'RU → ҚАЗ' : 'ҚАЗ → RU'}}</view>
             <block a:for="{{jury}}" a:key="id">
-              <view class="cx-chip" data-url="{{item.url}}" onTap="onTile">{{item.emoji}} {{item.title}}</view>
+              <view class="cx-chip" data-url="{{item.url}}" onTap="onTile"><icon icon="{{item.icon}}" size="{{14}}" /> {{item.title}}</view>
             </block>
           </view>
         </view>
@@ -288,9 +287,9 @@
         <text class="cx-h3">{{card && card.kind === 'cashgap' ? 'AI-CFO' : 'AI-Консьерж'}}</text>
         <text class="match">{{factsOk}} из {{factsAll}} фактов</text>
       </view>
-      <text class="sh-x" onTap="closeSheet">✕</text>
+      <icon icon="close" size="{{20}}" className="sh-x" onTap="closeSheet" />
     </view>
-    <text class="sh-q">{{sheetQuestion}}</text>
+    <view class="cx-row sh-qrow"><text class="sh-q cx-grow">{{sheetQuestion}}</text><image class="sh-art" src="/assets/images/concierge/{{card && card.kind === 'cashgap' ? 'cashgap' : 'trip'}}.webp" mode="aspectFit" /></view>
   </view>
 
   <view class="cx-root cx-col sh-body {{th}}">
@@ -328,7 +327,7 @@
       <!-- M-06 · уточнение -->
       <view class="refine__row">
         <view class="cx-grow"><input-text label="{{tr.refine}}" value="{{draft}}" onInput="onDraft" /></view>
-        <view class="mic {{listening ? 'mic--on' : ''}}" onTap="onMic"><text class="mic__icon">🎙</text></view>
+        <view class="mic {{listening ? 'mic--on' : ''}}" onTap="onMic"><icon icon="microphone" size="{{18}}" /></view>
         <view class="go {{draft ? 'go--on' : ''}}" onTap="onRefine"><text class="go__icon">›</text></view>
       </view>
       <view class="cx-wrap">

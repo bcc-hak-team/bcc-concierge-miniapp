@@ -9,7 +9,7 @@ import { themeCls } from '../../core/theme';
 // I-05 автоплатёж по привычке, I-14 AI-переговорщик (подписки, chargeback, отсрочка).
 // Любое подключение и списание — через окно подтверждения.
 
-interface Goal { id: string; emoji: string; title: string; saved: number; target: number; date: string; offer: string; offerCalc: string; cta: string; accepted: boolean }
+interface Goal { id: string; icon: string; title: string; saved: number; target: number; date: string; offer: string; offerCalc: string; cta: string; accepted: boolean }
 
 const DISPUTE = 'Заявление на возврат: операция Magnum 38 400 ₸ от 03.12, 19:44 — дубль операции 19:42. Товар один, чек один. Прошу вернуть 38 400 ₸. Приложен чек. Срок рассмотрения — до 30 дней, статус пришлю в пуше.';
 const LETTER = 'Здравствуйте, Айдос! Пишу от ИП «Coffee Point». Мы работаем с вами 2 года и ни разу не задержали оплату. В декабре совпали аренда и зарплата, поэтому просим перенести платёж 640 000 ₸ с 10 на 20 декабря. Готовы подтвердить гарантийным письмом. Спасибо за понимание!';
@@ -19,13 +19,13 @@ BccPage({
   saved: 46800,
   pending: '' as string,
   goals: [
-    { id: 'trip', emoji: '🏖', title: 'Отпуск в Турции', saved: 420000, target: 900000, date: 'июнь', offer: 'Депозит до даты поездки под 14,5% вместо копилки', offerCalc: '420 000 ₸ на 6 мес. → +30 450 ₸ процентов к поездке', cta: 'Открыть депозит', accepted: false },
-    { id: 'car', emoji: '🚗', title: 'Машина', saved: 1200000, target: 2400000, date: 'декабрь 2027', offer: 'Автокопилка: 7% от каждой зарплаты', offerCalc: '62 300 ₸ в месяц → цель на 2 мес. раньше', cta: 'Включить автокопилку', accepted: false }
+    { id: 'trip', icon: 'airplaneup', title: 'Отпуск в Турции', saved: 420000, target: 900000, date: 'июнь', offer: 'Депозит до даты поездки под 14,5% вместо копилки', offerCalc: '420 000 ₸ на 6 мес. → +30 450 ₸ процентов к поездке', cta: 'Открыть депозит', accepted: false },
+    { id: 'car', icon: 'car-1', title: 'Машина', saved: 1200000, target: 2400000, date: 'декабрь 2027', offer: 'Автокопилка: 7% от каждой зарплаты', offerCalc: '62 300 ₸ в месяц → цель на 2 мес. раньше', cta: 'Включить автокопилку', accepted: false }
   ] as Goal[],
   habits: [
-    { id: 'h1', icon: '☎', title: 'Beeline', pattern: 'вручную 4 месяца подряд, ~2-го числа', amount: 3990, limit: 5000, cashback: 1, on: false, history: ['авг', 'сен', 'окт', 'ноя'] },
-    { id: 'h2', icon: '⌂', title: 'Астана ЕРЦ', pattern: 'вручную 6 месяцев, ~10-го числа', amount: 24300, limit: 30000, cashback: 1, on: false, history: ['июн', 'июл', 'авг', 'сен', 'окт', 'ноя'] },
-    { id: 'h3', icon: '🎓', title: 'Детский сад «Балапан»', pattern: 'вручную 3 месяца, ~1-го числа', amount: 55000, limit: 60000, cashback: 0.5, on: false, history: ['сен', 'окт', 'ноя'] }
+    { id: 'h1', icon: 'phone', title: 'Beeline', pattern: 'вручную 4 месяца подряд, ~2-го числа', amount: 3990, limit: 5000, cashback: 1, on: false, history: ['авг', 'сен', 'окт', 'ноя'] },
+    { id: 'h2', icon: 'communal', title: 'Астана ЕРЦ', pattern: 'вручную 6 месяцев, ~10-го числа', amount: 24300, limit: 30000, cashback: 1, on: false, history: ['июн', 'июл', 'авг', 'сен', 'окт', 'ноя'] },
+    { id: 'h3', icon: 'graduationcap', title: 'Детский сад «Балапан»', pattern: 'вручную 3 месяца, ~1-го числа', amount: 55000, limit: 60000, cashback: 0.5, on: false, history: ['сен', 'окт', 'ноя'] }
   ],
   subs: [
     { id: 's1', icon: 'N', title: 'Netflix', why: 'Не открывали 3 месяца', price: 4990, state: 'idle' },

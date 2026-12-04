@@ -50,7 +50,7 @@
           <view class="slide {{current === 2 ? 'slide--on' : ''}}">
             <view class="art art--card">
               <view class="mcard">
-                <view class="cx-row"><text class="mcard__tag">✨ AI-МОМЕНТ</text><text class="mcard__ms">2 МС</text></view>
+                <view class="cx-row"><text class="mcard__tag">AI-МОМЕНТ</text><text class="mcard__ms">2 МС</text></view>
                 <text class="mcard__text">Вижу перелёт в Стамбул</text>
                 <text class="mcard__chip mcard__chip--1">✓ Авиакомпания · MCC 4511</text>
                 <text class="mcard__chip mcard__chip--2">✓ ALA → IST, 2 пассажира</text>
@@ -101,7 +101,7 @@
               <view class="bub bub--ai">
                 <text class="bub__text">Разложил на 2 шага:</text>
                 <text class="bub__step">↗ Маме — 50 000 ₸</text>
-                <text class="bub__step">💡 Коммуналка — 24 300 ₸</text>
+                <text class="bub__step">↗ Коммуналка — 24 300 ₸</text>
               </view>
               <view class="fabmini"><view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view><text class="fabmini__text">AI-консьерж</text></view>
             </view>
@@ -116,7 +116,7 @@
           <view class="slide {{current === 6 ? 'slide--on' : ''}}">
             <view class="art art--grid">
               <block a:for="{{more}}" a:key="id">
-                <view class="gt" style="animation-delay: {{index * 0.07}}s;"><text class="gt__emoji">{{item.emoji}}</text><text class="gt__title">{{item.title}}</text></view>
+                <view class="gt" style="animation-delay: {{index * 0.07}}s;"><icon icon="{{item.icon}}" size="{{24}}" className="gt__ico" /><text class="gt__title">{{item.title}}</text></view>
               </block>
             </view>
             <text class="slide__kicker">И ещё</text>
@@ -130,7 +130,7 @@
           <view class="slide {{current === 7 ? 'slide--on' : ''}}">
             <view class="art art--hello">
               <view class="hello__halo"></view>
-              <text class="shield">🛡</text>
+              <image class="shield" src="/assets/images/concierge/onb-shield.webp" mode="aspectFit" />
             </view>
             <text class="slide__kicker">Последний шаг</text>
             <text class="slide__title">Можно подсказывать?</text>

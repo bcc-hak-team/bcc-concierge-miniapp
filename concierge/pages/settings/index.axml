@@ -17,8 +17,8 @@
         <switch label="Показывать карточки" hint="Выключено — консьерж только пишет в X-Ray" checked="{{hintsOn}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onHints" />
         <view class="cx-sep"></view>
         <text class="cx-h3">Категории</text>
-        <switch label="✈ Поездки" checked="{{travelOn}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onTravel" />
-        <switch label="📉 Кассовый разрыв" checked="{{cashOn}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onCash" />
+        <switch label="Поездки" checked="{{travelOn}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onTravel" />
+        <switch label="Кассовый разрыв" checked="{{cashOn}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onCash" />
       </view>
 
       <view class="cx-card">
@@ -38,7 +38,7 @@
         <view a:if="{{!hidden.length}}"><text class="cx-s">Ничего не скрыто.</text></view>
         <block a:for="{{hidden}}" a:key="key">
           <view class="cx-item">
-            <view class="cx-ico cx-ico--coral">⦸</view>
+            <view class="cx-ico cx-ico--coral"><icon icon="eyeclosed" size="{{20}}" /></view>
             <view class="cx-col cx-grow"><text class="cx-t">{{item.label}}</text><text class="cx-xs">{{item.key}}</text></view>
             <text class="cx-link" data-key="{{item.key}}" onTap="onUnhide">Вернуть</text>
           </view>

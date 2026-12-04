@@ -119,9 +119,12 @@ export async function moveRemote(personaId: string, m: Move): Promise<TransferOu
   if (!pre.ok) return pre.status >= 400 && pre.status < 500 ? { ok: false, error: pre.error, source: 'live' } : null;
   if (!pre.data || !pre.data.previewId) return null;
   const key = pre.data.previewId + ':' + Date.now().toString(36);
-  const conf = await request<{ accounts?: BankAccountDTO[]; operations?: BankOperationDTO[] }>('POST', '/transfers/confirm', { previewId: pre.data.previewId, idempotencyKey: key });
-  if (!conf.ok) return conf.status >= 400 && conf.status < 500 ? { ok: false, error: conf.error, source: 'live' } : null;
+  const body = { previewId: pre.data.previewId, idempotencyKey: key };
+  let conf = await request<{ accounts?: BankAccountDTO[]; operations?: BankOperationDTO[] }>('POST', '/transfers/confirm', body);
+  // Бэкенд мог уже провести перевод: локальный откат = двойное списание. Повтор с тем же ключом безопасен.
+  if (!conf.ok && !(conf.status >= 400 && conf.status < 500)) conf = await request('POST', '/transfers/confirm', body);
   await syncBank(personaId);
+  if (!conf.ok) return { ok: false, error: conf.status >= 400 && conf.status < 500 ? conf.error : 'Банк не ответил. Проверьте баланс перед повтором', source: 'live' };
   return { ok: true, error: '', source: 'live' };
 }
 

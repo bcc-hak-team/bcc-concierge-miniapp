@@ -100,6 +100,22 @@ describe('бэкенд консьержа', () => {
     assert.equal(r && r.error, 'Недостаточно средств');
   });
 
+  test('confirm не ответил → повтор с тем же ключом, без отката на телефон', async () => {
+    const keys: string[] = [];
+    serve({
+      'POST /transfers/preview': () => ({ status: 200, data: { previewId: 'pv1' } }),
+      'POST /transfers/confirm': (b) => {
+        keys.push(b.idempotencyKey);
+        return { status: 503, data: {} };
+      },
+      'GET /accounts': () => ({ status: 200, data: ACCOUNTS })
+    });
+    const r = await moveRemote('aigerim', { fromId: 'acc-kk', toId: 'acc-dep', amount: 1000 });
+    assert.ok(r && !r.ok && r.source === 'live');
+    assert.equal(keys.length, 2);
+    assert.equal(keys[0], keys[1]);
+  });
+
   test('антифрод: решение риск-сервиса бэкенда с номером кейса', async () => {
     serve({
       'POST /fraud/check': () => ({

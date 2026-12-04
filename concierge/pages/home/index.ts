@@ -65,12 +65,12 @@ const PROMOS = [
 
 // Экраны для жюри — в демо-панели, чтобы не мешали «банку».
 const JURY = [
-  { id: 'xray', emoji: '🔬', title: 'Под капотом', url: '/concierge/pages/xray/index' },
-  { id: 'pilot', emoji: '📈', title: 'Пилот', url: '/concierge/pages/pilot/index' },
-  { id: 'matrix', emoji: '🧪', title: 'Evals', url: '/concierge/pages/matrix/index' },
-  { id: 'history', emoji: '🕘', title: 'История AI', url: '/concierge/pages/history/index' },
-  { id: 'settings', emoji: '⚙️', title: 'Подсказки', url: '/concierge/pages/settings/index' },
-  { id: 'starter', emoji: '🧰', title: 'Витрина', url: '/demo/home/index' }
+  { id: 'xray', icon: 'codeblock', title: 'Под капотом', url: '/concierge/pages/xray/index' },
+  { id: 'pilot', icon: 'chartgraph', title: 'Пилот', url: '/concierge/pages/pilot/index' },
+  { id: 'matrix', icon: 'checkoutlinedbold', title: 'Evals', url: '/concierge/pages/matrix/index' },
+  { id: 'history', icon: 'history', title: 'История AI', url: '/concierge/pages/history/index' },
+  { id: 'settings', icon: 'settings', title: 'Подсказки', url: '/concierge/pages/settings/index' },
+  { id: 'starter', icon: 'products', title: 'Витрина', url: '/demo/home/index' }
 ];
 
 const TABS = [
@@ -373,7 +373,7 @@ BccPage({
       return [
         { id: 'receipt' as const, label: 'Есть квитанция маршрута', on: this.sim.receipt && !this.sim.scam },
         { id: 'arrival' as const, label: 'Есть время прилёта', on: this.sim.arrival && !this.sim.scam },
-        { id: 'scam' as const, label: '📞 Перевод мошеннику (антифрод)', on: !!this.sim.scam }
+        { id: 'scam' as const, label: 'Перевод мошеннику (антифрод)', on: !!this.sim.scam }
       ];
     return [{ id: 'expected' as const, label: 'Ожидается поступление', on: this.sim.expected }];
   },
