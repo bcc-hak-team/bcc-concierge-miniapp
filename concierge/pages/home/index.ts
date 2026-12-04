@@ -261,7 +261,7 @@ BccPage({
     warmUp();
     this.pull();
     // Первый запуск — онбординг по фичам; согласие спрашивается на его последнем слайде.
-    if (!store.onboarded()) my.navigateTo({ url: '/concierge/pages/onboarding/index' });
+    if (!store.onboarded()) this.go('/concierge/pages/onboarding/index');
     else if (!store.consentAsked()) this.setData({ consentOpen: true });
     // Вход в песочнице — в фоне, не держим экран (в симуляторе SDK нет, 5 с тайм-аут).
     hasSdk().then((ok) => {
@@ -271,6 +271,9 @@ BccPage({
   },
 
   onShow() {
+    // Тап по «назад» в верхнем углу не должен «провалиться» в капсулу на том же месте.
+    this.navLock = true;
+    setTimeout(() => (this.navLock = false), 500);
     // Вернулись из настроек: язык, скрытые — перечитать.
     const lang = store.lang();
     if (lang !== this.data.lang) this.setData({ lang, tr: pack(lang) });
@@ -584,7 +587,7 @@ BccPage({
     if (this.banY - y > 24) this.hideBanner();
   },
   onInbox() {
-    my.navigateTo({ url: '/concierge/pages/inbox/index' });
+    this.go('/concierge/pages/inbox/index');
   },
   onDataSrc() {
     const on = !store.backend();
@@ -703,7 +706,7 @@ BccPage({
       this.syncCap();
       // Экран проверки открывается сам — без кнопки «Антифрод».
       this.later(() => {
-        if (token === this.token) my.navigateTo({ url: '/concierge/pages/guard/index' });
+        if (token === this.token) this.go('/concierge/pages/guard/index');
       }, 1100);
     }, 250 + steps.length * 450 + 150);
   },
@@ -861,8 +864,9 @@ BccPage({
 
   // Тап по капсуле: предложение → карточка, удержание → проверка, промолчал → почему, покой → помощник.
   onIsland() {
+    if (this.navLock) return;
     const c = this.data.capState;
-    if (c === 'alert') my.navigateTo({ url: '/concierge/pages/guard/index' });
+    if (c === 'alert') this.go('/concierge/pages/guard/index');
     else if (c === 'ready') this.openSheet();
     else if (c === 'flash' && this.data.island === 'silent') this.onXray();
     else if (c !== 'live') this.onChat();
@@ -1064,7 +1068,7 @@ BccPage({
     store.addHistory({ mode: store.mode(), kind: 'hidden', title: 'Отложено', lines: [this.data.card ? this.data.card.reason : ''], amount: 0 });
     this.idle();
   },
-  onHide() {
+  onHideCard() {
     const o = this.outcome;
     if (o) store.hide(o.decision.key, o.decision.reason);
     store.addHistory({ mode: store.mode(), kind: 'hidden', title: 'Скрыто навсегда', lines: [o ? o.decision.reason : ''], amount: 0 });
@@ -1085,14 +1089,21 @@ BccPage({
   },
 
   // ── навигация ──
+  // Один переход за раз: двойной тап или тап по вложенным элементам не открывает экран дважды.
+  navLock: false,
+  go(url: string) {
+    if (this.navLock) return;
+    this.navLock = true;
+    my.navigateTo({ url, complete: () => setTimeout(() => (this.navLock = false), 600) });
+  },
   onXray() {
-    my.navigateTo({ url: '/concierge/pages/xray/index' });
+    this.go('/concierge/pages/xray/index');
   },
   onSettings() {
-    my.navigateTo({ url: '/concierge/pages/settings/index' });
+    this.go('/concierge/pages/settings/index');
   },
   onChat() {
-    my.navigateTo({ url: '/concierge/pages/chat/index' });
+    this.go('/concierge/pages/chat/index');
   },
   onAskChat() {
     // Шторка → чат с вопросом о текущем предложении.
@@ -1101,10 +1112,10 @@ BccPage({
     if (c && c.kind === 'travel') {
       // Чат сразу в контексте поездки: город, состав и итог пакета.
       const items = this.services.filter((x) => this.selected.indexOf(x.id) >= 0).map((x) => x.title).join(', ');
-      my.navigateTo({ url: '/concierge/pages/chat/index?ctx=trip&city=' + encodeURIComponent(c.city || '') + '&total=' + encodeURIComponent(this.data.totalText) + '&items=' + encodeURIComponent(items) });
+      this.go('/concierge/pages/chat/index?ctx=trip&city=' + encodeURIComponent(c.city || '') + '&total=' + encodeURIComponent(this.data.totalText) + '&items=' + encodeURIComponent(items));
       return;
     }
-    my.navigateTo({ url: '/concierge/pages/chat/index?q=' + encodeURIComponent('Как закрыть кассовый разрыв?') });
+    this.go('/concierge/pages/chat/index?q=' + encodeURIComponent('Как закрыть кассовый разрыв?'));
   },
   onMomentTile() {
     if (this.data.card) this.openSheet();
@@ -1127,9 +1138,9 @@ BccPage({
   onQuick(e: any) {
     const id = e.currentTarget.dataset.id;
     if (id === 'ai') this.onChat();
-    else if (id === 'transfer') my.navigateTo({ url: '/concierge/pages/chat/index?draft=' + encodeURIComponent('Переведи ') });
-    else if (id === 'family') my.navigateTo({ url: '/concierge/pages/family/index' });
-    else if (id === 'receipt') my.navigateTo({ url: '/concierge/pages/receipt/index' });
+    else if (id === 'transfer') this.go('/concierge/pages/chat/index?draft=' + encodeURIComponent('Переведи '));
+    else if (id === 'family') this.go('/concierge/pages/family/index');
+    else if (id === 'receipt') this.go('/concierge/pages/receipt/index');
     else if (id === 'xray') this.onXray();
     else snackbar.showSuccess('QR — раздел супераппа BCC, в демо не открывается');
   },
@@ -1141,7 +1152,7 @@ BccPage({
     this.later(() => this.setData({ themeSpin: false }), 550);
   },
   onOnboarding() {
-    my.navigateTo({ url: '/concierge/pages/onboarding/index' });
+    this.go('/concierge/pages/onboarding/index');
   },
   // Счёт/депозит → чат с готовой фразой перевода (помощник разберёт и попросит подтвердить).
   onAccount(e: any) {
@@ -1149,19 +1160,19 @@ BccPage({
     const acc = store.accounts(store.personaId()).filter((a) => a.id === id)[0];
     if (!acc) return;
     const q = acc.kind === 'deposit' ? 'Пополни ' + acc.name.toLowerCase().replace(/«|»/g, '') + ' на 100 тысяч с карты' : 'Переведи 50 тысяч с карты на текущий счёт';
-    my.navigateTo({ url: '/concierge/pages/chat/index?draft=' + encodeURIComponent(q) });
+    this.go('/concierge/pages/chat/index?draft=' + encodeURIComponent(q));
   },
   onMoveChat() {
-    my.navigateTo({ url: '/concierge/pages/chat/index?draft=' + encodeURIComponent('Переведи 100 тысяч с карты на депозит') });
+    this.go('/concierge/pages/chat/index?draft=' + encodeURIComponent('Переведи 100 тысяч с карты на депозит'));
   },
   onCardsToggle() {
     this.setData({ cardsOpen: !this.data.cardsOpen });
   },
   onTab(e: any) {
     const id = e.currentTarget.dataset.id;
-    if (id === 'services') my.navigateTo({ url: '/concierge/pages/services/index' });
-    else if (id === 'transfers') my.navigateTo({ url: '/concierge/pages/family/index' });
-    else if (id === 'history') my.navigateTo({ url: '/concierge/pages/history/index' });
+    if (id === 'services') this.go('/concierge/pages/services/index');
+    else if (id === 'transfers') this.go('/concierge/pages/family/index');
+    else if (id === 'history') this.go('/concierge/pages/history/index');
     else if (id === 'payments') snackbar.showSuccess('Платежи — раздел супераппа BCC, в демо не открывается');
   },
   onHideBalance() {
@@ -1171,25 +1182,25 @@ BccPage({
     snackbar.showSuccess('Выпуск карты — раздел супераппа BCC, в демо не открывается');
   },
   onHistory() {
-    my.navigateTo({ url: '/concierge/pages/history/index' });
+    this.go('/concierge/pages/history/index');
   },
   onPult() {
     this.setData({ pultOpen: !this.data.pultOpen });
   },
   onAction(e: any) {
     const id = e.currentTarget.dataset.id;
-    if (id === 'concierge') my.navigateTo({ url: '/concierge/pages/agent/index' });
-    else if (id === 'transfer') my.navigateTo({ url: '/concierge/pages/family/index' });
+    if (id === 'concierge') this.go('/concierge/pages/agent/index');
+    else if (id === 'transfer') this.go('/concierge/pages/family/index');
     else snackbar.showSuccess('Раздел супераппа BCC — в демо не открывается');
   },
   onTile(e: any) {
-    my.navigateTo({ url: e.currentTarget.dataset.url });
+    this.go(e.currentTarget.dataset.url);
   },
   onClassic() {
-    my.navigateTo({ url: '/pages/index/index' });
+    this.go('/pages/index/index');
   },
   onStarter() {
-    my.navigateTo({ url: '/demo/home/index' });
+    this.go('/demo/home/index');
   }
 });
 
