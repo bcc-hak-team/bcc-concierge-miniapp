@@ -50,8 +50,31 @@ function kindOf(k: string): AccountKind {
   return k === 'deposit' || k === 'account' ? k : 'card';
 }
 
+/** Роль счёта, как у демо-данных телефона: её ищут parseMove и экраны. */
+function roleOf(a: BankAccountDTO): string {
+  const n = a.name.toLowerCase();
+  if (a.kind === 'deposit') return n.indexOf('овернайт') >= 0 ? 'overnight' : 'saving';
+  if (a.kind === 'account') return n.indexOf('бизнес') >= 0 ? 'main' : 'current';
+  if (n.indexOf('bccpay') >= 0) return 'bccpay';
+  if (n.indexOf('gold') >= 0) return 'gold';
+  if (n.indexOf('бизнес') >= 0) return 'bizcard';
+  return 'main';
+}
+
+/** Счета бэкенда → счета телефона: id = роль (без повторов), remoteId = id бэкенда. */
+export function toAccounts(list: BankAccountDTO[]): Account[] {
+  const used: Record<string, boolean> = {};
+  return list.map((a) => {
+    const acc = toAccount(a);
+    const role = roleOf(a);
+    acc.id = used[role] ? a.id : role;
+    used[acc.id] = true;
+    return acc;
+  });
+}
+
 export function toAccount(a: BankAccountDTO): Account {
-  const acc: Account = { id: a.id, kind: kindOf(a.kind), name: a.name, last: a.last4, brand: a.brand, balance: a.balance, tone: toneOf(a) };
+  const acc: Account = { id: a.id, remoteId: a.id, kind: kindOf(a.kind), name: a.name, last: a.last4, brand: a.brand, balance: a.balance, tone: toneOf(a) };
   if (a.rate) acc.rate = a.rate;
   return acc;
 }
@@ -71,7 +94,10 @@ export async function syncBank(personaId: string): Promise<boolean> {
   // Персону могли сменить, пока шёл запрос: заголовок уже был другим.
   if (store.personaId() !== personaId) return false;
   const feed = ops.ok && ops.data && ops.data.operations ? ops.data.operations.map(toFeedOp) : store.feed(personaId);
-  store.setRemote(personaId, acc.data.accounts.map(toAccount), feed);
+  // Основной счёт — первым: на него смотрят баланс и платежи консьержа.
+  const accounts = toAccounts(acc.data.accounts);
+  accounts.sort((x, y) => (x.id === 'main' ? -1 : y.id === 'main' ? 1 : 0));
+  store.setRemote(personaId, accounts, feed);
   return true;
 }
 
@@ -84,7 +110,12 @@ export interface TransferOutcome {
 
 /** Между своими счетами: preview → confirm (деньги двигаются только во втором). */
 export async function moveRemote(personaId: string, m: Move): Promise<TransferOutcome | null> {
-  const pre = await request<{ previewId: string }>('POST', '/transfers/preview', { fromId: m.fromId, toId: m.toId, amount: m.amount });
+  const list = store.accounts(personaId);
+  const rid = (id: string) => {
+    const acc = list.filter((x) => x.id === id)[0];
+    return acc && acc.remoteId ? acc.remoteId : id;
+  };
+  const pre = await request<{ previewId: string }>('POST', '/transfers/preview', { fromId: rid(m.fromId), toId: rid(m.toId), amount: m.amount });
   if (!pre.ok) return pre.status >= 400 && pre.status < 500 ? { ok: false, error: pre.error, source: 'live' } : null;
   if (!pre.data || !pre.data.previewId) return null;
   const key = pre.data.previewId + ':' + Date.now().toString(36);

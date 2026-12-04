@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { store } from '../concierge/core/store';
 import { syncBank, moveRemote, fraudRemote, chatRemote, eventRemote, refineRemote, confirmRemote, rulesRemote, historyRemote } from '../concierge/core/remote';
 import { fraudCheck, scamTransfer } from '../concierge/core/fraud';
+import { parseMove } from '../concierge/core/accounts';
 
 const g = globalThis as any;
 const realRequest = g.my.request;
@@ -52,7 +53,8 @@ describe('бэкенд консьержа', () => {
     serve({ 'GET /accounts': () => ({ status: 200, data: ACCOUNTS }), 'GET /operations': () => ({ status: 200, data: OPS }) });
     assert.equal(await syncBank('aigerim'), true);
     assert.equal(store.balance('aigerim'), 425300);
-    assert.deepEqual(store.accounts('aigerim').map((a) => a.id), ['acc-kk', 'acc-dep']);
+    assert.deepEqual(store.accounts('aigerim').map((a) => a.id), ['main', 'saving']);
+    assert.deepEqual(store.accounts('aigerim').map((a) => a.remoteId), ['acc-kk', 'acc-dep']);
     assert.equal(store.accounts('aigerim')[1].tone, 'gold');
     assert.equal(store.feed('aigerim')[0].icon, '₸');
     assert.equal(calls[0].headers['X-Demo-Persona'], 'aigerim');
@@ -85,7 +87,7 @@ describe('бэкенд консьержа', () => {
       }
     });
     await syncBank('aigerim');
-    const r = await moveRemote('aigerim', { fromId: 'acc-kk', toId: 'acc-dep', amount: 100000 });
+    const r = await moveRemote('aigerim', { fromId: 'main', toId: 'saving', amount: 100000 });
     assert.ok(r && r.ok);
     assert.equal(confirmed.previewId, 'pv1');
     assert.ok(confirmed.idempotencyKey);
@@ -205,5 +207,49 @@ describe('конвейер решения на бэкенде', () => {
     const h = await historyRemote();
     assert.equal(h && h.length, 1);
     assert.equal(h && h[0].id, 'srv-1');
+  });
+});
+
+describe('счета бэкенда и разбор фраз', () => {
+  afterEach(() => {
+    g.my.request = realRequest;
+  });
+
+  test('«переведи 100 тысяч с карты на депозит» находит счета бэкенда', async () => {
+    store.factoryReset();
+    store.setPersona('aigerim');
+    serve({
+      'GET /accounts': () => ({
+        status: 200,
+        data: {
+          accounts: [
+            { id: 'acc-aig-pay', kind: 'card', name: '#bccpay', last4: '8812', brand: 'Visa', balance: 110000 },
+            { id: 'acc-aig-kk', kind: 'card', name: '#картакарта', last4: '4417', brand: 'BCC', balance: 425300 },
+            { id: 'acc-aig-dep', kind: 'deposit', name: 'Депозит «Накопительный» 14%', last4: '7054', brand: 'BCC', balance: 1000000, rate: 14 }
+          ]
+        }
+      }),
+      'GET /operations': () => ({ status: 200, data: OPS })
+    });
+    await syncBank('aigerim');
+    const list = store.accounts('aigerim');
+    assert.equal(list[0].id, 'main');
+    assert.equal(list[0].remoteId, 'acc-aig-kk');
+    assert.equal(store.balance('aigerim'), 425300);
+    const m = parseMove('Переведи 100 тысяч с карты на депозит', list);
+    assert.deepEqual(m, { fromId: 'main', toId: 'saving', amount: 100000 });
+    // На бэкенд уходят его id
+    let pv: any = null;
+    serve({
+      'POST /transfers/preview': (b) => {
+        pv = b;
+        return { status: 200, data: { previewId: 'pv1' } };
+      },
+      'POST /transfers/confirm': () => ({ status: 200, data: {} }),
+      'GET /accounts': () => ({ status: 200, data: { accounts: [] } })
+    });
+    await moveRemote('aigerim', m as any);
+    assert.equal(pv.fromId, 'acc-aig-kk');
+    assert.equal(pv.toId, 'acc-aig-dep');
   });
 });

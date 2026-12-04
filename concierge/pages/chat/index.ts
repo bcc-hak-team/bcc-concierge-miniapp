@@ -244,7 +244,14 @@ BccPage({
     this.push({ id: 0, me: true, text });
     if (!this.data.asked) this.setData({ asked: true });
     this.setData({ thinking: true, anchor: 'typing' });
-    this.later(() => this.answer(text), 650);
+    this.later(() => {
+      // Любая ошибка в ответе не должна оставлять «…» навсегда.
+      this.answer(text).catch((e: any) => {
+        console.error('[chat] answer failed', e);
+        this.setData({ thinking: false });
+        this.push({ id: 0, me: false, text: 'Не получилось обработать запрос. Попробуйте сформулировать иначе.', tag: 'Ошибка' });
+      });
+    }, 650);
   },
   // Разговор о поездке: состав пакета меняет карточка на главной (там считается итог).
   tripReply(text: string): Reply | null {
@@ -326,6 +333,7 @@ BccPage({
     const list = store.accounts(p.id);
     const from = list.filter((a) => a.id === m.fromId)[0];
     const to = list.filter((a) => a.id === m.toId)[0];
+    if (!from || !to) throw new Error('move-account-not-found: ' + m.fromId + ' → ' + m.toId);
     return { fromName: from.name, toName: to.name, amountText: plain(m.amount), fromAfter: plain(from.balance - m.amount), toAfter: plain(to.balance + m.amount), done: false, error: '' };
   },
   onMoveAsk(e: any) {

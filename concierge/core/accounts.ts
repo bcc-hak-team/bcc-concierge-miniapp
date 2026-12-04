@@ -16,6 +16,8 @@ export interface Account {
   /** Ставка депозита, % годовых (демо). */
   rate?: number;
   tone: 'green' | 'gray' | 'red' | 'dark' | 'gold' | 'blue';
+  /** id счёта на бэкенде. id выше — роль счёта (main, saving…), её понимает разбор фраз. */
+  remoteId?: string;
 }
 
 /** Счета кроме основной карты, по режиму персоны. */
