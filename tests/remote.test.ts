@@ -267,6 +267,10 @@ describe('счета бэкенда и разбор фраз', () => {
 });
 
 describe('персональные уведомления', () => {
+  beforeEach(() => {
+    store.factoryReset();
+    store.setPersona('aigerim');
+  });
   afterEach(() => {
     g.my.request = realRequest;
   });
@@ -283,6 +287,15 @@ describe('персональные уведомления', () => {
     assert.equal(payload.transactions[0].amount, -6400);
     assert.ok(payload.transactions[0].at);
     assert.equal(payload.transactions[0].accountId, 'main');
+  });
+
+  test('передаёт на бэкенд фактическую ленту, включая новую операцию', async () => {
+    store.setRemote('aigerim', [], [{ id: 'sim-op-1', title: 'Новый магазин', subtitle: 'Покупка · MCC 5814', amount: -3900, mcc: '5814', at: '2026-12-04T10:00:00Z', accountId: 'main', icon: 'Н' }]);
+    let payload: any = null;
+    serve({ 'POST /transactions/sync': (b) => { payload = b; return { status: 200, data: { accepted: 1 } }; } });
+
+    assert.equal(await syncTransactionsRemote('aigerim'), true);
+    assert.deepEqual(payload.transactions, [{ id: 'aigerim:sim-op-1', merchant: 'Новый магазин', mcc: '5814', amount: -3900, at: '2026-12-04T10:00:00Z', accountId: 'main' }]);
   });
 
   test('уведомления с основаниями; без оснований — отбрасываются', async () => {

@@ -1,18 +1,4 @@
-<page-layout title="">
-  <!-- M-03 · единый вход в консьержа: капсула в верхней панели.
-       Покой — знак + «AI-консьерж» (тап → помощник). Операция — знак оживает.
-       Предложение — капсула раскрывается в конкретный результат (тап → карточка). -->
-  <view slot="top-bar" class="topcap">
-    <view class="cap cap--{{capState}}" onTap="onIsland" onLongTap="onIslandLong">
-      <view class="aim aim--sm {{capState === 'live' ? 'aim--live' : ''}} {{capState === 'ready' ? 'aim--ready' : ''}} {{capState === 'alert' ? 'aim--alert' : ''}}"><view class="aim__star"></view><view class="aim__dot"></view></view>
-      <view class="cx-col cap__text">
-        <text class="cap__title">{{capTitle}}</text>
-        <text a:if="{{capSub}}" class="cap__sub">{{capSub}}</text>
-      </view>
-      <text a:if="{{capState === 'ready' || capState === 'alert'}}" class="cap__go">›</text>
-    </view>
-  </view>
-
+<page-layout title="" noTopBar="{{true}}" noPadding="{{true}}">
   <block slot-scope="layoutProps">
     <view class="cx home {{th}}">
 
@@ -25,14 +11,17 @@
             <text class="head__meta">{{mode === 'b2c' ? 'Подписка Standard' : 'Бизнес Smart'}}</text>
             <view class="head__ai-tag"><text class="head__ai-tag-text">AI</text></view>
           </view>
-          <text a:if="{{safe.value}}" class="head__safe">{{safe.label}} · {{safe.value}} ₸</text>
         </view>
         <view class="themebtn" onTap="onTheme">
-          <icon icon="{{th ? 'sun' : 'moon'}}" size="{{20}}" className="themebtn__ico {{themeSpin ? 'themebtn__ico--spin' : ''}}" />
+          <icon icon="{{th ? 'sun' : 'moon'}}" size="{{18}}" className="themebtn__ico {{themeSpin ? 'themebtn__ico--spin' : ''}}" />
+        </view>
+        <view class="head__chat" onTap="onChat">
+          <icon icon="chat" size="{{24}}" />
+          <view a:if="{{pushUnread}}" class="head__chat-badge"><text class="head__chat-badge-text">{{pushUnread > 9 ? '9+' : pushUnread}}</text></view>
         </view>
       </view>
 
-      <!-- Карточки сервисов как в главном экране BCC SuperApp -->
+      <!-- Горизонтальные продуктовые карточки -->
       <scroll-view scroll-x="{{true}}" class="promo-strip">
         <view class="promo-row">
           <block a:for="{{promos}}" a:key="id">
@@ -97,6 +86,7 @@
       <view class="widgets">
         <view class="widget" onTap="onXray">
           <text class="widget__label">Моя аналитика</text>
+          <text class="widget__caption">Доходы и расходы</text>
           <text class="widget__ai">{{insight}}</text>
           <view class="segs">
             <block a:for="{{segs}}" a:key="id">
@@ -120,7 +110,7 @@
       <scroll-view scroll-x="{{true}}" class="actions-scroll">
         <view class="acts">
           <block a:for="{{actions}}" a:key="id">
-            <view class="act" data-id="{{item.id}}" onTap="onQuick">
+            <view class="act act--{{item.id}}" data-id="{{item.id}}" onTap="onQuick">
               <view class="act__ic"><icon icon="{{item.icon}}" size="{{18}}" /></view>
               <text class="act__title">{{item.title}}</text>
             </view>
@@ -132,21 +122,21 @@
       <view a:if="{{card}}" class="now now--ready" onTap="openSheet">
         <view class="cx-between">
           <view class="cx-row now__tags">
-            <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
-            <text class="now__kicker now__kicker--ai">AI заметил</text>
+            <text class="now__kicker now__kicker--ai">✨ AI-МОМЕНТ</text>
+            <text class="now__confidence">{{decisionMs}} МС</text>
           </view>
           <text class="now__hide" catchTap="onLater">Скрыть</text>
         </view>
-        <text class="now__title now__title--big">{{momentText}}</text>
+        <text class="now__title now__title--big">{{momentTitle}}</text>
+        <text class="now__description">{{momentText}}</text>
         <view class="cx-wrap now__chips">
           <block a:for="{{chips}}" a:key="id">
-            <text class="mchip" style="animation-delay: {{index * 0.06}}s;">✓ {{item.text}}</text>
+            <text class="mchip" style="animation-delay: {{index * 0.06}}s;">{{item.text}}</text>
           </block>
         </view>
-        <view class="now__cta">
-          <text class="now__cta-text">{{card.kind === 'travel' ? 'Собрать в дорогу · ' + totalText : 'Напомнить заранее'}}</text>
+        <view class="now__cta" catchTap="openSheet">
+          <text class="now__cta-text">{{card.kind === 'travel' ? 'Посмотреть предложение · ' + matchText : 'Напомнить заранее'}}</text>
         </view>
-        <text class="now__why">{{factsOk}} из {{factsAll}} фактов совпало · решение за {{decisionMs}} мс</text>
       </view>
 
       <!-- мой банк -->
@@ -264,10 +254,6 @@
         </view>
       </view>
 
-    </view>
-
-    <view class="chatfab cx-root {{th}}" onTap="onChat" aria-label="Открыть AI-помощника">
-      <icon icon="chat" size="23" color="var(--b-color-white-solid)" />
     </view>
 
     <!-- уведомление как на iPhone: выезжает сверху, тап — открыть, смахнуть вверх — скрыть -->
