@@ -119,6 +119,18 @@ describe('бэкенд консьержа', () => {
     const r = await chatRemote([{ role: 'user', content: 'что такое овердрафт' }]);
     assert.deepEqual(r, { text: 'Овердрафт — это\n• лимит', source: 'AI' });
   });
+
+  test('чат: сохраняет структурированное предложение бэкенда', async () => {
+    const offer = {
+      productId: 'dep-champion', productName: 'Депозит «Чемпион»', category: 'deposits', badge: 'Гибкий',
+      headline: 'Открытие нового депозита', ctaLabel: 'Открыть «Чемпион»', estimatedBenefit: '+11 925 ₸ за 12 мес',
+      rateOrBonus: 'до 15,0% ГЭСВ', reason: 'Свободный потенциал 26 500 ₸/мес', suggestedAmount: 79500,
+      suggestedTerm: 12, targetTab: 'services', prefill: { productId: 'dep-champion', amount: 79500, termMonths: 12, purpose: 'Депозит «Чемпион»' }
+    };
+    serve({ 'POST /chat': () => ({ status: 200, data: { text: 'Ответ API', source: 'live', tag: 'offer', offer } }) });
+    const r = await chatRemote([{ role: 'user', content: 'Открой депозит' }]);
+    assert.deepEqual(r, { text: 'Ответ API', source: 'live', tag: 'offer', offer });
+  });
 });
 
 describe('конвейер решения на бэкенде', () => {

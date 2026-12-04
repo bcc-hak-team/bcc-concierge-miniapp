@@ -131,6 +131,22 @@ export interface TransferOutcome {
   source: 'live' | 'demo';
 }
 
+export interface ChatOfferDTO {
+  productId: string;
+  productName: string;
+  category: string;
+  badge: string;
+  headline: string;
+  ctaLabel: string;
+  estimatedBenefit: string;
+  rateOrBonus: string;
+  reason: string;
+  suggestedAmount: number;
+  suggestedTerm: number;
+  targetTab: string;
+  prefill?: { productId: string; amount: number; termMonths: number; purpose: string };
+}
+
 /** Между своими счетами: preview → confirm (деньги двигаются только во втором). */
 export async function moveRemote(personaId: string, m: Move): Promise<TransferOutcome | null> {
   const list = store.accounts(personaId);
@@ -187,13 +203,16 @@ export async function fraudAnswer(caseId: string, answer: 'me' | 'not_me'): Prom
 }
 
 /** Чат через модель на бэкенде. null — бэкенд не ответил. */
-export async function chatRemote(messages: { role: 'user' | 'assistant'; content: string }[]): Promise<{ text: string; source: string } | null> {
-  const r = await request<{ content?: string; text?: string; source?: string }>('POST', '/chat', { messages, personaId: store.personaId() });
+export async function chatRemote(messages: { role: 'user' | 'assistant'; content: string }[]): Promise<{ text: string; source: string; tag?: string; offer?: ChatOfferDTO } | null> {
+  const r = await request<{ content?: string; text?: string; source?: string; tag?: string; offer?: ChatOfferDTO }>('POST', '/chat', { messages, personaId: store.personaId() });
   const raw = r.ok && r.data ? r.data.text || r.data.content : '';
   if (!raw || typeof raw !== 'string') return null;
   // В пузыре нет markdown: снимаем ** и маркеры списков.
   const text = raw.replace(/\*\*/g, '').replace(/^\s*[*-]\s+/gm, '• ').trim();
-  return { text, source: r.data.source || 'бэкенд' };
+  const result: { text: string; source: string; tag?: string; offer?: ChatOfferDTO } = { text, source: r.data.source || 'бэкенд' };
+  if (r.data.tag) result.tag = r.data.tag;
+  if (r.data.offer) result.offer = r.data.offer;
+  return result;
 }
 
 /** Сброс демо на бэкенде (балансы и ленты к начальным). */

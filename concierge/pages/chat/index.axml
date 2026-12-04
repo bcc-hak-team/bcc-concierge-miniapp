@@ -33,6 +33,19 @@
                 <text class="pcard__note">{{item.card.move ? 'Перевод между своими счетами · подтверждение на экране' : 'Условия — демо, не оферта банка'}}</text>
               </view>
 
+              <!-- структурированное предложение, полученное от /chat -->
+              <view a:if="{{item.offer}}" class="pcard pcard--backend-offer">
+                <text class="offer__headline">{{item.offer.headline}}</text>
+                <view class="cx-between">
+                  <text class="pcard__title">{{item.offer.productName}}</text>
+                  <text class="pcard__badge">{{item.offer.badge}}</text>
+                </view>
+                <text class="offer__rate">{{item.offer.rateOrBonus}}</text>
+                <text class="pcard__text">{{item.offer.reason}}</text>
+                <text class="pcard__gain">{{item.offer.estimatedBenefit}}</text>
+                <view class="pcard__cta" data-msg="{{item.id}}" onTap="onOfferCta"><text class="pcard__cta-text">{{item.offer.ctaLabel}}</text></view>
+              </view>
+
               <!-- перевод между своими счетами -->
               <view a:if="{{item.mv}}" class="mv">
                 <view class="mv__row"><text class="mv__label">Откуда</text><text class="mv__name">{{item.mv.fromName}}</text><text class="mv__after">→ {{item.mv.fromAfter}}</text></view>
