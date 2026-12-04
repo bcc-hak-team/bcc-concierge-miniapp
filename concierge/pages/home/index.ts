@@ -11,6 +11,7 @@ import type { Mode, Service, Forecast, Decision } from '../../core/engine';
 import { personaById, personasOf, buildEvent, simTitle } from '../../core/data';
 import type { FeedOp, SimToggles } from '../../core/data';
 import type { Account } from '../../core/accounts';
+import { estimatedMonthlyCashback } from '../../core/analytics';
 import { store, nowTime } from '../../core/store';
 import { runPipeline, refineSmart } from '../../core/pipeline';
 import { fraudCheck, scamTransfer } from '../../core/fraud';
@@ -358,8 +359,13 @@ BccPage({
     const tones = ['blue', 'green', 'yellow', 'coral'];
     const top = spends.slice(0, 4);
     const spent = spends.reduce((sum, o) => sum - o.amount, 0);
-    const faces = ['M', 'S', 'K'];
     const pid = store.personaId(mode);
+    const merchants: string[] = [];
+    spends.forEach((op) => {
+      if (op.title && merchants.indexOf(op.title) < 0) merchants.push(op.title);
+    });
+    const profile = this.profile && this.profileFor === pid ? this.profile : null;
+    const faces = merchants.slice(0, 3).map((name) => name.charAt(0).toUpperCase());
     const vm = (a: Account) => ({
       id: a.id,
       last: a.last,
@@ -376,9 +382,9 @@ BccPage({
     const deps = all.filter((a) => a.kind === 'deposit').map(vm);
     this.setData({
       segs: top.map((o, i) => ({ id: o.id, w: Math.max(1, Math.round((-o.amount / Math.max(1, spent)) * 10)), tone: tones[i] })),
-      cashbackText: plain(12480),
+      cashbackText: profile ? plain(estimatedMonthlyCashback(profile)) : '—',
       faces,
-      facesMore: 100,
+      facesMore: Math.max(0, merchants.length - faces.length),
       cards,
       accs,
       deps
@@ -526,10 +532,10 @@ BccPage({
   // Доли трат по категориям за 90 дней — из профиля бэкенда, а не из 3 последних операций.
   applyProfile() {
     const pr = this.profile;
-    if (!pr || this.profileFor !== store.personaId() || !store.remote(this.profileFor) || !pr.categories.length) return;
+    if (!pr || this.profileFor !== store.personaId() || !store.remote(this.profileFor)) return;
     const tones = ['blue', 'green', 'yellow', 'coral'];
     const segs = pr.categories.slice(0, 4).map((c, i) => ({ id: c.category, w: Math.max(1, Math.round(c.share * 10)), tone: tones[i] }));
-    const patch: Record<string, unknown> = { segs };
+    const patch: Record<string, unknown> = { segs, cashbackText: plain(estimatedMonthlyCashback(pr)) };
     if (this.data.island === 'idle') patch.insight = this.profileInsight();
     this.setData(patch);
   },
@@ -1112,6 +1118,11 @@ BccPage({
   },
   onChat() {
     this.go('/concierge/pages/chat/index');
+  },
+  onChatFab() {
+    // If the AI moment is visible, continue in chat with that trip as context.
+    if (this.data.card) this.onAskChat();
+    else this.onChat();
   },
   onAskChat() {
     // Шторка → чат с вопросом о текущем предложении.

@@ -101,7 +101,7 @@
             <block a:for="{{faces}}" a:key="*this">
               <view class="face face--{{index}}"><text class="face__text">{{item}}</text></view>
             </block>
-            <view class="face face--more"><text class="face__text">+{{facesMore}}</text></view>
+            <view a:if="{{facesMore > 0}}" class="face face--more"><text class="face__text">+{{facesMore}}</text></view>
           </view>
         </view>
       </view>
@@ -272,6 +272,10 @@
       <view class="bellfab__glow"></view>
       <view class="bellfab__ico {{pushUnread ? 'bellfab__ico--ring' : ''}}"><icon icon="bell" size="{{24}}" color="var(--b-color-white-solid)" /></view>
       <view a:if="{{pushUnread}}" class="bellfab__n"><text class="bellfab__n-text">{{pushUnread > 9 ? '9+' : pushUnread}}</text></view>
+    </view>
+    <view class="chatfab cx-root {{th}}" onTap="onChatFab">
+      <icon icon="chat" size="{{24}}" color="var(--b-color-white-solid)" />
+      <view class="chatfab__ai"><text class="chatfab__ai-text">AI</text></view>
     </view>
 
     <!-- таб-бар как в прототипе -->
