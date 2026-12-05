@@ -64,7 +64,9 @@ BccPage({
     try {
       photo = await device.pickPhoto();
     } catch (e) {
-      if (!isCancelled(e)) console.warn('[receipt] фото недоступно, демо-чек', e);
+      // Отмена выбора — остаёмся на старте, счёт не показываем.
+      if (isCancelled(e)) return;
+      console.warn('[receipt] фото недоступно, демо-чек', e);
     }
     this.setData({ stage: 'scan', photo });
     this.timers.push(setTimeout(() => this.recognized(), 1800));

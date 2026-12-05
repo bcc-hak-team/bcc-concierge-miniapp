@@ -1,4 +1,4 @@
-<page-layout title="Экономика пилота">
+<page-layout noBack="{{true}}" title="Экономика пилота">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view class="cx-card cx-card--dark big">

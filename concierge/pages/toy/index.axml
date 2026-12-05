@@ -1,4 +1,4 @@
-<page-layout title="Той-касса" actionsIsland="{{true}}">
+<page-layout noBack="{{true}}" title="Той-касса" actionsIsland="{{true}}">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view class="cx-hero toy-hero">

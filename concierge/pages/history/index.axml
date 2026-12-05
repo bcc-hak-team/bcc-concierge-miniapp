@@ -1,4 +1,4 @@
-<page-layout title="История консьержа">
+<page-layout noBack="{{true}}" title="История консьержа">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <segment-control items="{{tabs}}" selectedId="{{tab}}" onChange="onTab" />

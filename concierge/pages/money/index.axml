@@ -1,4 +1,4 @@
-<page-layout title="Деньги под контролем">
+<page-layout noBack="{{true}}" title="Деньги под контролем">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view class="cx-card cx-card--dark saved">

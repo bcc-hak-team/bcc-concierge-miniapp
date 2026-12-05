@@ -1,4 +1,4 @@
-<page-layout title="Агент продавца">
+<page-layout noBack="{{true}}" title="Агент продавца">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <segment-control items="{{tabs}}" selectedId="{{tab}}" onChange="onTab" />

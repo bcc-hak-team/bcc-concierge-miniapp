@@ -1,4 +1,4 @@
-<page-layout title="AI-помощник" noPadding="{{true}}" scrollable="{{false}}">
+<page-layout title="AI-помощник" noBack="{{true}}" noPadding="{{true}}" scrollable="{{false}}">
   <block slot-scope="layoutProps">
     <view class="chat cx-root {{th}}">
 

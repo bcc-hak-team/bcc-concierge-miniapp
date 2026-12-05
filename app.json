@@ -42,6 +42,7 @@
   ],
   "window": {
     "defaultTitle": "",
+    "backgroundColor": "#47484c",
     "transparentTitle": "always",
     "titlePenetrate": "YES",
     "pullRefresh": false,

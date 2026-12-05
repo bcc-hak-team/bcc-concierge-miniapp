@@ -1,4 +1,4 @@
-<page-layout title="Знакомство" noPadding="{{true}}" scrollable="{{false}}">
+<page-layout noBack="{{true}}" title="Знакомство" noPadding="{{true}}" scrollable="{{false}}">
   <block slot-scope="layoutProps">
     <view class="ob cx-root {{th}}">
       <view class="ob__top">

@@ -1,4 +1,4 @@
-<page-layout title="Уведомления" backIcon="left">
+<page-layout noBack="{{true}}" title="Уведомления" backIcon="left">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view a:if="{{loading && !items.length}}" class="cx-card empty">

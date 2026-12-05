@@ -1,4 +1,4 @@
-<page-layout title="Проверка операции">
+<page-layout noBack="{{true}}" title="Проверка операции">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view class="cx-card shield shield--{{status}}">

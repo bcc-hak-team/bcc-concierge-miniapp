@@ -1,4 +1,4 @@
-<page-layout title="Подсказки">
+<page-layout noBack="{{true}}" title="Подсказки">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view class="cx-card cx-card--dark">

@@ -1,4 +1,4 @@
-<page-layout title="Потяну ли?" actionsIsland="{{true}}">
+<page-layout noBack="{{true}}" title="Потяну ли?" actionsIsland="{{true}}">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view class="cx-card verdict verdict--{{tone}}">

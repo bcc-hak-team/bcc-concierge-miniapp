@@ -1,4 +1,4 @@
-<page-layout title="Матрица и evals" actionsIsland="{{true}}">
+<page-layout noBack="{{true}}" title="Матрица и evals" actionsIsland="{{true}}">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <!-- G-08 · evals -->
