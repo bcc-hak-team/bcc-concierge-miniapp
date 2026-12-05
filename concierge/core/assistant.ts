@@ -73,6 +73,11 @@ export interface Ctx {
 
 const has = (t: string, re: RegExp) => re.test(t);
 
+/** Имя в кавычках, если их ещё нет: «Депозит «Накопительный»» не задваиваем. */
+function quoted(name: string): string {
+  return name.indexOf('«') >= 0 ? name : '«' + name + '»';
+}
+
 function round(n: number, step: number): number {
   return Math.round(n / step) * step;
 }
@@ -164,9 +169,11 @@ export function reply(text: string, c: Ctx): Reply {
     const sum = Math.max(100000, round(c.balance * 0.3, 10000));
     const gain = round(sum * 0.14, 100);
     const dep = accs.filter((a) => a.kind === 'deposit')[0];
-    if (dep && dep.rate) {
+    // «Открой новый депозит» — это новый вклад, даже если депозит уже есть.
+    const wantsNew = has(t, /нов|ещ[её] один|второй|откр|оформ/) && !has(t, /пополн|полож|закин|добав/);
+    if (dep && dep.rate && !wantsNew) {
       return {
-        text: c.name + ', у вас уже есть «' + dep.name + '» под ' + dep.rate + '%. Выгоднее пополнить его — свободный остаток позволяет.',
+        text: c.name + ', у вас уже есть ' + quoted(dep.name) + ' под ' + dep.rate + '%. Выгоднее пополнить его — свободный остаток позволяет.',
         card: {
           title: dep.name,
           badge: dep.rate + '% годовых',
@@ -180,7 +187,9 @@ export function reply(text: string, c: Ctx): Reply {
       };
     }
     return {
-      text: c.name + ', свободный остаток позволяет начать копить уже сегодня. Подобрал вклад со снятием без потери процентов.',
+      text: dep && dep.rate
+        ? c.name + ', откроем новый вклад отдельно от ' + quoted(dep.name) + '. Свободный остаток позволяет отложить ' + plain(sum) + ' — подобрал вклад со снятием без потери процентов.'
+        : c.name + ', свободный остаток позволяет начать копить уже сегодня. Подобрал вклад со снятием без потери процентов.',
       card: {
         title: 'Депозит со снятием',
         badge: 'до 14% годовых',

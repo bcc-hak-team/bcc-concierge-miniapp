@@ -102,8 +102,8 @@ class Draft(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
     persona_id: Mapped[str] = mapped_column(String(32))
-    type: Mapped[str] = mapped_column(String(16))  # transfer | bill_payment | booking | order
-    kind: Mapped[str] = mapped_column(String(16))  # transfer | bill | loan | air | rail | mall
+    type: Mapped[str] = mapped_column(String(16))  # transfer | bill_payment | booking | order | deposit_open
+    kind: Mapped[str] = mapped_column(String(16))  # transfer | bill | loan | air | rail | mall | deposit
     title: Mapped[str] = mapped_column(String(120))
     lines: Mapped[list[str]] = mapped_column(JSON)
     amount: Mapped[int] = mapped_column(Integer)

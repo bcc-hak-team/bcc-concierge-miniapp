@@ -74,7 +74,9 @@ def _draft(bank: Bank, type_: str, kind: str, title: str, lines: list[str], amou
 
 
 def cta(d: Draft) -> str:
-    verb = {"transfer": "Перевести", "bill_payment": "Оплатить", "booking": "Забронировать", "order": "Оформить заказ"}[d.type]
+    verb = {"transfer": "Перевести", "bill_payment": "Оплатить", "booking": "Забронировать", "order": "Оформить заказ", "deposit_open": "Открыть депозит"}[d.type]
+    if d.type == "transfer" and d.payload.get("topup"):
+        verb = "Пополнить"
     if d.kind == "loan":
         verb = "Погасить" if d.payload.get("full") else "Внести платёж"
     return verb + " · " + plain(d.amount)
@@ -97,8 +99,16 @@ def prepare_transfer(bank: Bank, args: dict[str, Any], context_text: str = "") -
         dst = bank.account(str(to_account_id))
         if dst.account_id == src.account_id:
             raise ToolError("same_account", "Счёт списания и зачисления совпадают")
+        if src.kind == "deposit" and "Срочный" in src.name:
+            raise ToolError("no_withdrawal", "Со срочного депозита снять до конца срока нельзя — только с «Накопительного»")
         lines = [src.name + " → " + dst.name, "Между своими счетами, без комиссии"]
-        d = _draft(bank, "transfer", "transfer", "Перевод между своими счетами", lines, amount, src.account_id, {"to_account_id": dst.account_id, "own": True, "comment": comment})
+        topup = dst.kind == "deposit"
+        if topup and dst.rate:
+            from .deposits import income
+            lines.append("Под " + str(dst.rate).rstrip("0").rstrip(".").replace(".", ",") + "% годовых: +" + plain(income(amount, dst.rate, 12)) + " за 12 месяцев")
+            lines.append("После пополнения на депозите " + plain(dst.balance + amount))
+        d = _draft(bank, "transfer", "transfer", "Пополнение депозита" if topup else "Перевод между своими счетами", lines, amount, src.account_id,
+                   {"to_account_id": dst.account_id, "own": True, "comment": comment, "topup": topup})
         return {"ok": True, "draft": draft_view(d)}
     if not to_name:
         raise ToolError("no_recipient", "Укажите получателя: to_account_id (свой счёт) или to_name (контакт)")
@@ -207,7 +217,7 @@ def confirm(bank: Bank, d: Draft, ack_risk: bool = False) -> dict[str, Any]:
         d.result = {"reason": "insufficient_funds", "balance": src.balance}
         raise ToolError("insufficient_funds", "Не хватает денег: на «" + src.name + "» " + plain(src.balance))
     src.balance -= d.amount
-    code = "DEMO-" + {"air": "AIR", "rail": "KTZ", "mall": "MALL", "loan": "PAY", "bill": "PAY", "transfer": "TRF"}[d.kind] + "-" + secrets.token_hex(3).upper()
+    code = "DEMO-" + {"air": "AIR", "rail": "KTZ", "mall": "MALL", "loan": "PAY", "bill": "PAY", "transfer": "TRF", "deposit": "DEP"}[d.kind] + "-" + secrets.token_hex(3).upper()
     result: dict[str, Any] = {"code": code}
     p = d.payload
     if d.type == "transfer":
@@ -238,6 +248,14 @@ def confirm(bank: Bank, d: Draft, ack_risk: bool = False) -> dict[str, Any]:
         opt = p["option"]
         bank.add_transaction(opt["carrier"], opt["route"] + " · " + ("авиабилет" if d.kind == "air" else "ЖД билет"), -d.amount, "✈" if d.kind == "air" else "Ж", "travel")
         bank.db.add(Booking(id=_new_id("bk"), session_id=bank.session_id, persona_id=bank.persona_id, draft_id=d.id, code=code, data={"option": opt, "passengers": p["passengers"]}, created_at=bank.now))
+    elif d.type == "deposit_open":
+        from .deposits import open_account
+        acc = open_account(bank, p, d.amount)
+        bank.add_transaction("Открытие депозита", src.name + " → " + acc.name, -d.amount, "%", "transfers_out", src.account_id)
+        bank.add_transaction("Открытие депозита", "Первый взнос", d.amount, "%", "transfers_in", acc.account_id)
+        result["account_id"] = acc.account_id
+        result["account_name"] = acc.name
+        result["balances"] = {src.account_id: src.balance, acc.account_id: acc.balance}
     elif d.type == "order":
         bank.add_transaction("BCC Mall", p["title"] + (" · рассрочка, 1-й платёж" if p["installment_months"] else ""), -d.amount, "B", "mall")
         bank.db.add(Order(id=_new_id("or"), session_id=bank.session_id, persona_id=bank.persona_id, draft_id=d.id, code=code, data=p, created_at=bank.now))

@@ -235,13 +235,15 @@ def test_llm_memo_marker_is_stripped(make_api):
 
 
 def test_llm_text_must_match_draft_amount(make_api):
-    s = Script([call("prepare_bill_payment", {"bill_id": "loan"})], "Готов черновик полного погашения на 6 800 000 ₸.")
+    s = Script([call("prepare_bill_payment", {"bill_id": "loan"})], "Готов черновик полного погашения на 6 800 000 ₸.", "Готов черновик полного погашения на 6 800 000 ₸.")
     a = make_api(transport=s)
     sid = a.setup("coffee")
     r = a.chat(sid, "погаси кредит полностью")
     deal = r["reply"]["deal"]
     assert deal["amount"] == 410000
-    assert "6" + NB + "800" + NB + "000" not in r["reply"]["text"].replace(" ", NB) or "410" in r["reply"]["text"]
+    assert r["source"] == "llm" and "6" + NB + "800" + NB + "000" not in r["reply"]["text"].replace(" ", NB)
+    assert "410" + NB + "000" in r["reply"]["text"]
+    assert "410" in s.payloads[1]["messages"][-1]["content"]  # самопроверка назвала сумму черновика
 
 
 def test_full_flag_repays_whole_debt(api):

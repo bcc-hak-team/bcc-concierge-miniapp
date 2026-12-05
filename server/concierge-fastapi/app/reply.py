@@ -48,11 +48,11 @@ def attach(reply: dict[str, Any], name: str, args: dict[str, Any], res: dict[str
         reply["report"] = report_from(res)
     elif name == "list_bills":
         reply["bills"] = res["bills"]
-    elif name == "find_options":
+    elif name in ("find_options", "deposit_offers"):
         reply["options"] = res["options"]
     elif name == "free_slots":
         reply["slots"] = res["slots"][:8]
-    elif name in ("prepare_transfer", "prepare_bill_payment", "create_booking", "create_order") and res.get("draft"):
+    elif name in ("prepare_transfer", "prepare_bill_payment", "create_booking", "create_order", "prepare_deposit_open") and res.get("draft"):
         reply["deal"] = res["draft"]
 
 
@@ -83,6 +83,13 @@ def follow_for(name: str, args: dict[str, Any], res: dict[str, Any], mode: str) 
             out.append(btn("loan.pay", "Внести платёж · " + _plain(res["loan"]["monthly_payment"])))
         out.append(btn("ops", "Мои транзакции"))
         return out
+    if name == "deposit_offers":
+        out = []
+        if res.get("my_deposits"):
+            out.append(btn("accounts", "Мои счета и депозиты"))
+        if res.get("term_months") != 6:
+            out.append(btn("deposit.6", "А на 6 месяцев?"))
+        return out
     if name == "find_options":
         kind = res.get("kind")
         if kind == "air":
@@ -104,6 +111,9 @@ def text_from_attachments(reply: dict[str, Any]) -> str:
     if reply.get("deal"):
         d = reply["deal"]
         return "Проверьте: " + d["title"].lower() + " — " + d["amount_text"] + ". Операция пройдёт только после подтверждения кнопкой."
+    if reply.get("options") and reply["options"][0].get("kind") == "deposit":
+        o = reply["options"][0]
+        return o["title"] + ": " + o["amount_text"] + " на " + str(o["term_months"]) + " мес принесут +" + o["income_text"] + ". Выберите вклад — подготовлю открытие."
     if reply.get("options"):
         return "Вот что нашёл — выберите вариант."
     if reply.get("rows"):

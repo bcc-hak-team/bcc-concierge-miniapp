@@ -279,7 +279,7 @@ interface DraftDTO {
   status: string;
   risk: boolean;
   risk_reasons: string[];
-  result: { code?: string; balance_after?: number; balance_after_text?: string; loan_debt?: number } | null;
+  result: { code?: string; balance_after?: number; balance_after_text?: string; loan_debt?: number; account_name?: string } | null;
 }
 
 interface ReplyDTO {
@@ -327,10 +327,10 @@ export function toBackendPeriod(p: Period): string {
   return p === 'prev' ? 'prev_30_days' : 'last_30_days';
 }
 
-const DEAL_ICON: Record<string, string> = { air: '✈', rail: 'Ж', mall: 'B', loan: '%', bill: '₸', transfer: '→' };
+const DEAL_ICON: Record<string, string> = { air: '✈', rail: 'Ж', mall: 'B', loan: '%', bill: '₸', transfer: '→', deposit: '%' };
 
 export function toDeal(d: DraftDTO): Deal {
-  const kind = (['air', 'rail', 'mall', 'loan', 'bill', 'transfer'].indexOf(d.kind) >= 0 ? d.kind : 'bill') as DealKind;
+  const kind = (['air', 'rail', 'mall', 'loan', 'bill', 'transfer', 'deposit'].indexOf(d.kind) >= 0 ? d.kind : 'bill') as DealKind;
   return {
     kind,
     ref: d.draft_id,
@@ -417,6 +417,8 @@ export interface ConfirmResult {
   ok: boolean;
   code: string;
   balanceAfter: string;
+  /** Новый депозит: его имя в счетах. */
+  accountName: string;
   loanDebt: number | null;
   error: string;
 }
@@ -426,7 +428,7 @@ export async function confirmDraft(personaId: string, draftId: string, ackRisk: 
   const r = await call<{ ok: boolean; draft: DraftDTO }>('POST', '/drafts/' + encodeURIComponent(draftId) + '/confirm', { session_id: sid(personaId), ack_risk: ackRisk });
   if (!r.ok || !r.data) {
     lost(r.code);
-    return { ok: false, code: '', balanceAfter: '', loanDebt: null, error: r.code === 'network' ? 'Нет связи с банком — деньги не списаны, попробуйте ещё раз' : r.message };
+    return { ok: false, code: '', balanceAfter: '', accountName: '', loanDebt: null, error: r.code === 'network' ? 'Нет связи с банком — деньги не списаны, попробуйте ещё раз' : r.message };
   }
   const res = r.data.draft.result || {};
   await sync(personaId);
@@ -434,6 +436,7 @@ export async function confirmDraft(personaId: string, draftId: string, ackRisk: 
     ok: true,
     code: res.code || '',
     balanceAfter: res.balance_after_text || (typeof res.balance_after === 'number' ? plain(res.balance_after) : ''),
+    accountName: res.account_name || '',
     loanDebt: typeof res.loan_debt === 'number' ? res.loan_debt : null,
     error: ''
   };

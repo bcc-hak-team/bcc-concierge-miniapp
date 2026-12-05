@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { conciergeCall, probe, isOnline, connect, chat, action, confirmDraft, sessionId } from '../concierge/core/backend';
+import { conciergeCall, probe, isOnline, connect, chat, action, confirmDraft, sessionId, toAnswer } from '../concierge/core/backend';
 import { store } from '../concierge/core/store';
 
 const F = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'concierge-backend.json'), 'utf8'));
@@ -148,6 +148,21 @@ describe('бэкенд консьержа', () => {
     });
     assert.equal(await chat('coffee', 'Мои доходы'), null);
     assert.equal(isOnline(), false);
+  });
+});
+
+describe('депозит с бэкенда', () => {
+  test('варианты вклада — карточками, черновик открытия — сделка deposit', () => {
+    const opt = { id: 'dep-term-12-550000', kind: 'deposit', title: 'Депозит «Срочный» · 16,5%', sub: '550 000 ₸ на 12 месяцев', price: 95000, price_text: '+95 000 ₸', badge: 'Выгоднее' };
+    const base = { text: 'x', follow: [], rows: null, deal: null, report: null, accounts: null, bills: null, blocked: null };
+    const offers = toAnswer('aigerim', { source: 'llm', reply: { ...base, options: [opt] } } as any);
+    assert.equal(offers.options![0].kind, 'deposit');
+    assert.equal(offers.options![0].priceText, '+95 000 ₸');
+    const draft = { draft_id: 'dr_1', type: 'deposit_open', kind: 'deposit', title: 'Открытие депозита', lines: ['Депозит «Срочный» · 16,5%'], amount: 550000, amount_text: '550 000 ₸', cta: 'Открыть депозит · 550 000 ₸', status: 'pending', risk: false, risk_reasons: [], result: null };
+    const deal = toAnswer('aigerim', { source: 'llm', reply: { ...base, options: null, deal: draft } } as any).deal!;
+    assert.equal(deal.kind, 'deposit');
+    assert.equal(deal.draftId, 'dr_1');
+    assert.equal(deal.cta, 'Открыть депозит · 550 000 ₸');
   });
 });
 

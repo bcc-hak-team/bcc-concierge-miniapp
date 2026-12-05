@@ -33,13 +33,13 @@
               </view>
               <view a:if="{{item.deal}}" class="deal deal--{{item.deal.kind}}">
                 <view class="deal__head">
-                  <view class="deal__ic"><icon icon="{{item.deal.kind === 'mall' ? 'shop' : item.deal.kind === 'loan' ? 'calculator' : item.deal.kind === 'transfer' ? 'card' : item.deal.kind === 'bill' ? 'receipt' : 'airplaneup'}}" size="16" /></view>
+                  <view class="deal__ic"><icon icon="{{item.deal.kind === 'mall' ? 'shop' : item.deal.kind === 'loan' ? 'calculator' : item.deal.kind === 'transfer' ? 'card' : item.deal.kind === 'bill' ? 'receipt' : item.deal.kind === 'deposit' ? 'safebox' : 'airplaneup'}}" size="16" /></view>
                   <text class="deal__title">{{item.deal.title}}</text>
                 </view>
                 <block a:for="{{item.deal.lines}}" a:for-item="ln" a:key="*this">
                   <text class="deal__line {{index === 0 ? 'deal__line--main' : ''}}">{{ln}}</text>
                 </block>
-                <view class="deal__total"><text>К оплате</text><text class="deal__sum">{{item.deal.amountText}}</text></view>
+                <view class="deal__total"><text>{{item.deal.kind === 'deposit' ? 'Первый взнос' : item.deal.kind === 'transfer' ? 'Сумма' : 'К оплате'}}</text><text class="deal__sum">{{item.deal.amountText}}</text></view>
                 <view a:if="{{!item.deal.done}}" class="pcard__cta" data-msg="{{item.id}}" onTap="onDealCta"><text class="pcard__cta-text">{{item.deal.cta}}</text></view>
                 <text a:if="{{item.deal.done}}" class="plan__done">✓ Готово · {{item.deal.code}}</text>
                 <text a:if="{{item.deal.error}}" class="plan__blocked">{{item.deal.error}}</text>

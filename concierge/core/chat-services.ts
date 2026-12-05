@@ -6,11 +6,12 @@ import { plain, dayMonth, addDays } from './engine';
 
 export type ServiceKind = 'air' | 'rail' | 'mall' | 'loan';
 /** Сделка с бэкенда бывает ещё переводом и оплатой счёта. */
-export type DealKind = ServiceKind | 'transfer' | 'bill';
+export type DealKind = ServiceKind | 'transfer' | 'bill' | 'deposit';
 
 export interface ServiceOption {
   id: string;
-  kind: ServiceKind;
+  /** deposit — вклад с бэкенда: выбор готовит черновик открытия. */
+  kind: ServiceKind | 'deposit';
   title: string;
   sub: string;
   price: number;

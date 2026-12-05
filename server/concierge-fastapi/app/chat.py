@@ -83,6 +83,48 @@ def _amounts(text: str) -> set[str]:
     return {_digits(m) for m in re.findall(r"\d[\d \u00a0]*\d|\d", text)}
 
 
+def _facts(value: Any, out: set[str]) -> set[str]:
+    """Все числа из результатов инструментов — чем можно подкрепить цифры в ответе."""
+    if isinstance(value, bool) or value is None:
+        return out
+    if isinstance(value, (int, float)):
+        out.add(str(int(round(value))))
+    elif isinstance(value, str):
+        out |= _amounts(value)
+    elif isinstance(value, dict):
+        for v in value.values():
+            _facts(v, out)
+    elif isinstance(value, list):
+        for v in value:
+            _facts(v, out)
+    return out
+
+
+def unsupported(text: str, facts: set[str]) -> list[str]:
+    """Суммы от 1 000 в тексте, которых нет ни в одном инструменте этого хода (и во фразе клиента)."""
+    return [n for n in _amounts(text) if len(n) >= 4 and n not in facts]
+
+
+def _mentions_other_amount(text: str, deal: dict[str, Any]) -> bool:
+    """В тексте есть суммы, но среди них нет суммы черновика."""
+    nums = {n for n in _amounts(text) if len(n) >= 4}
+    return bool(nums) and _digits(deal["amount_text"]) not in nums
+
+
+def critique(text: str, trace: list[dict[str, Any]], facts: set[str], reply: dict[str, Any]) -> str:
+    """Замечание к черновику ответа или пустая строка, если всё подкреплено данными."""
+    if not trace and re.search(r"\d", text):
+        return "Проверка: в ответе есть цифры, но в этом ходе не вызван ни один инструмент. Вызови нужный инструмент и ответь по его данным."
+    deal = reply.get("deal")
+    if deal and _mentions_other_amount(text, deal):
+        return "Проверка: сумма в ответе не совпадает с черновиком (" + deal["amount_text"] + "). Перепиши ответ с точной суммой черновика."
+    bad = unsupported(text, facts)
+    if bad:
+        return ("Проверка: чисел " + ", ".join(bad[:3]) + " нет в результатах инструментов. Не считай в уме и не бери цифры из примеров: "
+                "перепиши ответ только с суммами из инструментов этого хода (или вызови инструмент, который их посчитает).")
+    return ""
+
+
 MEMO_RX = re.compile(r"\s*\[показано:[^\]]*\]")
 
 
@@ -92,6 +134,8 @@ def _llm_turn(llm: LLM, bank: Bank, msgs: list[dict[str, Any]], message: str, ti
     last_ok: tuple[str, dict[str, Any], dict[str, Any]] | None = None
     text = ""
     tools = openai_tools()
+    facts: set[str] = _amounts(message)
+    critiqued = False
     for _step in range(MAX_STEPS):
         remaining = deadline - time.monotonic()
         if remaining <= 0.5:
@@ -99,7 +143,15 @@ def _llm_turn(llm: LLM, bank: Bank, msgs: list[dict[str, Any]], message: str, ti
         msg = llm.complete(msgs, tools, remaining)
         calls = msg.get("tool_calls") or []
         if not calls:
-            text = (msg.get("content") or "").strip()
+            text = MEMO_RX.sub("", (msg.get("content") or "")).strip()
+            # Самопроверка: один раз возвращаем модели черновик ответа с замечанием, если цифры не из данных.
+            note = critique(text, trace, facts, reply)
+            if note and not critiqued and deadline - time.monotonic() > 3:
+                critiqued = True
+                log.info("llm self-check: %s", note[:80])
+                msgs.append({"role": "assistant", "content": text})
+                msgs.append({"role": "system", "content": note})
+                continue
             break
         msgs.append({"role": "assistant", "content": msg.get("content") or None, "tool_calls": calls})
         for call in calls:
@@ -115,6 +167,7 @@ def _llm_turn(llm: LLM, bank: Bank, msgs: list[dict[str, Any]], message: str, ti
                 res = run_tool(bank, name, args if isinstance(args, dict) else None, context_text=message)
             ms = int((time.monotonic() - started) * 1000)
             trace.append({"name": name, "ms": ms, "ok": bool(res.get("ok"))})
+            _facts(res, facts)
             if res.get("draft"):
                 created.append(res["draft"]["draft_id"])
             if isinstance(args, dict):
@@ -123,15 +176,21 @@ def _llm_turn(llm: LLM, bank: Bank, msgs: list[dict[str, Any]], message: str, ti
                     last_ok = (name, args, res)
                     state = ctx_from_tool(name, args, res, state)
             msgs.append({"role": "tool", "tool_call_id": call.get("id") or name, "content": json.dumps(res, ensure_ascii=False)[:MAX_TOOL_RESULT]})
-    text = MEMO_RX.sub("", text).strip()
     if not trace and re.search(r"\d", text):
         # Цифры без единого инструмента в этом ходе — модель выдумывает. Отвечают правила по данным.
         raise LLMError("ungrounded numbers")
     deal = reply.get("deal")
-    if deal and text and _digits(deal["amount_text"]) not in _amounts(text):
+    if deal and _mentions_other_amount(text, deal):
         # Модель описала не ту сумму, что в черновике: показываем точный текст, карточка — источник правды.
         log.warning("llm text/deal mismatch: replaced")
         text = ""
+    bad = unsupported(text, facts) if text else []
+    if bad:
+        # Сумма не из данных — модель посчитала в уме или взяла из примера. Показываем точный текст по данным.
+        log.warning("llm unsupported numbers: %s", ",".join(bad[:3]))
+        text = "" if (reply.get("deal") or reply.get("options") or reply.get("report") or reply.get("accounts") or reply.get("bills") or reply.get("rows")) else text
+        if text:
+            raise LLMError("unsupported numbers")
     reply["text"] = text or text_from_attachments(reply)
     if last_ok:
         reply["follow"] = follow_for(last_ok[0], last_ok[1], last_ok[2], bank.mode)

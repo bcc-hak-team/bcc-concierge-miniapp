@@ -504,8 +504,10 @@ BccPage({
   runQuick(id: ActionId, period: Period, label: string) {
     const qid = this.push({ id: 0, me: true, text: label });
     if (!this.data.asked) this.setData({ asked: true });
+    const depositAsk = id.indexOf('deposit') === 0;
     if (!isOnline()) {
-      this.showAnswer(run(id, period, this.chatData()), qid);
+      if (depositAsk) this.answer('открой депозит', qid, true);
+      else this.showAnswer(run(id, period, this.chatData()), qid);
       return;
     }
     const pid = this.pid;
@@ -661,11 +663,13 @@ BccPage({
         if (deal.kind === 'loan') payLoan(pid, deal.amount); // локальная копия долга для офлайна
         store.addHistory({ mode: p.mode, kind: 'agent', title: 'Чат · ' + deal.title, lines: deal.lines.slice(0, 2), amount: deal.amount });
         this.patch(id, (x) => ({ ...x, deal: x.deal ? { ...x.deal, done: true, error: '', code } : undefined }));
-        snackbar.showSuccess(deal.kind === 'loan' ? 'Платёж внесён' : deal.kind === 'mall' ? 'Заказ оформлен' : deal.kind === 'transfer' ? 'Перевод отправлен' : deal.kind === 'bill' ? 'Счёт оплачен' : 'Билет забронирован');
+        snackbar.showSuccess(deal.kind === 'loan' ? 'Платёж внесён' : deal.kind === 'mall' ? 'Заказ оформлен' : deal.kind === 'deposit' ? 'Депозит открыт' : deal.kind === 'transfer' ? (deal.title === 'Пополнение депозита' ? 'Депозит пополнен' : 'Перевод отправлен') : deal.kind === 'bill' ? 'Счёт оплачен' : 'Билет забронирован');
         this.setData({ tiles: serviceTiles(this.chatData(), store.lang()) });
         const left = r.balanceAfter ? ' На счёте осталось ' + r.balanceAfter + '.' : '';
         const text = deal.kind === 'loan'
           ? 'Готово: внесено ' + deal.amountText + '.' + (r.loanDebt === 0 ? ' Кредит закрыт.' : r.loanDebt !== null ? ' Остаток долга ' + plain(r.loanDebt) + '.' : '') + left
+          : deal.kind === 'deposit'
+            ? 'Готово: открыт «' + (r.accountName || deal.title) + '» на ' + deal.amountText + ', код ' + code + '. Он уже в ваших счетах.' + left
           : deal.kind === 'mall'
             ? 'Заказ ' + code + ' оформлен на ' + deal.amountText + '.' + left
             : deal.kind === 'transfer' || deal.kind === 'bill'
@@ -673,6 +677,7 @@ BccPage({
               : 'Бронь ' + code + ' готова, ' + deal.amountText + ' списано.' + left;
         const follow: QuickVM[] = [{ id: 'ops', label: 'Мои транзакции', key: 'ops-done' }];
         if (deal.kind === 'loan') follow.push({ id: 'loan', label: 'Остаток по кредиту', key: 'loan-done' });
+        if (deal.kind === 'deposit' || deal.title === 'Пополнение депозита') follow.unshift({ id: 'accounts', label: 'Мои счета и депозиты', key: 'acc-done' });
         this.push({ id: 0, me: false, text, follow });
       })
       .catch((e) => {
@@ -887,7 +892,9 @@ BccPage({
     const r = reply(text, this.ctx());
     // Один перевод или платёж — черновик на бэкенде; план из нескольких дел остаётся на телефоне.
     const multi = !!(r.plan && r.plan.steps.length > 1);
-    return r.unknown || !(r.trip || multi || r.rule || r.card || r.fraud);
+    // Вклады подбирает и открывает бэкенд: ставки, доход и черновик — из одних данных.
+    const deposit = !!r.card && /депозит|вклад|накоп|сбереж/.test(text.toLowerCase());
+    return r.unknown || deposit || !(r.trip || multi || r.rule || (r.card && !deposit) || r.fraud);
   },
   answer(text: string, qid: number, localOnly?: boolean) {
     const low = text.toLowerCase();

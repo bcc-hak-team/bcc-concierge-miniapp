@@ -30,7 +30,11 @@ export type ActionId =
   | 'mall'
   | 'loan'
   | 'loan.pay'
-  | 'loan.full';
+  | 'loan.full'
+  | 'deposit'
+  | 'deposit.3'
+  | 'deposit.6'
+  | 'deposit.12';
 
 export interface QuickRef {
   /** Стабильный id: обработчик вызывается по нему, текст — только подпись. */

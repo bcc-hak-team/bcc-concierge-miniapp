@@ -9,9 +9,10 @@ import calendar
 import re
 from typing import Any
 
+from . import deposits
 from .bank import Bank
 from .fmt import day_month, plain, plural
-from .reply import CUR, PREV, attach, btn, empty, rows_from
+from .reply import CUR, PREV, attach, btn, empty, follow_for, rows_from
 from .tools import run_tool
 
 # ── меню ──
@@ -303,6 +304,14 @@ def _bills(bank: Bank) -> dict[str, Any]:
 
 
 def pick_option(bank: Bank, option_id: str, passengers: int = 1) -> dict[str, Any]:
+    dep = deposits.parse_option(option_id)
+    if dep:
+        args = {"product_id": dep[0], "term_months": dep[1], "amount": dep[2]}
+        res = run_tool(bank, "prepare_deposit_open", args)
+        r = empty()
+        attach(r, "prepare_deposit_open", args, res)
+        r["text"] = res["error"]["message"] if not res.get("ok") else "Проверьте условия. Деньги переведутся на новый вклад только после подтверждения кнопкой."
+        return r
     is_mall = option_id.startswith("mall-")
     name = "create_order" if is_mall else "create_booking"
     args = {"product_id": option_id} if is_mall else {"option_id": option_id, "passengers": passengers}
@@ -325,7 +334,8 @@ def fallback(bank: Bank, lang: str = "ru") -> dict[str, Any]:
 
 
 ACTIONS = ("income", "income.ops", "income.compare", "spend", "spend.ops", "spend.compare", "payroll", "balance", "accounts", "safe",
-           "report", "profit", "ops", "tickets", "ticket.air", "ticket.rail", "mall", "loan", "loan.pay", "loan.full", "bills")
+           "report", "profit", "ops", "tickets", "ticket.air", "ticket.rail", "mall", "loan", "loan.pay", "loan.full", "bills",
+           "deposit", "deposit.3", "deposit.6", "deposit.12")
 
 
 def run_action(bank: Bank, action_id: str, period: str | None = None) -> dict[str, Any]:
@@ -369,7 +379,27 @@ def run_action(bank: Bank, action_id: str, period: str | None = None) -> dict[st
         return _loan(bank, action_id)
     if action_id == "bills":
         return _bills(bank)
+    if action_id.startswith("deposit"):
+        months = int(action_id.split(".")[1]) if "." in action_id else None
+        return deposit_offers(bank, {"term_months": months} if months else {})
     return fallback(bank)
+
+
+def deposit_offers(bank: Bank, args: dict[str, Any]) -> dict[str, Any]:
+    res = run_tool(bank, "deposit_offers", args)
+    r = empty()
+    if not res.get("ok"):
+        r["text"] = res["error"]["message"]
+        return r
+    attach(r, "deposit_offers", args, res)
+    best = res["options"][0]
+    tip = res["suggested"]
+    lead = ("Спокойно отложить можно " + tip["amount_text"] + " (" + tip["explain"] + "). ") if tip["amount"] and "amount" not in args else ""
+    mine = res["my_deposits"]
+    have = (" Уже есть «" + mine[0]["name"] + "» — " + mine[0]["balance_text"] + "; его можно пополнить, а новый вклад откроется отдельно.") if mine else ""
+    r["text"] = lead + best["title"] + ": " + best["amount_text"] + " на " + str(best["term_months"]) + " мес принесут +" + best["income_text"] + "." + have + " Выберите вклад — подготовлю открытие."
+    r["follow"] = follow_for("deposit_offers", args, res, bank.mode)
+    return r
 
 
 # ── разбор свободной фразы ──
@@ -467,6 +497,11 @@ def interpret(text: str, state: dict[str, Any], bank: Bank) -> dict[str, Any]:
         return run("loan.full" if full else "loan.pay" if pay else "loan")
     if re.search(r"сч[её]т\w* к оплате|что (нужно |надо )?(оплатить|платить)|ближайшие платеж|какие платеж", t):
         return run("bills")
+    if re.search(r"депозит|вклад|накопит|сбережен|копить|отложить под процент", t) and not re.search(r"сколько (у меня )?на|остат|баланс|^мои (депозит|вклад)", t):
+        amount = parse_amount(t)
+        if amount and re.search(r"пополн|положи|переведи|закинь|добав", t) and not re.search(r"нов|откр", t):
+            return {"kind": "transfer", "amount": amount, "text": text}
+        return {"kind": "deposit", "amount": amount}
     if re.search(r"переведи|перевести|отправь|скинь|перевод ", t):
         amount = parse_amount(t)
         if amount:
@@ -493,7 +528,7 @@ def interpret(text: str, state: dict[str, Any], bank: Bank) -> dict[str, Any]:
         return run("report", period)
     if any_stem(words, BALANCE) or re.search(r"сколько (у меня )?денег на|на счету|на счете|на карте", t):
         return run("balance")
-    if re.search(r"^(мои |покажи (мои )?)?(сч[её]та|карты|сч[её]та и карты)$", t):
+    if re.search(r"^(мои |покажи (мои )?)?(сч[её]та|карты|сч[её]та и карты|депозиты|вклады)$", t):
         return run("accounts")
     last = _base(state.get("last"))
     if re.fullmatch(r"покажи|показать|подробнее|детали|список|покажи операции|покажи список", t) and last in ("income", "spend"):
@@ -559,4 +594,6 @@ def answer(bank: Bank, text: str, state: dict[str, Any], lang: str = "ru") -> tu
         return pick_option(bank, intent["option_id"]), state
     if intent["kind"] == "transfer":
         return transfer_from_text(bank, intent["amount"], intent["text"]), state
+    if intent["kind"] == "deposit":
+        return deposit_offers(bank, {"amount": intent["amount"]} if intent["amount"] else {}), state
     return fallback(bank, lang), state

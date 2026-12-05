@@ -1,23 +1,24 @@
-"""10 инструментов модели: JSON-схемы и исполнители. Подтверждения среди них нет."""
+"""12 инструментов модели: JSON-схемы и исполнители. Подтверждения среди них нет."""
 
 from __future__ import annotations
 
 from collections import defaultdict
 from typing import Any, Callable
 
-from . import catalog, drafts
+from . import catalog, deposits, drafts
 from .bank import PERIODS, Bank, ToolError, previous, window
 from .categories import label
 from .fmt import plain
 
 TOOL_NAMES = ["get_accounts", "list_transactions", "spending_by_category", "list_bills", "prepare_transfer",
-              "prepare_bill_payment", "find_options", "free_slots", "create_booking", "create_order"]
+              "prepare_bill_payment", "find_options", "free_slots", "create_booking", "create_order",
+              "deposit_offers", "prepare_deposit_open"]
 
 PERIOD_SCHEMA = {"type": "string", "enum": list(PERIODS),
                  "description": "Период. last_30_days — «за месяц» (по умолчанию), prev_30_days — «прошлый месяц», this_month/last_month — календарные, last_90_days."}
 
 SPECS: list[dict[str, Any]] = [
-    {"name": "get_accounts", "description": "Счета, карты и депозиты клиента с балансами и общей суммой. Для вопросов про остаток, баланс, «сколько денег».",
+    {"name": "get_accounts", "description": "Счета, карты и депозиты клиента с балансами, ставками и общей суммой. Для «мои счета», «мои депозиты», «сколько на вкладе», остатка и баланса.",
      "parameters": {"type": "object", "properties": {}, "additionalProperties": False}},
     {"name": "list_transactions", "description": "Операции за период (новые сверху) и итоги: пришло, ушло, количество. Для «мои транзакции», «покажи поступления», «что я покупал в такси».",
      "parameters": {"type": "object", "properties": {
@@ -80,6 +81,19 @@ SPECS: list[dict[str, Any]] = [
          "delivery_slot_id": {"type": "string", "description": "id слота из free_slots(service=delivery)"},
          "installment_months": {"type": "integer", "enum": [0, 6, 12, 24], "description": "0 — без рассрочки"}},
          "required": ["product_id"], "additionalProperties": False}},
+    {"name": "deposit_offers", "description": "Подбор депозита: вклады банка со ставками и доходом за срок на сумму клиента, его текущие депозиты (my_deposits) и сколько можно спокойно отложить (suggested: остаток − платежи на 30 дней − подушка). Для «открой депозит», «куда положить деньги», «какой вклад выгоднее», «сколько заработаю на вкладе». Варианты клиент видит карточками и может выбрать тапом.",
+     "parameters": {"type": "object", "properties": {
+         "amount": {"type": "number", "description": "Сумма вклада в тенге, если клиент назвал. Без суммы — берётся рекомендованная"},
+         "term_months": {"type": "integer", "enum": [3, 6, 12], "description": "Срок в месяцах; по умолчанию 12"},
+         "need_withdrawals": {"type": "boolean", "description": "true — клиенту важно снимать деньги в любой день"}},
+         "additionalProperties": False}},
+    {"name": "prepare_deposit_open", "description": "Готовит ЧЕРНОВИК открытия НОВОГО депозита: product_id из deposit_offers (flex — Накопительный, term — Срочный), сумма и срок. Деньги не двигает — клиент подтверждает кнопкой. Пополнить СУЩЕСТВУЮЩИЙ депозит — это prepare_transfer(to_account_id=id депозита).",
+     "parameters": {"type": "object", "properties": {
+         "product_id": {"type": "string", "enum": list(deposits.PRODUCTS)},
+         "amount": {"type": "number", "description": "Сумма первого взноса в тенге"},
+         "term_months": {"type": "integer", "enum": [3, 6, 12], "description": "Срок; по умолчанию 12"},
+         "from_account_id": {"type": "string", "description": "Счёт списания; по умолчанию main. Не переспрашивай"}},
+         "required": ["product_id", "amount"], "additionalProperties": False}},
 ]
 
 
@@ -235,6 +249,8 @@ EXECUTORS: dict[str, Callable[..., dict[str, Any]]] = {
     "free_slots": free_slots,
     "create_booking": drafts.create_booking,
     "create_order": drafts.create_order,
+    "deposit_offers": deposits.offers,
+    "prepare_deposit_open": deposits.prepare_open,
 }
 
 assert list(EXECUTORS) == TOOL_NAMES == [s["name"] for s in SPECS]
