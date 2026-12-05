@@ -100,7 +100,7 @@ test('сравнение и зарплата считаются из данны�
 test('нет операций в периоде и нет истории для сравнения — так и говорим', () => {
   const p = personaById('coffee');
   const empty = chatData({ ...p, id: 'nobody' }, [], 0, 0, NOW);
-  assert.match(run('income', 'cur', empty).text, /поступлений не было/);
+  assert.match(run('income', 'cur', empty).text, /поступлений не нашёл.*не подтверждает нулевые значения/);
   assert.match(run('income.compare', 'cur', empty).text, /^Сравнение недоступно/);
   assert.equal(run('income.ops', 'prev', empty).rows, undefined);
 });

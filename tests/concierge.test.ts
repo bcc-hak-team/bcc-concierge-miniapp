@@ -13,6 +13,7 @@ import { planFromPhrase, parseAmount, askGiftBook, ruleFromPhrase } from '../con
 import { reply } from '../concierge/core/assistant';
 import { fraudCheck, scamTransfer } from '../concierge/core/fraud';
 import { parseMove } from '../concierge/core/accounts';
+import { chatData, categoryMonthAnswer, recommendationFollowup } from '../concierge/core/chat-flow';
 
 const open: Prefs = { hintsOn: true, categoriesOff: [], hidden: [], consent: true, weeklyLimit: 0, shownThisWeek: 0 };
 const aigerim = personaById('aigerim');
@@ -167,6 +168,49 @@ describe('I-01 · чат-ассистент', () => {
     assert.equal(r.trip && r.trip.items.filter((item) => item.selected).reduce((sum, item) => sum + item.price, 0), 9990);
     assert.match(r.tag, /моковые данные/);
     assert.equal(r.card, undefined);
+  });
+});
+
+describe('Связный контекст чата · категория и календарный месяц', () => {
+  const now = new Date(2026, 11, 5);
+  const taxiOps = [
+    { id: 'taxi-nov', title: 'Yandex Go', subtitle: 'Такси · MCC 4121', amount: -2400, icon: 'Y', mcc: '4121', at: '2026-11-12', accountId: 'main' },
+    { id: 'taxi-oct', title: 'Yandex Go', subtitle: 'Такси · MCC 4121', amount: -1800, icon: 'Y', mcc: '4121', at: '2026-10-18', accountId: 'main' }
+  ];
+  const data = chatData(aigerim, taxiOps, aigerim.balance, aigerim.balance, now);
+
+  test('явный месяц → следующий короткий вопрос меняет только месяц', () => {
+    const november = categoryMonthAnswer('Сколько я потратил на такси в ноябре?', { period: 'cur' }, data);
+    assert.ok(november);
+    assert.match(november!.answer.text, /ноябре 2026.*1 операцию на такси на 2[\s\u00a0]*400/);
+    const october = categoryMonthAnswer('А в октябре?', november!.state, data);
+    assert.ok(october);
+    assert.match(october!.answer.text, /октябре 2026.*1 операцию на такси на 1[\s\u00a0]*800/);
+    assert.equal(october!.state.category, 'taxi');
+  });
+
+  test('пустой результат не выдаётся за подтверждённые нулевые траты', () => {
+    const september = categoryMonthAnswer('А в сентябре?', { topic: 'categorySpend', category: 'taxi', month: 9, year: 2026, period: 'cur' }, data);
+    assert.ok(september);
+    assert.match(september!.answer.text, /не нашёл.*не подтверждает нулевые расходы/);
+  });
+});
+
+describe('Связный контекст чата · карточка предложения', () => {
+  test('короткое «А сколько?» продолжает карточку депозита её же демо-условиями', () => {
+    const offer = reply('открой депозит', { name: 'Айгерим', balance: 1845300, safe: 68000, rules: [] });
+    assert.ok(offer.card);
+    const followup = recommendationFollowup('А сколько?', offer.card!);
+    assert.ok(followup);
+    assert.match(followup!, /Депозит со снятием/);
+    assert.ok(followup!.indexOf(offer.card!.gain) >= 0);
+    assert.ok(followup!.indexOf(offer.card!.text) >= 0);
+  });
+
+  test('не подменяет обычную смену темы продолжением карточки', () => {
+    const offer = reply('открой депозит', { name: 'Айгерим', balance: 1845300, safe: 68000, rules: [] });
+    assert.ok(offer.card);
+    assert.equal(recommendationFollowup('Покажи мои счета', offer.card!), null);
   });
 });
 

@@ -109,10 +109,18 @@ export interface Answer {
 export interface ChatState {
   last?: ActionId;
   period: Period;
+  recommendationId?: number;
   topic?: string;
   category?: string;
   month?: number;
   year?: number;
+}
+
+/** Короткий уточняющий вопрос отвечает только по карточке, которую помощник только что объяснил. */
+export function recommendationFollowup(text: string, card: { title: string; text: string; gain: string }): string | null {
+  const t = normalize(text);
+  if (!/^(а )?(сколько|какой доход|сколько принес|что верн|какой процент|какие условия)/.test(t)) return null;
+  return 'По карточке «' + card.title + '»: ' + card.gain + '. Учтённый ориентир — ' + card.text + ' Это демо-оценка; перед оформлением проверьте условия на экране продукта.';
 }
 
 const MONTHS: Record<string, number> = {
@@ -415,7 +423,7 @@ function flowAnswer(id: 'income' | 'spend', d: ChatData, period: Period): Answer
   const word = income ? 'поступлений' : 'расходов';
   if (!list.length) {
     return {
-      text: (period === 'cur' ? 'За последние 30 дней, ' : 'За предыдущие 30 дней, ') + periodRange(d, period) + ', ' + word + ' не было.',
+      text: 'В доступной демо-ленте («' + periodRange(d, period) + '») ' + word + ' не нашёл. Это не подтверждает нулевые значения: лента может быть неполной.',
       follow: ops(d, other, income ? 1 : -1).length ? [{ id, label: period === 'cur' ? 'За прошлый месяц' : 'За последние 30 дней', period: other }] : [],
       last: id,
       period
@@ -441,7 +449,7 @@ function listAnswer(id: 'income.ops' | 'spend.ops', d: ChatData, period: Period)
   const list = ops(d, period, income ? 1 : -1);
   const word = income ? 'Поступлений' : 'Расходов';
   if (!list.length) {
-    return { text: word + ' ' + periodRange(d, period) + ' нет.', follow: [], last: id, period };
+    return { text: 'В доступной демо-ленте («' + periodRange(d, period) + '») ' + word.toLowerCase() + ' не нашёл. Это не подтверждает нулевые значения: лента может быть неполной.', follow: [], last: id, period };
   }
   const n = list.length;
   const text = (income ? 'Поступления ' : 'Расходы ') + periodRange(d, period) + ': ' + n + ' ' + plural(n, 'операция', 'операции', 'операций') + ' на ' + plain(sum(list)) + '.';

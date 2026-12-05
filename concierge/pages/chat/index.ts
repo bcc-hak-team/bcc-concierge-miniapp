@@ -8,7 +8,7 @@ import type { PlanStep } from '../../core/agent';
 import { personaById } from '../../core/data';
 import { store } from '../../core/store';
 import { plain } from '../../core/engine';
-import { chatData, starters, allQuestions, run, interpret, fallback, serviceTiles, categoryMonthAnswer } from '../../core/chat-flow';
+import { chatData, starters, allQuestions, run, interpret, fallback, serviceTiles, categoryMonthAnswer, recommendationFollowup } from '../../core/chat-flow';
 import type { ActionId, Answer, ChatData, ChatState, OpRow, Period, QuickRef, ReportVM, ServiceTile } from '../../core/chat-flow';
 import { dealForOption, optionById, payLoan, bookingCode } from '../../core/chat-services';
 import type { Deal, ServiceOption } from '../../core/chat-services';
@@ -923,6 +923,7 @@ BccPage({
   },
   answer(text: string, qid: number, localOnly?: boolean) {
     const low = text.toLowerCase();
+    const whyQuestion = /почему мне (это|его|ее) показал|почему (мне )?(это|его|ее) предложил|почему такая рекомендац/.test(low);
     const monthAnswer = categoryMonthAnswer(text, this.flow, this.chatData());
     if (monthAnswer) {
       this.flow = monthAnswer.state;
@@ -930,16 +931,30 @@ BccPage({
       this.showAnswer(monthAnswer.answer, qid);
       return;
     }
+    const activeCard = this.flow.recommendationId
+      ? this.data.messages.filter((msg) => msg.id === this.flow.recommendationId && !!msg.card)[0]
+      : null;
+    const cardReply = activeCard && activeCard.card ? recommendationFollowup(text, activeCard.card) : null;
+    if (cardReply) {
+      this.push({ id: 0, me: false, text: cardReply, tag: 'По карточке предложения' }, qid);
+      return;
+    }
+    if (!whyQuestion && this.flow.recommendationId) {
+      this.flow = { ...this.flow, recommendationId: undefined };
+      if (this.pid && !this.trip) saveFlow(this.pid, this.flow);
+    }
     if (this.flow.topic === 'categorySpend' && !/такси|яндекс го|yandex go|mcc 4121|потрат|расход/.test(low)) {
       this.flow = { last: this.flow.last, period: this.flow.period };
       if (this.pid && !this.trip) saveFlow(this.pid, this.flow);
     }
-    if (/почему мне (это|его|ее) показал|почему (мне )?(это|его|ее) предложил|почему такая рекомендац/.test(low)) {
+    if (whyQuestion) {
       const prior = this.data.messages.slice().reverse().filter((msg) => !msg.me && msg.card)[0];
       if (prior && prior.card) {
         const question = this.data.messages.filter((msg) => msg.me && msg.id < prior.id).slice(-1)[0];
         const basis = question ? ' после вашего вопроса «' + question.text + '»' : '';
         const evidence = prior.evidence && prior.evidence.length ? ' Основание: ' + prior.evidence.join('; ') + '.' : ' В карточке указано: ' + prior.card.text + ' ' + prior.card.gain + '.';
+        this.flow = { ...this.flow, recommendationId: prior.id };
+        if (this.pid && !this.trip) saveFlow(this.pid, this.flow);
         this.push({ id: 0, me: false, text: 'Показал карточку «' + prior.card.title + '»' + basis + '.' + evidence + ' Это демо-подбор; дополнительных критериев в доступных данных нет.', tag: 'Основание рекомендации' }, qid);
       } else {
         this.push({ id: 0, me: false, text: 'В этой переписке нет показанной карточки, поэтому не могу достоверно назвать основание. Откройте предложение в чате — разберу его условия.', tag: 'Нужна карточка предложения' }, qid);
