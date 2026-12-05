@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import secrets
 import time
+import io
+import wave
 from collections import defaultdict, deque
 from datetime import datetime
 from typing import Any, Callable, Iterator
@@ -220,7 +222,17 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
         if len(audio) > MAX_AUDIO:
             raise ApiError(413, "too_large", "Файл записи должен быть меньше 12 МБ")
         try:
-            text = llm.transcribe(audio, file.filename or "voice.mp3", file.content_type or "audio/mpeg", lang, settings.llm_timeout_s)
+            # RecorderManager mPaaS отдаёт raw PCM. Оборачиваем mono 16 kHz / 16-bit
+            # в WAV — поддерживаемый формат Audio Transcriptions API.
+            if audio[:4] != b"RIFF":
+                wav = io.BytesIO()
+                with wave.open(wav, "wb") as writer:
+                    writer.setnchannels(1)
+                    writer.setsampwidth(2)
+                    writer.setframerate(16000)
+                    writer.writeframes(audio)
+                audio = wav.getvalue()
+            text = llm.transcribe(audio, "voice.wav", "audio/wav", lang, settings.llm_timeout_s)
         except Exception as e:
             log.warning("voice transcription failed: %s", type(e).__name__)
             raise ApiError(503, "transcription_unavailable", "Распознавание речи временно недоступно") from e

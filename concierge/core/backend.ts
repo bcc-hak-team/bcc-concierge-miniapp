@@ -77,7 +77,7 @@ export async function call<T>(method: 'GET' | 'POST', path: string, body?: unkno
 /** Распознать AAC-запись через FastAPI; аудио не сохраняется на сервере. */
 export async function transcribeAudio(filePath: string): Promise<string> {
   const raw = await device.upload(env.conciergeApiUrl + '/transcribe', filePath, {
-    name: 'voice.mp3',
+    name: 'voice.pcm',
     fileType: 'audio',
     formData: { lang: store.lang() === 'kk' ? 'kk' : 'ru' }
   });
