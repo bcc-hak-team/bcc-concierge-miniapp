@@ -109,7 +109,7 @@
           <view class="cx-confetti cx-c1"></view><view class="cx-confetti cx-c2"></view><view class="cx-confetti cx-c3"></view><view class="cx-confetti cx-c4"></view><view class="cx-confetti cx-c5"></view>
           <view class="cx-success__circle"><text class="cx-success__check">✓</text></view>
           <text class="cx-h2">{{result.title}}</text>
-          <text class="cx-tag {{result.channel === 'sandbox' ? '' : 'cx-tag--coral'}}">{{result.channel === 'sandbox' ? 'Оплачено в bcc.sandbox' : tr.testReceipt}}</text>
+          <text class="cx-tag {{result.channel === 'sandbox' ? '' : 'cx-tag--coral'}}">{{result.channel === 'sandbox' ? 'Оплачено в bcc.sandbox' : result.channel === 'backend' ? 'Тестовая квитанция · проведено бэкендом' : tr.testReceipt}}</text>
         </view>
         <view class="receipt__cut"></view>
         <block a:for="{{result.lines}}" a:key="*this">
@@ -345,6 +345,7 @@
         <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
         <text class="cx-h3">{{card && card.kind === 'cashgap' ? 'AI-CFO' : 'AI-Консьерж'}}</text>
         <text class="match">{{factsOk}} из {{factsAll}} фактов</text>
+        <text class="match {{decisionSrc === 'backend' ? '' : 'match--demo'}}">{{decisionSrc === 'backend' ? 'live · бэкенд' : 'demo'}}</text>
       </view>
       <text class="sh-x" onTap="closeSheet">✕</text>
     </view>
@@ -397,7 +398,7 @@
       <view a:if="{{refining}}" class="cx-row"><view class="cx-dots"><view class="cx-dot"></view><view class="cx-dot"></view><view class="cx-dot"></view></view><text class="cx-s">Меняю состав…</text></view>
       <view a:if="{{refineNote}}" class="refine__note {{refineAsk ? 'refine__note--ask' : ''}}">
         <text class="cx-t">{{refineNote}}</text>
-        <text class="cx-xs">{{refineSource === 'live' ? 'ответ модели' : 'правила на устройстве (demo)'}}{{refineWhy ? ' · ' + refineWhy : ''}}</text>
+        <text class="cx-xs">{{refineSource === 'live' ? 'live · ответ модели, итог посчитал бэкенд' : refineSource === 'rules' ? 'правила бэкенда' : 'demo · правила на телефоне'}}{{refineWhy ? ' · ' + refineWhy : ''}}</text>
       </view>
     </block>
 
@@ -411,14 +412,20 @@
           </view>
         </block>
       </view>
-      <view class="cx-card cx-card--soft tip"><text class="cx-s">Прогноз и фактический остаток — разные числа. Фактический сейчас {{card.balanceText}}.</text></view>
+      <view class="cx-card cx-card--soft tip cx-col">
+        <view class="cx-between"><text class="cx-s">Фактический остаток сейчас</text><text class="cx-t cx-money">{{card.balanceText}}</text></view>
+        <view class="cx-between"><text class="cx-s">Прогноз после зарплаты {{card.dateText}}</text><text class="cx-t cx-money {{card.covered ? '' : 'fc--neg'}}">{{card.afterText}}</text></view>
+        <text a:if="{{card.covered}}" class="cx-xs">Поступление {{card.expectedText}} до выплаты закрывает разрыв — предупреждения нет.</text>
+        <text a:if="{{!card.covered && !card.expectedAdded}}" class="cx-xs">Поступлений до выплаты не ожидается.</text>
+      </view>
+      <view a:if="{{!card.expectedAdded && card.expectedText !== '0 ₸'}}" class="sh-btn" onTap="onExpected"><text class="sh-btn__text">+ Жду поступление {{card.expectedText}} до зарплаты</text></view>
     </block>
     <view class="sh-spacer"></view>
   </view>
 
   <view slot="fab" class="cx-root cx-col sh-fab {{th}}">
     <button-accent a:if="{{card && card.kind === 'travel'}}" size="500" fill="{{true}}" disabled="{{total === 0}}" loading="{{paying}}" onTap="onConfirm">Продолжить · {{totalText}}</button-accent>
-    <button-accent a:if="{{card && card.kind === 'cashgap'}}" size="500" fill="{{true}}" loading="{{paying}}" onTap="onConfirm">{{tr.remind}}</button-accent>
+    <button-accent a:if="{{card && card.kind === 'cashgap' && !card.covered}}" size="500" fill="{{true}}" loading="{{paying}}" onTap="onConfirm">{{tr.remind}}</button-accent>
     <view class="sh-btns">
       <view class="sh-btn" onTap="onAskChat"><text class="sh-btn__text">Уточнить в чате</text></view>
       <view class="sh-btn" onTap="onLater"><text class="sh-btn__text">{{tr.later}}</text></view>

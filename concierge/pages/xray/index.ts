@@ -2,7 +2,7 @@ import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import { store } from '../../core/store';
 import { plain, SOURCE_LABEL } from '../../core/engine';
 import { themeCls } from '../../core/theme';
-import { runRemote } from '../../core/remote';
+import { getMoment } from '../../core/moment-api';
 
 // X-01 · X-Ray последнего события, G-06 источник ответа, G-07 журнал вызовов,
 // G-08 пошаговая анимация. Данные — тот же Run, что видел главный экран.
@@ -69,13 +69,28 @@ BccPage({
       outcome: run.outcome
     });
     this.onReplay();
-    // Прогон шёл на бэкенде — журнал вызовов берём оттуда (B-14).
+    // X-01: решение принимал бэкенд — журнал, факты и время берём оттуда по тому же ID.
     if (run.runId) {
       const id = run.runId;
-      runRemote(id).then((rr) => {
+      getMoment(store.personaId(), id).then((m) => {
         const cur = store.run();
-        if (!rr || !cur || cur.runId !== id) return;
-        this.setData({ tools: rr.tools, toolsCount: rr.tools.length, source: rr.source, eventId: e.id + ' · ' + id });
+        if (!m || !cur || cur.runId !== id) return;
+        const d2 = m.decision;
+        const src = 'live · бэкенд' + (m.source.refine === 'live' ? ' · уточнение GPT' : m.source.refine === 'rules' ? ' · уточнение правилами' : '');
+        this.setData({
+          source: src,
+          eventId: m.op_id + ' · ' + m.id,
+          verdict: d2.kind === 'show' ? 'Показать карточку' : 'Промолчать',
+          reason: d2.reason + (d2.missing && d2.missing.length ? ' · не хватило: ' + d2.missing.join(', ') : ''),
+          msText: m.ms + ' мс на бэкенде',
+          version: m.version,
+          facts: d2.facts.map((f, i) => ({ id: i, label: f.label, value: f.value, ok: f.ok, source: SOURCE_LABEL[f.source as keyof typeof SOURCE_LABEL] || f.source })),
+          tools: m.tools.map((t) => ({ name: t.name, input: typeof t.input === 'string' ? t.input : JSON.stringify(t.input), output: typeof t.output === 'string' ? t.output : JSON.stringify(t.output), ms: t.ms })),
+          toolsCount: m.tools.length,
+          steps: m.steps.map((st) => ({ id: st.id, title: st.title + ' · ' + st.ms + ' мс', detail: st.detail, on: true })),
+          refines: m.refines.map((r, i) => ({ id: i, text: r.text, result: r.result + (r.why ? ' · ' + r.why : ''), source: r.source === 'live' ? 'live · GPT ' + r.ms + ' мс' : 'правила бэкенда' })),
+          outcome: m.status === 'confirmed' && m.result ? m.result.title + ' · ' + m.result.code : cur.outcome
+        });
       });
     }
   },

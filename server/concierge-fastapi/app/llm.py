@@ -53,6 +53,23 @@ class LLM:
             return resp.json()
         raise LLMError(str(last) if last else "unavailable")
 
+    def json(self, messages: list[dict[str, Any]], schema: dict[str, Any], timeout: float) -> dict[str, Any]:
+        """Структурированный ответ модели по JSON-схеме (strict). Не JSON — LLMError."""
+        import json as _json
+        today = time.strftime("%Y-%m-%d")
+        if today != self._day:
+            self._day, self._calls = today, 0
+        if self._calls >= self.settings.llm_max_calls_per_day:
+            raise LLMError("daily cap")
+        self._calls += 1
+        payload = {"model": self.settings.llm_model, "messages": messages, "temperature": 0,
+                   "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}}}
+        data = (self._transport or self._http)(payload, timeout)
+        try:
+            return _json.loads(data["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError, ValueError) as e:
+            raise LLMError("bad json") from e
+
     def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], timeout: float) -> dict[str, Any]:
         """Возвращает message ассистента: content и/или tool_calls."""
         today = time.strftime("%Y-%m-%d")

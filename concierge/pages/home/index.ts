@@ -3,7 +3,7 @@ import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { themeCls } from '../../core/theme';
 import { toggleTheme } from '@shared/api/theme';
 import { identityBridge, paymentBridge, hasSdk } from '@shared/api/platform';
-import { plain, signed, total, dayMonth, addDays, SOURCE_LABEL } from '../../core/engine';
+import { plain, signed, total, dayMonth, addDays, SOURCE_LABEL, liquidityForecast } from '../../core/engine';
 import type { Mode, Service, Forecast, Decision } from '../../core/engine';
 import { personaById, personasOf, buildEvent, simTitle } from '../../core/data';
 import type { FeedOp, SimToggles } from '../../core/data';
@@ -12,7 +12,9 @@ import { estimatedMonthlyCashback, plainCount, profileFromOperations } from '../
 import { localNotificationUrl, refreshLocalNotifications } from '../../core/local-notifications';
 import type { LocalNotification } from '../../core/store';
 import { store, nowTime } from '../../core/store';
-import { connect, resetRemote, onOnline } from '../../core/backend';
+import { connect, resetRemote, onOnline, isOnline, sync } from '../../core/backend';
+import { createMoment, refineMoment, selectMoment, expectedMoment, confirmMoment, cancelMoment, toOutcome } from '../../core/moment-api';
+import type { MomentDTO, RefineOut } from '../../core/moment-api';
 import { runPipeline, refineSmart } from '../../core/pipeline';
 import { fraudCheck, scamTransfer } from '../../core/fraud';
 import type { Outcome } from '../../core/pipeline';
@@ -71,6 +73,11 @@ interface CardVM {
   inDays?: number;
   dateText?: string;
   balanceText?: string;
+  /** AI-CFO: прогноз после выплаты отдельно от фактического остатка. */
+  afterText?: string;
+  expectedText?: string;
+  expectedAdded?: boolean;
+  covered?: boolean;
 }
 
 const TILES = [
@@ -176,11 +183,13 @@ BccPage({
   services: [] as Service[],
   selected: [] as string[],
   eventKey: '',
+  /** Решение бэкенда по этой операции (G-01…G-05). Пусто — локальный конвейер (demo). */
+  momentId: '',
   /** Профиль локальных синтетических операций. */
   profile: null as ReturnType<typeof profileFromOperations> | null,
   profileFor: '',
   shownAt: 0,
-  refines: [] as { text: string; result: string; source: 'live' | 'demo' }[],
+  refines: [] as { text: string; result: string; source: 'live' | 'demo' | 'rules' }[],
   sheet: null as Sheet | null,
   sheetShown: false,
   recapSheet: null as Sheet | null,
@@ -193,6 +202,9 @@ BccPage({
   banY: 0,
 
   data: {
+    /** Кто принял решение: бэкенд или демо на телефоне (G-06). */
+    decisionSrc: 'demo' as 'backend' | 'demo',
+    decisionNote: '',
     pushUnread: 0,
     themeSpin: false,
     banner: null as null | { id: string; title: string; body: string; target: LocalNotification['target']; icon: string },
@@ -473,6 +485,7 @@ BccPage({
     this.clearTimers();
     this.token++;
     this.outcome = null;
+    this.momentId = '';
     this.closeSheet();
     this.setData({
       island: 'idle',
@@ -731,16 +744,44 @@ BccPage({
     this.refresh(true);
 
     this.pullPushes(event);
-    const outcome = runPipeline(event, store.prefs());
-    this.outcome = outcome;
-    // Локальный детектор и инструменты считают решение; анимация показывает шаги.
     const token = ++this.token;
     const started = Date.now();
+    this.momentId = '';
 
     // M-03: остров «думает» и показывает шаги конвейера по мере готовности.
     this.capFlash = false;
     this.setData({ island: 'busy', islandTitle: 'Смотрю операцию…', islandSub: s.title + ' · −' + plain(s.amount), liveSteps: [], card: null, result: null });
     this.syncCap();
+    // Решение принимает бэкенд (суммы — из его счёта, каталога и календаря). Нет сети — тот же конвейер на телефоне.
+    const local = (note: string) => {
+      this.setData({ decisionSrc: 'demo', decisionNote: note });
+      this.play(runPipeline(event, store.prefs()), token, started, p.name);
+    };
+    if (!isOnline()) {
+      local('Без бэкенда — демо-конвейер на телефоне');
+      return;
+    }
+    createMoment(p.id, event)
+      .then((m) => {
+        if (token !== this.token) return; // режим сменили — запоздалый ответ не показываем
+        if (!m) {
+          local('Бэкенд не ответил — демо-конвейер на телефоне');
+          return;
+        }
+        this.momentId = m.id;
+        this.setData({ decisionSrc: 'backend', decisionNote: '', version: m.version });
+        sync(p.id).then(() => this.refresh(true)).catch((e) => console.error('[home] sync', e));
+        this.play(toOutcome(m, event), token, started, p.name);
+      })
+      .catch((e) => {
+        console.error('[home] moment', e);
+        if (token === this.token) local('Бэкенд не ответил — демо-конвейер на телефоне');
+      });
+  },
+  /** Анимация шагов конвейера и карточка — одинаково для решения бэкенда и демо. */
+  play(outcome: Outcome, token: number, started: number, personaName: string) {
+    if (token !== this.token) return;
+    this.outcome = outcome;
     outcome.steps.forEach((st, i) => {
       this.later(() => {
         if (token !== this.token) return;
@@ -752,7 +793,7 @@ BccPage({
     });
     this.later(() => {
       if (token !== this.token) return; // режим сменили — ответ устарел
-      this.present(outcome, p.name, Date.now() - started);
+      this.present(outcome, personaName, Date.now() - started);
     }, 250 + outcome.steps.length * 420 + 200);
   },
 
@@ -839,7 +880,11 @@ BccPage({
           payrollText: plain(f.payroll),
           inDays,
           dateText: dayMonth(addDays(new Date(), inDays)),
-          balanceText: plain(f.balance)
+          balanceText: plain(f.balance),
+          afterText: signed(f.after),
+          expectedText: plain(personaById(store.personaId()).expected || 0),
+          expectedAdded: f.expected > 0,
+          covered: false
         },
         facts,
         bars: this.barsOf(f)
@@ -920,7 +965,8 @@ BccPage({
       outcome,
       ms: uiMs,
       at: nowTime(),
-      source: 'demo'
+      source: this.momentId ? 'live' : 'demo',
+      runId: this.momentId || undefined
     });
   },
 
@@ -1013,6 +1059,34 @@ BccPage({
     this.selected = this.selected.indexOf(id) >= 0 ? this.selected.filter((x) => x !== id) : this.selected.concat([id]);
     this.setData({ version: this.data.version + 1 });
     this.renderServices(true);
+    if (this.momentId) {
+      // Ручной выбор тоже фиксирует бэкенд: подтверждение привязано к его версии пакета.
+      const mid = this.momentId;
+      const token = this.token;
+      selectMoment(store.personaId(), mid, this.selected, this.data.version - 1)
+        .then((m) => {
+          if (token !== this.token || mid !== this.momentId) return;
+          if (m) this.applyMoment(m);
+          else this.detach('Бэкенд не ответил — дальше демо на телефоне');
+        })
+        .catch((e) => console.error('[home] select', e));
+    }
+  },
+  /** Состав и версия пакета — как на бэкенде. */
+  applyMoment(m: MomentDTO) {
+    this.selected = m.selected.slice();
+    this.setData({ version: m.version });
+    this.renderServices(false);
+  },
+  /** Бэкенд пропал посреди сценария: пакет остаётся на экране, дальше считает телефон. */
+  detach(note: string) {
+    this.momentId = '';
+    this.setData({ decisionSrc: 'demo', decisionNote: note });
+    const run = store.run();
+    if (run) {
+      run.source = 'demo';
+      run.runId = undefined;
+    }
   },
 
   // ── M-05 ──
@@ -1046,6 +1120,32 @@ BccPage({
     if (!text || this.data.refining) return;
     const token = this.token;
     this.setData({ refining: true, refineNote: '' });
+    if (this.momentId) {
+      // G-04: фразу разбирает модель на бэкенде, бэкенд проверяет id услуг и считает итог.
+      const remote = await refineMoment(store.personaId(), this.momentId, text, this.data.version);
+      if (token !== this.token) return;
+      if (remote && 'error' in remote) {
+        this.setData({ refining: false, refineNote: remote.error, refineAsk: true, refineSource: 'rules', refineWhy: '' });
+        return;
+      }
+      if (remote) {
+        const ok = remote as RefineOut;
+        const src = ok.source === 'live' ? 'live' : 'rules';
+        if (ok.action === 'clarify') {
+          this.setData({ refining: false, refineNote: ok.question, refineAsk: true, refineSource: src, refineWhy: ok.why });
+          this.refines.push({ text, result: 'вопрос: ' + ok.question, source: src });
+        } else {
+          this.selected = ok.moment.selected.slice();
+          this.setData({ refining: false, refineNote: ok.note + ' · итог ' + plain(ok.moment.total), refineAsk: false, refineSource: src, refineWhy: ok.why, draft: '', version: ok.moment.version });
+          this.refines.push({ text, result: ok.note, source: src });
+          this.renderServices(true);
+        }
+        const rr = store.run();
+        if (rr) rr.refines = this.refines.slice();
+        return;
+      }
+      this.detach('Бэкенд не ответил — уточнение правилами на телефоне');
+    }
     const res = await refineSmart(text, this.services, this.selected, false);
     if (token !== this.token) return;
     const r = res.r;
@@ -1060,6 +1160,44 @@ BccPage({
     }
     const run = store.run();
     if (run) run.refines = this.refines.slice();
+  },
+
+  // ── S-03 · ожидаемое поступление до выплаты ──
+  async onExpected() {
+    const card = this.data.card;
+    if (!card || card.kind !== 'cashgap' || card.expectedAdded || this.data.paying) return;
+    const amount = personaById(store.personaId()).expected || 0;
+    if (!amount) return;
+    const token = this.token;
+    let f: Forecast | null = null;
+    let decisionKind = 'show';
+    if (this.momentId) {
+      const m = await expectedMoment(store.personaId(), this.momentId, amount);
+      if (token !== this.token) return;
+      if (m && m.forecast) {
+        f = m.forecast;
+        decisionKind = m.decision.kind;
+        this.setData({ version: m.version });
+      } else this.detach('Бэкенд не ответил — прогноз на телефоне');
+    }
+    if (!f) {
+      const o = this.outcome;
+      const base = o && o.forecast ? o.forecast : null;
+      if (!base) return;
+      f = liquidityForecast(base.balance, base.payroll, amount);
+      decisionKind = f.deficit > 0 ? 'show' : 'skip';
+    }
+    const covered = decisionKind !== 'show';
+    this.setData({
+      card: { ...card, expectedAdded: true, covered, afterText: signed(f.after), deficitText: plain(f.deficit) },
+      bars: this.barsOf(f),
+      sheetQuestion: covered ? 'С поступлением ' + plain(amount) + ' прогноз после зарплаты ' + signed(f.after) + '. Предупреждения нет.' : 'Даже с поступлением не хватит ' + plain(f.deficit) + '.',
+      momentTile: covered ? 'Зарплата покрыта' : 'Не хватит на зарплату',
+      islandSub: covered ? 'Прогноз ' + signed(f.after) + ' · предупреждения нет' : 'Не хватит ' + plain(f.deficit)
+    });
+    const run = store.run();
+    if (run) run.outcome = covered ? 'Поступление ' + plain(amount) + ' закрывает разрыв: прогноз ' + signed(f.after) : 'С поступлением всё ещё не хватает ' + plain(f.deficit);
+    this.syncCap();
   },
 
   // ── M-07 подтверждение ──
@@ -1089,6 +1227,26 @@ BccPage({
     }
     let receiptNo = 'BCC-' + Date.now().toString().slice(-6);
     const p = personaById(store.personaId());
+    if (this.momentId && card.kind === 'cashgap') {
+      const res = await confirmMoment(p.id, this.momentId, this.data.version);
+      if (res && !('error' in res)) {
+        const r = res.result;
+        store.saveDone(key, { title: r.title, lines: r.lines, total: 0, receiptNo: r.code, channel: 'backend' });
+        if (!res.repeat) {
+          store.count('reminders');
+          store.count('accepted');
+          store.addHistory({ mode: 'b2b', kind: 'reminder', title: 'Напоминание о зарплате', lines: r.lines, amount: 0 });
+        }
+        this.finishRun('Создано напоминание ' + r.code);
+        this.showResult(r.title, r.lines, 0, r.code, 'backend');
+        return;
+      }
+      if (res && 'error' in res) {
+        this.setData({ paying: false, errorOpen: true, errorText: res.error });
+        return;
+      }
+      this.detach('Бэкенд не ответил — напоминание на телефоне');
+    }
     if (card.kind === 'cashgap') {
       const lines = ['Напоминание: ' + card.dateText, 'Нужно добавить: ' + card.deficitText, 'Без списаний'];
       store.saveDone(key, { title: 'Напоминание создано', lines, total: 0, receiptNo, channel: 'demo' });
@@ -1108,6 +1266,27 @@ BccPage({
     if (hold.status !== 'held') {
       const text = hold.status === 'cancelled' ? 'Вы закрыли окно оплаты. Ничего не списано.' : hold.status === 'declined' ? 'Банк отказал: ' + (hold as any).reason : 'Платформа не ответила. Ничего не списано, можно повторить.';
       this.setData({ paying: false, errorOpen: true, errorText: text });
+      return;
+    }
+    if (this.momentId) {
+      // Списание делает бэкенд: сумма из каталога, версия пакета должна совпасть, повтор — та же квитанция.
+      const res = await confirmMoment(p.id, this.momentId, this.data.version);
+      if (token !== this.token) return;
+      if (res && !('error' in res)) {
+        const r = res.result;
+        const ch = sandbox ? 'sandbox' : 'backend';
+        store.saveDone(key, { title: r.title, lines: r.lines, total: r.total, receiptNo: r.code, channel: ch });
+        if (!res.repeat) {
+          store.count('accepted');
+          store.addHistory({ mode: 'b2c', kind: 'done', title: 'Пакет поездки', lines: r.lines, amount: r.total });
+        }
+        this.finishRun('Оформлено ' + r.total_text + ' · ' + r.code);
+        await sync(p.id).catch(() => false);
+        this.refresh(true);
+        this.showResult(r.title, r.lines, r.total, r.code, ch);
+        return;
+      }
+      this.setData({ paying: false, errorOpen: true, errorText: res && 'error' in res ? res.error : 'Нет связи с банком. Ничего не списано, можно повторить.' });
       return;
     }
     const lines = this.services.filter((s) => this.selected.indexOf(s.id) >= 0).map((s) => s.title + ' — ' + plain(s.price));
@@ -1139,10 +1318,12 @@ BccPage({
 
   // ── M-08 ──
   onLater() {
+    if (this.momentId) cancelMoment(store.personaId(), this.momentId).catch(() => false);
     store.addHistory({ mode: store.mode(), kind: 'hidden', title: 'Отложено', lines: [this.data.card ? this.data.card.reason : ''], amount: 0 });
     this.idle();
   },
   onHideCard() {
+    if (this.momentId) cancelMoment(store.personaId(), this.momentId).catch(() => false);
     const o = this.outcome;
     if (o) store.hide(o.decision.key, o.decision.reason);
     store.addHistory({ mode: store.mode(), kind: 'hidden', title: 'Скрыто навсегда', lines: [o ? o.decision.reason : ''], amount: 0 });

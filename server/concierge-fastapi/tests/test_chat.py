@@ -228,7 +228,7 @@ def test_llm_numbers_without_tools_fall_back_to_rules(make_api):
 def test_llm_text_without_numbers_and_tools_is_fine(make_api):
     a = make_api(transport=Script("Я помогаю только со счетами, платежами, билетами и BCC Mall."))
     sid = a.setup()
-    assert a.chat(sid, "расскажи анекдот")["source"] == "llm"
+    assert a.chat(sid, "расскажи про чёрные дыры")["source"] == "llm"  # «анекдот» ловит шаблон из 22484f0
 
 
 def test_llm_memo_marker_is_stripped(make_api):

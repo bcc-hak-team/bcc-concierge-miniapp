@@ -13,7 +13,7 @@
         <view class="cx-card cx-card--dark head">
           <view class="cx-between">
             <text class="cx-tag cx-tag--white">{{at}} · {{eventId}}</text>
-            <text class="cx-tag {{source === 'live' ? '' : 'cx-tag--coral'}}">{{source === 'live' ? 'LIVE · модель' : 'DEMO · правила на устройстве'}}</text>
+            <text class="cx-tag {{source === 'demo' ? 'cx-tag--coral' : ''}}">{{source === 'demo' ? 'DEMO · решение на телефоне' : source === 'live' ? 'LIVE · бэкенд' : source}}</text>
           </view>
           <text class="cx-w head__verdict">{{verdict}}</text>
           <text class="cx-w70 cx-t">{{reason}}</text>

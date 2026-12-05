@@ -79,7 +79,7 @@ export interface Done {
   lines: string[];
   total: number;
   receiptNo: string;
-  channel: 'sandbox' | 'demo';
+  channel: 'sandbox' | 'demo' | 'backend';
 }
 
 export interface Rule {

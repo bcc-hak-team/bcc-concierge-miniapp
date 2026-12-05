@@ -1,0 +1,548 @@
+{
+ "s01": {
+  "ok": true,
+  "repeat": false,
+  "moment": {
+   "id": "mo_86375e294854",
+   "op_id": "op-fx1",
+   "mode": "b2c",
+   "status": "shown",
+   "version": 1,
+   "event": {
+    "id": "op-fx1",
+    "mode": "b2c",
+    "merchant": "Air Astana",
+    "mcc": "4511",
+    "amount": 185000,
+    "currency": "KZT",
+    "receipt": {
+     "from": "ALA",
+     "to": "IST",
+     "city": "Стамбул",
+     "country": "TR",
+     "passengers": 2
+    }
+   },
+   "decision": {
+    "kind": "show",
+    "category": "travel",
+    "key": "travel:ALA-IST",
+    "reason": "Поездка ALA → IST на 2",
+    "facts": [
+     {
+      "label": "Платёж авиакомпании",
+      "value": "Air Astana · MCC 4511 · 185 000 ₸",
+      "source": "operation",
+      "source_label": "операция",
+      "ok": true
+     },
+     {
+      "label": "Маршрут",
+      "value": "ALA → IST, Стамбул",
+      "source": "receipt",
+      "source_label": "тестовая квитанция",
+      "ok": true
+     },
+     {
+      "label": "Пассажиры",
+      "value": "2",
+      "source": "receipt",
+      "source_label": "тестовая квитанция",
+      "ok": true
+     },
+     {
+      "label": "Услуги для страны",
+      "value": "Страховка выезжающих на двоих 5 000 ₸; eSIM Турция, 7 дней 4 990 ₸",
+      "source": "catalog",
+      "source_label": "тестовый каталог",
+      "ok": true
+     }
+    ],
+    "missing": []
+   },
+   "services": [
+    {
+     "id": "insurance",
+     "title": "Страховка выезжающих на двоих",
+     "price": 5000,
+     "note": "2 500 ₸ × 2",
+     "optional": false,
+     "price_text": "5 000 ₸",
+     "checked": true
+    },
+    {
+     "id": "esim",
+     "title": "eSIM Турция, 7 дней",
+     "price": 4990,
+     "note": "интернет 10 ГБ",
+     "optional": false,
+     "price_text": "4 990 ₸",
+     "checked": true
+    }
+   ],
+   "selected": [
+    "insurance",
+    "esim"
+   ],
+   "total": 9990,
+   "total_text": "9 990 ₸",
+   "forecast": null,
+   "tools": [
+    {
+     "name": "trip_catalog",
+     "input": {
+      "country": "TR",
+      "passengers": 2,
+      "arrival": null
+     },
+     "output": [
+      {
+       "id": "insurance",
+       "price": 5000
+      },
+      {
+       "id": "esim",
+       "price": 4990
+      }
+     ],
+     "ms": 1
+    }
+   ],
+   "steps": [
+    {
+     "id": "event",
+     "title": "Событие",
+     "detail": "Air Astana · MCC 4511 · 185 000 ₸ · op-fx1",
+     "ms": 1
+    },
+    {
+     "id": "guard",
+     "title": "Проверки",
+     "detail": "Согласие: есть · реквизиты скрыты · источники: операция, квитанция",
+     "ms": 1
+    },
+    {
+     "id": "detect",
+     "title": "Детектор",
+     "detail": "Показать: Поездка ALA → IST на 2",
+     "ms": 1
+    },
+    {
+     "id": "tool",
+     "title": "Инструмент: каталог поездки",
+     "detail": "2 услуги, цены в KZT",
+     "ms": 1
+    },
+    {
+     "id": "card",
+     "title": "Карточка",
+     "detail": "Собрана карточка момента",
+     "ms": 1
+    }
+   ],
+   "refines": [],
+   "result": null,
+   "ms": 1,
+   "created_at": "2026-12-05T15:12:47.385741",
+   "source": {
+    "decision": "backend",
+    "refine": null
+   }
+  }
+ },
+ "refine": {
+  "ok": true,
+  "refine": {
+   "action": "apply",
+   "note": "Убрал страховку",
+   "selected": [
+    "esim"
+   ],
+   "source": "live",
+   "why": "",
+   "ms": 1246
+  },
+  "moment": {
+   "id": "mo_86375e294854",
+   "op_id": "op-fx1",
+   "mode": "b2c",
+   "status": "shown",
+   "version": 2,
+   "event": {
+    "id": "op-fx1",
+    "mode": "b2c",
+    "merchant": "Air Astana",
+    "mcc": "4511",
+    "amount": 185000,
+    "currency": "KZT",
+    "receipt": {
+     "from": "ALA",
+     "to": "IST",
+     "city": "Стамбул",
+     "country": "TR",
+     "passengers": 2
+    }
+   },
+   "decision": {
+    "kind": "show",
+    "category": "travel",
+    "key": "travel:ALA-IST",
+    "reason": "Поездка ALA → IST на 2",
+    "facts": [
+     {
+      "label": "Платёж авиакомпании",
+      "value": "Air Astana · MCC 4511 · 185 000 ₸",
+      "source": "operation",
+      "source_label": "операция",
+      "ok": true
+     },
+     {
+      "label": "Маршрут",
+      "value": "ALA → IST, Стамбул",
+      "source": "receipt",
+      "source_label": "тестовая квитанция",
+      "ok": true
+     },
+     {
+      "label": "Пассажиры",
+      "value": "2",
+      "source": "receipt",
+      "source_label": "тестовая квитанция",
+      "ok": true
+     },
+     {
+      "label": "Услуги для страны",
+      "value": "Страховка выезжающих на двоих 5 000 ₸; eSIM Турция, 7 дней 4 990 ₸",
+      "source": "catalog",
+      "source_label": "тестовый каталог",
+      "ok": true
+     }
+    ],
+    "missing": []
+   },
+   "services": [
+    {
+     "id": "insurance",
+     "title": "Страховка выезжающих на двоих",
+     "price": 5000,
+     "note": "2 500 ₸ × 2",
+     "optional": false,
+     "price_text": "5 000 ₸",
+     "checked": false
+    },
+    {
+     "id": "esim",
+     "title": "eSIM Турция, 7 дней",
+     "price": 4990,
+     "note": "интернет 10 ГБ",
+     "optional": false,
+     "price_text": "4 990 ₸",
+     "checked": true
+    }
+   ],
+   "selected": [
+    "esim"
+   ],
+   "total": 4990,
+   "total_text": "4 990 ₸",
+   "forecast": null,
+   "tools": [
+    {
+     "name": "trip_catalog",
+     "input": {
+      "country": "TR",
+      "passengers": 2,
+      "arrival": null
+     },
+     "output": [
+      {
+       "id": "insurance",
+       "price": 5000
+      },
+      {
+       "id": "esim",
+       "price": 4990
+      }
+     ],
+     "ms": 1
+    }
+   ],
+   "steps": [
+    {
+     "id": "event",
+     "title": "Событие",
+     "detail": "Air Astana · MCC 4511 · 185 000 ₸ · op-fx1",
+     "ms": 1
+    },
+    {
+     "id": "guard",
+     "title": "Проверки",
+     "detail": "Согласие: есть · реквизиты скрыты · источники: операция, квитанция",
+     "ms": 1
+    },
+    {
+     "id": "detect",
+     "title": "Детектор",
+     "detail": "Показать: Поездка ALA → IST на 2",
+     "ms": 1
+    },
+    {
+     "id": "tool",
+     "title": "Инструмент: каталог поездки",
+     "detail": "2 услуги, цены в KZT",
+     "ms": 1
+    },
+    {
+     "id": "card",
+     "title": "Карточка",
+     "detail": "Собрана карточка момента",
+     "ms": 1
+    }
+   ],
+   "refines": [
+    {
+     "text": "Полис уже есть, оставь интернет",
+     "source": "live",
+     "ms": 1246,
+     "why": "",
+     "version_before": 1,
+     "result": "Убрал страховку",
+     "selected": [
+      "esim"
+     ],
+     "total": 4990,
+     "version": 2
+    }
+   ],
+   "result": null,
+   "ms": 1,
+   "created_at": "2026-12-05T15:12:47.385741",
+   "source": {
+    "decision": "backend",
+    "refine": "live"
+   }
+  }
+ },
+ "s02": {
+  "ok": true,
+  "repeat": false,
+  "moment": {
+   "id": "mo_af1ff1fd1bc6",
+   "op_id": "op-fx2",
+   "mode": "b2c",
+   "status": "skipped",
+   "version": 1,
+   "event": {
+    "id": "op-fx2",
+    "mode": "b2c",
+    "merchant": "Air Astana",
+    "mcc": "4511",
+    "amount": 185000,
+    "currency": "KZT"
+   },
+   "decision": {
+    "kind": "skip",
+    "category": "travel",
+    "key": "travel:unknown",
+    "reason": "Нет маршрута: квитанции нет, по платежу страну не определить",
+    "facts": [
+     {
+      "label": "Платёж авиакомпании",
+      "value": "Air Astana · MCC 4511 · 185 000 ₸",
+      "source": "operation",
+      "source_label": "операция",
+      "ok": true
+     },
+     {
+      "label": "Маршрут",
+      "value": "неизвестен",
+      "source": "receipt",
+      "source_label": "тестовая квитанция",
+      "ok": false
+     }
+    ],
+    "missing": [
+     "Маршрут (тестовая квитанция)"
+    ]
+   },
+   "services": [],
+   "selected": [],
+   "total": 0,
+   "total_text": "0 ₸",
+   "forecast": null,
+   "tools": [],
+   "steps": [
+    {
+     "id": "event",
+     "title": "Событие",
+     "detail": "Air Astana · MCC 4511 · 185 000 ₸ · op-fx2",
+     "ms": 1
+    },
+    {
+     "id": "guard",
+     "title": "Проверки",
+     "detail": "Согласие: есть · реквизиты скрыты · источники: операция",
+     "ms": 1
+    },
+    {
+     "id": "detect",
+     "title": "Детектор",
+     "detail": "Промолчать: Нет маршрута: квитанции нет, по платежу страну не определить",
+     "ms": 1
+    },
+    {
+     "id": "card",
+     "title": "Без карточки",
+     "detail": "Операция в ленте, карточки нет",
+     "ms": 1
+    }
+   ],
+   "refines": [],
+   "result": null,
+   "ms": 1,
+   "created_at": "2026-12-05T15:12:48.642954",
+   "source": {
+    "decision": "backend",
+    "refine": null
+   }
+  }
+ },
+ "s03": {
+  "ok": true,
+  "repeat": false,
+  "moment": {
+   "id": "mo_ada084d0e0c0",
+   "op_id": "op-fx3",
+   "mode": "b2b",
+   "status": "shown",
+   "version": 1,
+   "event": {
+    "id": "op-fx3",
+    "mode": "b2b",
+    "merchant": "ТРЦ Dostyk Plaza",
+    "mcc": "6513",
+    "amount": 950000,
+    "currency": "KZT",
+    "balance_after": 1190000,
+    "payroll": {
+     "amount": 1600000,
+     "in_days": 5
+    }
+   },
+   "decision": {
+    "kind": "show",
+    "category": "cashgap",
+    "key": "cashgap:payroll+5",
+    "reason": "Не хватает 410 000 ₸ на зарплату",
+    "facts": [
+     {
+      "label": "Остаток после платежа",
+      "value": "1 190 000 ₸",
+      "source": "account",
+      "source_label": "счёт",
+      "ok": true
+     },
+     {
+      "label": "Зарплата через 5 дн.",
+      "value": "1 600 000 ₸",
+      "source": "payroll",
+      "source_label": "ведомость",
+      "ok": true
+     },
+     {
+      "label": "Поступления до выплаты",
+      "value": "не ожидаются",
+      "source": "calendar",
+      "source_label": "план поступлений",
+      "ok": true
+     },
+     {
+      "label": "Прогноз после выплаты",
+      "value": "−410 000 ₸",
+      "source": "calendar",
+      "source_label": "план поступлений",
+      "ok": true
+     }
+    ],
+    "missing": []
+   },
+   "services": [],
+   "selected": [],
+   "total": 0,
+   "total_text": "0 ₸",
+   "forecast": {
+    "balance": 1190000,
+    "expected": 0,
+    "payroll": 1600000,
+    "after": -410000,
+    "deficit": 410000
+   },
+   "tools": [
+    {
+     "name": "liquidity_forecast",
+     "input": {
+      "balance": 1190000,
+      "payroll": 1600000,
+      "expected": 0
+     },
+     "output": {
+      "balance": 1190000,
+      "expected": 0,
+      "payroll": 1600000,
+      "after": -410000,
+      "deficit": 410000
+     },
+     "ms": 1
+    }
+   ],
+   "steps": [
+    {
+     "id": "event",
+     "title": "Событие",
+     "detail": "ТРЦ Dostyk Plaza · MCC 6513 · 950 000 ₸ · op-fx3",
+     "ms": 1
+    },
+    {
+     "id": "guard",
+     "title": "Проверки",
+     "detail": "Согласие: есть · реквизиты скрыты · источники: операция, остаток, ведомость",
+     "ms": 1
+    },
+    {
+     "id": "detect",
+     "title": "Детектор",
+     "detail": "Показать: Не хватает 410 000 ₸ на зарплату",
+     "ms": 1
+    },
+    {
+     "id": "tool",
+     "title": "Инструмент: прогноз ликвидности",
+     "detail": "После выплаты −410 000 ₸",
+     "ms": 1
+    },
+    {
+     "id": "card",
+     "title": "Карточка",
+     "detail": "Собрана карточка момента",
+     "ms": 1
+    }
+   ],
+   "refines": [],
+   "result": null,
+   "ms": 1,
+   "created_at": "2026-12-05T15:12:48.656885",
+   "source": {
+    "decision": "backend",
+    "refine": null
+   },
+   "forecast_view": {
+    "balance_text": "1 190 000 ₸",
+    "expected_text": "0 ₸",
+    "payroll_text": "1 600 000 ₸",
+    "after_text": "−410 000 ₸",
+    "deficit_text": "410 000 ₸",
+    "warning": true
+   }
+  }
+ }
+}

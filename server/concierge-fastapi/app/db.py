@@ -140,6 +140,30 @@ class Order(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
+class Moment(Base):
+    """AI-момент по одной операции: событие, решение детектора, пакет и журнал для X-Ray."""
+    __tablename__ = "moments"
+    __table_args__ = (UniqueConstraint("session_id", "op_id"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
+    persona_id: Mapped[str] = mapped_column(String(32))
+    op_id: Mapped[str] = mapped_column(String(64))
+    mode: Mapped[str] = mapped_column(String(8))
+    event: Mapped[dict[str, Any]] = mapped_column(JSON)
+    decision: Mapped[dict[str, Any]] = mapped_column(JSON)
+    services: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    selected: Mapped[list[str]] = mapped_column(JSON, default=list)
+    forecast: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(16), default="shown")  # shown | skipped | confirmed | cancelled
+    tools: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    refines: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
     pk: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

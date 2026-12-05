@@ -22,9 +22,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import chat as chat_mod
 from . import drafts, rules
+from . import moments as moments_mod
 from .bank import Bank, ToolError
 from .config import Settings
-from .db import Account, Base, Bill, Booking, ChatMessage, ChatSession, Contact, Draft, Loan, Order, Transaction, make_engine, make_sessionmaker
+from .db import Account, Base, Bill, Booking, ChatMessage, ChatSession, Contact, Draft, Loan, Moment, Order, Transaction, make_engine, make_sessionmaker
 from .llm import LLM, Transport
 from .seed import ensure_persona, load_seed, persona
 from .tools import TOOL_NAMES, run_tool
@@ -61,6 +62,60 @@ class ActionIn(SessionIn):
     option_id: str | None = Field(default=None, max_length=64)
     passengers: int = Field(default=1, ge=1, le=6)
     label: str | None = Field(default=None, max_length=120)
+
+
+class ReceiptIn(BaseModel):
+    from_: str = Field(alias="from", min_length=2, max_length=8)
+    to: str = Field(min_length=2, max_length=8)
+    city: str = Field(min_length=1, max_length=40)
+    country: str = Field(min_length=2, max_length=2)
+    passengers: int = Field(ge=1, le=9)
+    arrival: str | None = Field(default=None, max_length=5)
+
+    def as_dict(self) -> dict[str, Any]:
+        d = {"from": self.from_, "to": self.to, "city": self.city, "country": self.country, "passengers": self.passengers}
+        if self.arrival:
+            d["arrival"] = self.arrival
+        return d
+
+
+class PrefsIn(BaseModel):
+    consent: bool = True
+    hints_on: bool = True
+    categories_off: list[str] = Field(default_factory=list, max_length=4)
+    hidden: list[str] = Field(default_factory=list, max_length=50)
+    weekly_limit: int = Field(default=0, ge=0, le=50)
+    shown_this_week: int = Field(default=0, ge=0, le=1000)
+
+
+class MomentIn(SessionIn):
+    """Событие (G-01): сырые данные операции и доступные источники. Готового решения нет — его принимает детектор."""
+    op_id: str = Field(min_length=1, max_length=64)
+    merchant: str | None = Field(default=None, max_length=80)
+    mcc: str | None = Field(default=None, pattern=r"^\d{4}$")
+    amount: int | None = Field(default=None, gt=0, le=50_000_000)
+    currency: str = Field(default="KZT", pattern="^KZT$")
+    receipt: ReceiptIn | None = None
+    expected_income: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    prefs: PrefsIn = Field(default_factory=PrefsIn)
+
+
+class RefineIn(SessionIn):
+    text: str = Field(min_length=1, max_length=300)
+    version: int | None = None
+
+
+class SelectIn(SessionIn):
+    selected: list[str] = Field(max_length=10)
+    version: int | None = None
+
+
+class ExpectedIn(SessionIn):
+    amount: int = Field(ge=0, le=1_000_000_000)
+
+
+class VersionIn(SessionIn):
+    version: int
 
 
 class ToolIn(SessionIn):
@@ -108,7 +163,7 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
 
     @app.exception_handler(ToolError)
     async def _tool_error(_r: Request, e: ToolError):
-        status = 404 if e.code == "not_found" else 409 if e.code in ("not_pending", "expired", "already_confirmed", "insufficient_funds", "risk_ack_required", "over_debt") else 422
+        status = 404 if e.code == "not_found" else 409 if e.code in ("not_pending", "expired", "already_confirmed", "insufficient_funds", "risk_ack_required", "over_debt", "stale_version", "not_editable") else 422
         return JSONResponse({"ok": False, "error": {"code": e.code, "message": e.message}}, status_code=status)
 
     @app.exception_handler(RequestValidationError)
@@ -290,12 +345,69 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
                 "accounts": [bank.account_view(a) for a in bank.accounts()], "transactions": [bank.tx_view(t) for t in bank.transactions()[:max(1, min(limit, 500))]],
                 "pending_drafts": [drafts.draft_view(d) for d in drafts.pending_drafts(db, sess.id, bank.persona_id)]}
 
+    # ── AI-момент после платежа (G-01…G-06, X-01) ──
+    def moment_of(db: Session, session_id: str, moment_id: str):
+        _sess, bank = load(db, session_id)
+        mm = moments_mod.Moments(db, bank, llm)
+        return mm, mm.get(moment_id)
+
+    @app.post("/moments")
+    def post_moment(body: MomentIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        _sess, bank = load(db, body.session_id)
+        data = body.model_dump(exclude={"receipt", "prefs"})
+        data["receipt"] = body.receipt.as_dict() if body.receipt else None
+        data["prefs"] = body.prefs.model_dump()
+        m, repeat = moments_mod.Moments(db, bank, llm).create(data)
+        return {"ok": True, "repeat": repeat, "moment": moments_mod.view(m)}
+
+    @app.get("/moments/last")
+    def last_moment(session_id: str, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        _sess, bank = load(db, session_id)
+        m = moments_mod.Moments(db, bank, llm).last()
+        return {"ok": True, "moment": moments_mod.view(m) if m else None}
+
+    @app.get("/moments/{moment_id}")
+    def get_moment(moment_id: str, session_id: str, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        _mm, m = moment_of(db, session_id, moment_id)
+        return {"ok": True, "moment": moments_mod.view(m)}
+
+    @app.post("/moments/{moment_id}/refine")
+    def refine_moment(moment_id: str, body: RefineIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        rate_limit("refine:" + body.session_id)
+        mm, m = moment_of(db, body.session_id, moment_id)
+        res = mm.refine(m, body.text, body.version)
+        return {"ok": True, "refine": res, "moment": moments_mod.view(m)}
+
+    @app.post("/moments/{moment_id}/select")
+    def select_moment(moment_id: str, body: SelectIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        mm, m = moment_of(db, body.session_id, moment_id)
+        mm.select(m, body.selected, body.version)
+        return {"ok": True, "moment": moments_mod.view(m)}
+
+    @app.post("/moments/{moment_id}/expected")
+    def expected_moment(moment_id: str, body: ExpectedIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        mm, m = moment_of(db, body.session_id, moment_id)
+        mm.expected(m, body.amount)
+        return {"ok": True, "moment": moments_mod.view(m)}
+
+    @app.post("/moments/{moment_id}/confirm")
+    def confirm_moment(moment_id: str, body: VersionIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        mm, m = moment_of(db, body.session_id, moment_id)
+        result, repeat = mm.confirm(m, body.version)
+        return {"ok": True, "repeat": repeat, "result": result, "moment": moments_mod.view(m)}
+
+    @app.post("/moments/{moment_id}/cancel")
+    def cancel_moment(moment_id: str, body: SessionIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        mm, m = moment_of(db, body.session_id, moment_id)
+        mm.cancel(m)
+        return {"ok": True, "moment": moments_mod.view(m)}
+
     @app.post("/reset")
     def reset(body: SessionIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
         sess = db.get(ChatSession, body.session_id)
         if sess is None:
             raise ApiError(404, "unknown_session", "Сессия не найдена")
-        for model in (Account, Transaction, Loan, Bill, Contact, Draft, Booking, Order, ChatMessage):
+        for model in (Account, Transaction, Loan, Bill, Contact, Draft, Booking, Order, ChatMessage, Moment):
             db.execute(delete(model).where(model.session_id == sess.id))
         sess.ctx = {}
         t = now()
