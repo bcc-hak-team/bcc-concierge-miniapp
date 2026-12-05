@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { apiToken, apiUrl, saveConnection } from './api';
+import Analytics from './pages/Analytics';
 import Evals from './pages/Evals';
 import Moments from './pages/Moments';
 import Overview from './pages/Overview';
 import Risk from './pages/Risk';
 import Sessions from './pages/Sessions';
 
-type Tab = 'overview' | 'moments' | 'sessions' | 'risk' | 'evals';
-const TABS: [Tab, string][] = [['overview', 'Обзор'], ['moments', 'Решения'], ['sessions', 'Сессии'], ['risk', 'Антифрод'], ['evals', 'Evals']];
+type Tab = 'overview' | 'analytics' | 'moments' | 'sessions' | 'risk' | 'evals';
+const TABS: [Tab, string][] = [['overview', 'Обзор'], ['analytics', 'Эффект для банка'], ['moments', 'Решения'], ['sessions', 'Сессии'], ['risk', 'Антифрод'], ['evals', 'Evals']];
 
 function initialTab(): Tab {
   const h = location.hash.replace('#', '') as Tab;
@@ -50,6 +51,7 @@ export default function App() {
       </header>
       <main className="main">
         {tab === 'overview' ? <Overview refreshKey={refreshKey} /> : null}
+        {tab === 'analytics' ? <Analytics refreshKey={refreshKey} /> : null}
         {tab === 'moments' ? <Moments refreshKey={refreshKey} onSession={openSession} /> : null}
         {tab === 'sessions' ? <Sessions refreshKey={refreshKey} open={session} setOpen={setSession} /> : null}
         {tab === 'risk' ? <Risk refreshKey={refreshKey} onSession={openSession} /> : null}
