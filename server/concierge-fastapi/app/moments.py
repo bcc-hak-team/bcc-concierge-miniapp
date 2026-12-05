@@ -28,7 +28,7 @@ from .llm import LLM
 log = logging.getLogger("concierge.moments")
 
 SOURCE_LABEL = {"operation": "операция", "receipt": "тестовая квитанция", "catalog": "тестовый каталог", "account": "счёт",
-                "payroll": "ведомость", "calendar": "план поступлений"}
+                "payroll": "ведомость", "calendar": "план поступлений", "history": "история операций"}
 CATEGORY_LABEL = {"travel": "Поездки", "cashgap": "Кассовый разрыв"}
 AIRLINE_MCC = re.compile(r"^(3[0-2]\d\d|33[0-4]\d|3350|4511)$")
 
@@ -38,6 +38,26 @@ TRIP_CATALOG = {
     "AE": {"insurance_pp": 3000, "esim": 5990, "transfer": 15000, "country": "ОАЭ", "airport": "DXB"},
 }
 SHORT = {"insurance": "страховку", "esim": "eSIM", "transfer": "трансфер"}
+
+# Слайд 3: одно событие подходит многим услугам банка и партнёров. Рассматриваем все,
+# в карточку берём только те, для которых есть данные и предложение в тестовом каталоге.
+# Одно событие — одна редактируемая карточка, а не десять уведомлений.
+CANDIDATES: list[dict[str, str]] = [
+    {"id": "insurance", "label": "Страховка выезжающих", "owner": "bank"},
+    {"id": "esim", "label": "eSIM / роуминг", "owner": "partner"},
+    {"id": "transfer", "label": "Трансфер аэропорт → отель", "owner": "partner"},
+    {"id": "installment", "label": "Рассрочка 0-0-6 на билеты", "owner": "bank"},
+    {"id": "fx", "label": "Счёт в валюте страны", "owner": "bank"},
+    {"id": "travel_card", "label": "Карта для поездки", "owner": "bank"},
+    {"id": "hotel", "label": "Отель", "owner": "partner"},
+    {"id": "lounge", "label": "Бизнес-зал в аэропорту", "owner": "partner"},
+]
+OWNER_LABEL = {"bank": "банк", "partner": "партнёр"}
+
+# Модельный доход банка — допущения команды для экрана экономики, не факт и не цена клиента.
+BANK_MARGIN = {"insurance": (0.25, "агентская комиссия банка 25% от премии"),
+               "esim": (0.10, "партнёрское вознаграждение 10%"),
+               "transfer": (0.10, "партнёрское вознаграждение 10%")}
 REFINE_TIMEOUT_S = 8.0
 
 
@@ -62,6 +82,57 @@ def liquidity_forecast(balance: int, payroll: int, expected: int) -> dict[str, i
     return {"balance": balance, "expected": expected, "payroll": payroll, "after": after, "deficit": -after if after < 0 else 0}
 
 
+def consider(r: dict[str, Any], client: dict[str, Any], prefs: dict[str, Any]) -> list[dict[str, Any]]:
+    """Все кандидаты по поездке: что берём в карточку и почему, что пропускаем и почему."""
+    c = TRIP_CATALOG.get(r["country"]) or {}
+    priced = {s["id"]: s for s in trip_catalog(r["country"], int(r["passengers"]), r.get("arrival"))}
+    hidden = prefs.get("hidden") or []
+    out: list[dict[str, Any]] = []
+    for cand in CANDIDATES:
+        sid = cand["id"]
+        row: dict[str, Any] = {"id": sid, "label": cand["label"], "owner": OWNER_LABEL[cand["owner"]], "price": None, "status": "skip", "reason": ""}
+        if sid in priced:
+            row["price"] = priced[sid]["price"]
+        if "service:" + sid in hidden:
+            row["reason"] = "Клиент скрыл это предложение"
+        elif sid == "insurance" and client.get("travel_policy"):
+            row["reason"] = "Полис выезжающих уже куплен: " + str(client["travel_policy"])
+        elif sid == "esim" and client.get("roaming"):
+            row["reason"] = "Роуминг уже подключён: " + str(client["roaming"])
+        elif sid == "transfer" and sid not in priced:
+            row["reason"] = "Нет времени прилёта в квитанции" if c.get("transfer") else "Нет предложения партнёра для страны"
+        elif sid == "installment":
+            row["reason"] = "Билет уже оплачен — рассрочку предлагают в момент оплаты"
+        elif sid not in priced:
+            row["reason"] = "Нет в тестовом каталоге для «" + (c.get("country") or r["country"]) + "»"
+        elif priced[sid]["optional"]:
+            row.update({"status": "optional", "reason": "Есть время прилёта " + str(r.get("arrival")) + " и предложение партнёра — по желанию клиента"})
+        else:
+            row.update({"status": "offer", "reason": {"insurance": "Выезд за рубеж на " + str(r["passengers"]) + ", активного полиса нет",
+                                                       "esim": "Международный маршрут, роуминг не подключён"}.get(sid, "Есть в каталоге")})
+        out.append(row)
+    return out
+
+
+def services_from(r: dict[str, Any], considered: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    keep = {x["id"] for x in considered if x["status"] in ("offer", "optional")}
+    return [s for s in trip_catalog(r["country"], int(r["passengers"]), r.get("arrival")) if s["id"] in keep]
+
+
+def economics(services: list[dict[str, Any]], selected: list[str]) -> dict[str, Any]:
+    """Цена для клиента и модельный доход банка — разные числа. Доход только с допущениями."""
+    client = total(services, selected)
+    lines, income = [], 0
+    for s in services:
+        if s["id"] in selected and s["id"] in BANK_MARGIN:
+            rate, why = BANK_MARGIN[s["id"]]
+            part = int(round(s["price"] * rate))
+            income += part
+            lines.append(s["title"] + ": " + plain(part) + " — " + why)
+    return {"client_total": client, "client_total_text": plain(client), "bank_income": income, "bank_income_text": plain(income),
+            "assumptions": lines + ["Допущения команды для демо, не тарифы банка. Чек клиента не равен доходу банка."]}
+
+
 def total(services: list[dict[str, Any]], selected: list[str]) -> int:
     return sum(s["price"] for s in services if s["id"] in selected)
 
@@ -84,12 +155,20 @@ def detect(e: dict[str, Any], prefs: dict[str, Any], seen_key: bool = False) -> 
             # Направление из прошлой поездки не подставляем: без квитанции страны нет.
             return _skip("travel", "travel:unknown", "Нет маршрута: квитанции нет, по платежу страну не определить", facts, ["Маршрут (тестовая квитанция)"])
         facts.append(_fact("Пассажиры", str(r["passengers"]), "receipt", True))
+        if r.get("arrival"):
+            facts.append(_fact("Время прилёта", str(r["arrival"]), "receipt", True))
+        client = e.get("client") or {}
+        facts.append(_fact("Полис выезжающих", str(client["travel_policy"]) if client.get("travel_policy") else "нет за 60 дней", "history", True))
         key = "travel:" + r["from"] + "-" + r["to"]
-        services = trip_catalog(r["country"], r["passengers"], r.get("arrival"))
+        considered = consider(r, client, prefs)
+        services = services_from(r, considered)
         facts.append(_fact("Услуги для страны", "; ".join(s["title"] + " " + plain(s["price"]) for s in services) if services else "нет в каталоге", "catalog", bool(services)))
         if not services:
-            return _skip("travel", key, "Для страны нет услуг в каталоге", facts, ["Услуги для страны в каталоге"])
-        return _gate(prefs, "travel", key, "Поездка " + r["from"] + " → " + r["to"] + " на " + str(r["passengers"]), facts, seen_key)
+            d = _skip("travel", key, "Для поездки нечего предложить: всё уже есть или нет в каталоге", facts, ["Услуги для страны в каталоге"])
+        else:
+            d = _gate(prefs, "travel", key, "Поездка " + r["from"] + " → " + r["to"] + " на " + str(r["passengers"]), facts, seen_key)
+        d["considered"] = considered
+        return d
 
     if e.get("balance_after") is None or not e.get("payroll"):
         facts.append(_fact("Остаток и ведомость", "нет данных", "account", False))
@@ -284,6 +363,18 @@ class Moments:
             event["receipt"] = {"from": str(r["from"]), "to": str(r["to"]), "city": str(r["city"]), "country": str(r["country"]),
                                 "passengers": int(r["passengers"]), **({"arrival": str(r["arrival"])} if r.get("arrival") else {})}
             sources.append("квитанция")
+            # Факты о клиенте — из его операций, а не из прошлой квитанции: маршрут не подставляем.
+            since = b.now - timedelta(days=60)
+            client: dict[str, Any] = {}
+            for tx_ in b.transactions():
+                if tx_.at is not None and tx_.at.replace(tzinfo=None) < since.replace(tzinfo=None):
+                    continue
+                low = (tx_.title + " " + (tx_.subtitle or "")).lower()
+                if tx_.amount < 0 and "страхов" in low and ("выезж" in low or "travel" in low) and "travel_policy" not in client:
+                    client["travel_policy"] = tx_.title
+                if tx_.amount < 0 and ("роуминг" in low or "esim" in low) and "roaming" not in client:
+                    client["roaming"] = tx_.title
+            event["client"] = client
         if mode == "b2b":
             # Остаток — с настоящего счёта банка, ведомость и план поступлений — отдельные данные.
             event["balance_after"] = main.balance
@@ -309,11 +400,13 @@ class Moments:
         if mode == "b2c" and event.get("receipt"):
             t = time.perf_counter()
             r = event["receipt"]
-            services = trip_catalog(r["country"], r["passengers"], r.get("arrival"))
+            considered = decision.get("considered") or consider(r, event.get("client") or {}, prefs)
+            services = services_from(r, considered)
             tools.append({"name": "trip_catalog", "input": {"country": r["country"], "passengers": r["passengers"], "arrival": r.get("arrival")},
                           "output": [{"id": s["id"], "price": s["price"]} for s in services] or "страны нет в каталоге",
                           "ms": max(1, round((time.perf_counter() - t) * 1000))})
-            step("tool", "Инструмент: каталог поездки", str(len(services)) + " услуги, цены в KZT" if services else "пусто", t)
+            n_skip = sum(1 for x in considered if x["status"] == "skip")
+            step("tool", "Инструмент: каталог поездки", str(len(considered)) + " кандидатов → в карточке " + str(len(services)) + ", пропущено " + str(n_skip) if services else "пусто", t)
         if mode == "b2b" and event.get("payroll"):
             t = time.perf_counter()
             forecast = liquidity_forecast(event["balance_after"], event["payroll"]["amount"], int(event.get("expected_income") or 0))
@@ -460,6 +553,8 @@ def view(m: Moment) -> dict[str, Any]:
         "result": m.result, "ms": m.ms, "created_at": m.created_at.isoformat(),
         "source": {"decision": "backend", "refine": "live" if "live" in sources else "rules" if sources else None},
     }
+    if m.decision.get("category") == "travel" and m.services:
+        out["economics"] = economics(m.services, m.selected)
     if f:
         out["forecast_view"] = {"balance_text": plain(f["balance"]), "expected_text": plain(f["expected"]), "payroll_text": plain(f["payroll"]),
                                 "after_text": signed(f["after"]), "deficit_text": plain(f["deficit"]), "warning": f["deficit"] > 0}

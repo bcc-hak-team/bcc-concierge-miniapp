@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { conciergeCall, connect } from '../concierge/core/backend';
+import { conciergeCall, connect, chat } from '../concierge/core/backend';
 import { createMoment, refineMoment, toOutcome } from '../concierge/core/moment-api';
 import type { PaymentEvent } from '../concierge/core/engine';
 
@@ -74,6 +74,19 @@ describe('AI-момент с бэкенда', () => {
     assert.equal(o.decision.kind, 'show');
     assert.deepEqual([o.forecast!.balance, o.forecast!.after, o.forecast!.deficit], [1190000, -410000, 410000]);
     assert.ok(m!.forecast_view!.warning);
+  });
+
+  test('чат из карточки: moment_id уходит на бэкенд, черновик возвращается', async () => {
+    const after = { ...F.s01.moment, selected: ['esim'], total: 4990, version: 2 };
+    const calls = online({
+      'POST /chat': () => ({ reply: { text: 'Оставил eSIM. Итого 4 990 ₸.', follow: [] }, source: 'llm', tools: [{ name: 'moment_refine', ms: 900, ok: true, source: 'live' }], moment: after })
+    });
+    await connect('aigerim');
+    const a = await chat('aigerim', 'Полис уже есть, оставь интернет', F.s01.moment.id);
+    const body = calls.filter((c) => c.path === '/chat')[0].body;
+    assert.equal(body.moment_id, F.s01.moment.id);
+    assert.equal(a!.refineSource, 'live');
+    assert.deepEqual(a!.moment!.selected, ['esim']);
   });
 
   test('сеть пропала — null, главная уходит на локальный конвейер', async () => {

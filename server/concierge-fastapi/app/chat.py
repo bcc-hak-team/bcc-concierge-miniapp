@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 
 from . import catalog, rules
 from .bank import Bank
-from .db import ChatMessage, ChatSession, Draft
+from . import moment_chat
+from .db import ChatMessage, ChatSession, Draft, Moment
 from .llm import LLM, LLMError
 from .prompts import system_prompt
 from .reply import CUR, PREV, attach, empty, follow_for, text_from_attachments
@@ -252,19 +253,33 @@ def _edge_case(message: str, bank: Bank, state: dict[str, Any], lang: str, model
     return None
 
 
-def chat(db: Session, llm: LLM, sess: ChatSession, bank: Bank, message: str, lang: str, timeout: float) -> dict[str, Any]:
+def chat(db: Session, llm: LLM, sess: ChatSession, bank: Bank, message: str, lang: str, timeout: float, moment: Moment | None = None) -> dict[str, Any]:
     started = time.monotonic()
     past = history(db, sess.id, bank.persona_id)
     state = dict(sess.ctx or {})
     trace: list[dict[str, Any]] = []
     source = "rules"
     reply: dict[str, Any] | None = None
+    if moment is not None:
+        # Чат из карточки: тот же черновик, цифры — от бэкенда (доработка 3).
+        from .moments import Moments
+
+        got = moment_chat.turn(Moments(db, bank, llm), moment, message)
+        if got is not None:
+            reply, source, trace = got
+            remember(db, bank, "user", message)
+            remember(db, bank, "assistant", reply["text"])
+            sess.updated_at = bank.now
+            log.info("chat moment=%s source=%s tools=%s", moment.id, source, ",".join(t["name"] for t in trace))
+            return {"reply": reply, "source": source, "tools": trace, "ms": int((time.monotonic() - started) * 1000), "moment": moment_chat.payload(moment)}
     greeting = bool(re.fullmatch(r"(привет|приветик|здравствуй|здравствуйте|доброе утро|добрый день|добрый вечер|сәлем|салем|сәлеметсіз бе|как дела|как ты|ты кто|кто ты|что ты умеешь|чем можешь помочь|чем поможешь)", rules.normalize(message)))
     # При включённой модели пропускаем приветствие через обычный ход, чтобы
     # оно осталось в истории и продолжение диалога не теряло реплику.
     reply = None if llm.enabled and greeting else _edge_case(message, bank, state, lang, llm.enabled)
     if reply is None and llm.enabled:
         msgs: list[dict[str, Any]] = [{"role": "system", "content": system_prompt(bank.persona, bank.today, lang)}]
+        if moment is not None:
+            msgs.append({"role": "system", "content": moment_chat.context_prompt(moment)})
         msgs += [{"role": m.role, "content": m.content} for m in past]
         msgs.append({"role": "user", "content": message})
         created: list[str] = []
@@ -290,7 +305,10 @@ def chat(db: Session, llm: LLM, sess: ChatSession, bank: Bank, message: str, lan
     sess.ctx = state
     sess.updated_at = bank.now
     log.info("chat source=%s tools=%s ms=%d", source, ",".join(t["name"] for t in trace), int((time.monotonic() - started) * 1000))
-    return {"reply": reply, "source": source, "tools": trace, "ms": int((time.monotonic() - started) * 1000)}
+    out: dict[str, Any] = {"reply": reply, "source": source, "tools": trace, "ms": int((time.monotonic() - started) * 1000)}
+    if moment is not None:
+        out["moment"] = moment_chat.payload(moment)
+    return out
 
 
 def action(db: Session, sess: ChatSession, bank: Bank, action_id: str, period: str | None, option_id: str | None, passengers: int, label: str | None) -> dict[str, Any]:

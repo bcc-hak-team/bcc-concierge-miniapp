@@ -33,6 +33,10 @@ BccPage({
     tools: [] as { name: string; input: string; output: string; ms: number }[],
     refines: [] as { id: number; text: string; result: string; source: string }[],
     rules: [] as { id: string; what: string; limitText: string; on: boolean }[],
+    /** Слайд 3: все рассмотренные услуги, что взяли и почему пропустили остальные. */
+    considered: [] as { id: string; label: string; owner: string; priceText: string; status: string; statusText: string; reason: string }[],
+    /** X-02: цена для клиента и модельный доход банка — отдельно, доход с допущениями. */
+    eco: null as null | { clientText: string; incomeText: string; assumptions: string[] },
     outcome: ''
   },
 
@@ -88,6 +92,11 @@ BccPage({
           tools: m.tools.map((t) => ({ name: t.name, input: typeof t.input === 'string' ? t.input : JSON.stringify(t.input), output: typeof t.output === 'string' ? t.output : JSON.stringify(t.output), ms: t.ms })),
           toolsCount: m.tools.length,
           steps: m.steps.map((st) => ({ id: st.id, title: st.title + ' · ' + st.ms + ' мс', detail: st.detail, on: true })),
+          considered: (d2.considered || []).map((c) => ({
+            id: c.id, label: c.label, owner: c.owner, priceText: c.price === null ? '—' : plain(c.price), status: c.status,
+            statusText: c.status === 'offer' ? 'в карточке' : c.status === 'optional' ? 'по желанию' : 'пропущено', reason: c.reason
+          })),
+          eco: m.economics ? { clientText: m.economics.client_total_text, incomeText: m.economics.bank_income_text, assumptions: m.economics.assumptions } : null,
           refines: m.refines.map((r, i) => ({ id: i, text: r.text, result: r.result + (r.why ? ' · ' + r.why : ''), source: r.source === 'live' ? 'live · GPT ' + r.ms + ' мс' : 'правила бэкенда' })),
           outcome: m.status === 'confirmed' && m.result ? m.result.title + ' · ' + m.result.code : cur.outcome
         });

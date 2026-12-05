@@ -145,3 +145,69 @@ def test_model_timeout_keeps_package(make_api):
     m = moment(api, sid, "op-10", receipt=TR)["moment"]
     r = post(api, m["id"], "refine", session_id=sid, text="убери страховку", version=1).json()
     assert r["refine"]["source"] == "rules" and r["moment"]["selected"] == ["esim"]
+
+
+def chat(api, sid, mid, text):
+    r = api.c.post("/chat", json={"session_id": sid, "message": text, "moment_id": mid})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_chat_drives_the_card(api):
+    """Доработка 3: «почему» → «полис есть» → ручной возврат страховки → «а сколько теперь?»."""
+    sid = api.setup("aigerim")
+    before = api.balance(sid)
+    m = moment(api, sid, "op-c1", receipt=TR)["moment"]
+    why = chat(api, sid, m["id"], "Почему мне это предложили?")
+    assert "из тестовой квитанции" in why["reply"]["text"] and "из тестового каталога" in why["reply"]["text"]
+    assert "ALA → IST" in why["reply"]["text"] and "2 пассажира" in why["reply"]["text"]
+    r = chat(api, sid, m["id"], "Полис уже есть, оставь интернет")
+    assert r["reply"]["text"] == "Оставил eSIM. Итого 4" + NB + "990" + NB + "₸."
+    assert r["moment"]["selected"] == ["esim"] and r["moment"]["total"] == 4990 and r["moment"]["version"] == 2
+    assert r["tools"][0]["name"] == "moment_refine"
+    # карточка видит тот же черновик
+    card = api.c.get("/moments/" + m["id"], params={"session_id": sid}).json()["moment"]
+    assert card["selected"] == ["esim"] and card["version"] == 2
+    # клиент вручную возвращает страховку
+    post(api, m["id"], "select", session_id=sid, selected=["insurance", "esim"], version=2)
+    q = chat(api, sid, m["id"], "А сколько теперь?")
+    assert q["reply"]["text"].endswith("Итого 9" + NB + "990" + NB + "₸.")
+    vague = chat(api, sid, m["id"], "убери это")
+    assert vague["reply"]["text"].startswith("Что убрать") and vague["moment"]["version"] == 3
+    # из чата не оформляется: деньги не двигаются
+    chat(api, sid, m["id"], "Оформи пакет")
+    assert api.balance(sid) == before - 185000
+    ok = post(api, m["id"], "confirm", session_id=sid, version=3).json()
+    assert ok["result"]["total"] == 9990
+    late = chat(api, sid, m["id"], "убери страховку")
+    assert "уже оформлен" in late["reply"]["text"]
+
+
+def test_candidates_reasons_and_economics(api):
+    sid = api.setup("aigerim")
+    m = moment(api, sid, "op-c2", receipt=TR)["moment"]
+    cons = {c["id"]: c for c in m["decision"]["considered"]}
+    assert len(cons) == 8 and [k for k, c in cons.items() if c["status"] == "offer"] == ["insurance", "esim"]
+    assert cons["transfer"]["status"] == "skip" and "времени прилёта" in cons["transfer"]["reason"]
+    assert cons["fx"]["status"] == "skip" and cons["installment"]["status"] == "skip"
+    eco = m["economics"]
+    assert eco["client_total"] == 9990 and eco["bank_income"] == 1250 + 499 and len(eco["assumptions"]) == 3
+    # трансфер — только при известном времени прилёта и по желанию клиента
+    m2 = moment(api, sid, "op-c3", receipt={**TR, "arrival": "14:20"})["moment"]
+    assert {c["id"]: c["status"] for c in m2["decision"]["considered"]}["transfer"] == "optional" and m2["total"] == 9990
+    # скрытая услуга не попадает в карточку
+    m3 = moment(api, sid, "op-c4", receipt=TR, prefs={"hidden": ["service:esim"]})["moment"]
+    assert [s["id"] for s in m3["services"]] == ["insurance"]
+
+
+def test_chat_live_refine_and_model_down(make_api):
+    import httpx
+    s = JsonScript({"action": "apply", "selected": ["esim"], "question": ""}, httpx.ReadTimeout("slow"))
+    api = make_api(transport=s, llm_api_key="k")
+    sid = api.setup("aigerim")
+    m = moment(api, sid, "op-c5", receipt=TR)["moment"]
+    r = chat(api, sid, m["id"], "Полис уже есть, оставь интернет")
+    assert r["source"] == "llm" and r["tools"][0]["source"] == "live" and r["moment"]["total"] == 4990
+    # модель упала — правила, предыдущий выбор не теряется
+    r2 = chat(api, sid, m["id"], "верни страховку")
+    assert r2["tools"][0]["source"] == "rules" and r2["moment"]["selected"] == ["insurance", "esim"]

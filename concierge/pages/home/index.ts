@@ -185,6 +185,8 @@ BccPage({
   eventKey: '',
   /** Решение бэкенда по этой операции (G-01…G-05). Пусто — локальный конвейер (demo). */
   momentId: '',
+  /** Сколько кандидатов детектор рассмотрел и не предложил (для ответа «почему» в чате). */
+  skippedN: 0,
   /** Профиль локальных синтетических операций. */
   profile: null as ReturnType<typeof profileFromOperations> | null,
   profileFor: '',
@@ -344,6 +346,8 @@ BccPage({
     this.syncBackend();
     this.setData({ th: themeCls() });
     this.syncCap();
+    // Вернулись из чата о поездке: там могли поменять состав того же черновика.
+    this.pullDraft();
     // Вернулись из чата о поездке: уточнение применяем к пакету и показываем карточку.
     const h = store.takeHandoff();
     if (h && this.data.card) {
@@ -486,6 +490,8 @@ BccPage({
     this.token++;
     this.outcome = null;
     this.momentId = '';
+    this.skippedN = 0;
+    store.setTripDraft(null);
     this.closeSheet();
     this.setData({
       island: 'idle',
@@ -769,6 +775,7 @@ BccPage({
           return;
         }
         this.momentId = m.id;
+        this.skippedN = (m.decision.considered || []).filter((c) => c.status === 'skip').length;
         this.setData({ decisionSrc: 'backend', decisionNote: '', version: m.version });
         sync(p.id).then(() => this.refresh(true)).catch((e) => console.error('[home] sync', e));
         this.play(toOutcome(m, event), token, started, p.name);
@@ -992,6 +999,7 @@ BccPage({
         this.syncCap();
       }, 450);
     } else this.syncCap();
+    this.saveDraft();
     const run = store.run();
     if (run) {
       run.total = sum;
@@ -1071,6 +1079,28 @@ BccPage({
         })
         .catch((e) => console.error('[home] select', e));
     }
+  },
+  /** Черновик поездки для чата: тот же выбор, цены и версия, что в карточке. */
+  saveDraft() {
+    const c = this.data.card as CardVM | null;
+    const e = this.outcome ? this.outcome.event : null;
+    if (!c || c.kind !== 'travel' || !e || !e.receipt) return;
+    const r = e.receipt;
+    store.setTripDraft({
+      personaId: store.personaId(), momentId: this.momentId, route: r.from + ' → ' + r.to, city: r.city, passengers: r.passengers,
+      merchant: e.merchant, mcc: e.mcc, amount: e.amount, services: this.services.slice(), selected: this.selected.slice(),
+      version: this.data.version, status: 'shown', skipped: this.skippedN
+    });
+  },
+  /** Вернулись из чата: выбор, изменённый там, — на карточке (бэкенд уже его зафиксировал). */
+  pullDraft() {
+    const c = this.data.card as CardVM | null;
+    const d = store.tripDraft(store.personaId());
+    if (!c || c.kind !== 'travel' || !d || d.momentId !== this.momentId || d.status !== 'shown') return;
+    if (d.selected.join(',') === this.selected.join(',') && d.version === this.data.version) return;
+    this.selected = d.selected.slice();
+    this.setData({ version: d.version });
+    this.renderServices(true);
   },
   /** Состав и версия пакета — как на бэкенде. */
   applyMoment(m: MomentDTO) {
@@ -1305,6 +1335,8 @@ BccPage({
     if (run) run.outcome = outcome;
   },
   showResult(title: string, lines: string[], sum: number, receiptNo: string, channel: string) {
+    const d = store.tripDraft(store.personaId());
+    if (d) store.setTripDraft({ ...d, status: 'confirmed' });
     this.closeSheet();
     this.setData({ paying: false, card: null, island: 'done', islandTitle: t('done', store.lang()), islandSub: title, result: { title, lines, receiptNo, totalText: sum ? plain(sum) : '0 ₸', channel } });
     this.flashCap();
@@ -1379,10 +1411,11 @@ BccPage({
     if (c && c.kind === 'travel') {
       // Чат сразу в контексте поездки: город, состав и итог пакета.
       const items = this.services.filter((x) => this.selected.indexOf(x.id) >= 0).map((x) => x.title).join(', ');
-      this.go('/concierge/pages/chat/index?ctx=trip&city=' + encodeURIComponent(c.city || '') + '&total=' + encodeURIComponent(this.data.totalText) + '&items=' + encodeURIComponent(items));
+      this.saveDraft();
+      this.go('/concierge/pages/chat/index?ctx=trip&city=' + encodeURIComponent(c.city || '') + '&total=' + encodeURIComponent(this.data.totalText) + '&items=' + encodeURIComponent(items) + '&mid=' + encodeURIComponent(this.momentId));
       return;
     }
-    this.go('/concierge/pages/chat/index?q=' + encodeURIComponent('Как закрыть кассовый разрыв?'));
+    this.go('/concierge/pages/chat/index?q=' + encodeURIComponent('Как закрыть кассовый разрыв?') + (this.momentId ? '&mid=' + encodeURIComponent(this.momentId) : ''));
   },
   onMomentTile() {
     if (this.data.card) this.openSheet();

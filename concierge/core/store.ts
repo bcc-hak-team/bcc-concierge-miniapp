@@ -3,6 +3,7 @@
 // запусками (M-08, M-10, M-12, X-03). Балансы и ленты живут в памяти,
 // «Сброс» (M-02) возвращает начальные. Всё синтетическое.
 
+import type { TripDraft } from './trip-chat';
 import type { Category, Decision, Mode, PaymentEvent, Prefs } from './engine';
 import { personaById, PERSONAS } from './data';
 import type { FeedOp } from './data';
@@ -167,6 +168,8 @@ interface Session {
   extra: Record<string, Account[]>;
   /** Чат → главная: уточнить пакет или открыть карточку предложения. */
   handoff: Handoff | null;
+  /** Черновик пакета поездки: карточка на главной и чат правят один и тот же выбор. */
+  tripDraft: TripDraft | null;
   /** Счета и лента с бэкенда; есть — показываем их вместо демо-данных телефона. */
   remote: Record<string, RemoteBank>;
 }
@@ -191,7 +194,7 @@ function freshSession(): Session {
     feeds[x.id] = x.feed.slice();
     extra[x.id] = extraAccounts(x.mode);
   });
-  return { mode: 'b2c', personaId: { b2c: 'aigerim', b2b: 'coffee' }, balances, feeds, fired: {}, done: {}, run: null, fraud: null, extra, handoff: null, remote: {} };
+  return { mode: 'b2c', personaId: { b2c: 'aigerim', b2b: 'coffee' }, balances, feeds, fired: {}, done: {}, run: null, fraud: null, extra, handoff: null, tripDraft: null, remote: {} };
 }
 
 let s: Session = freshSession();
@@ -235,6 +238,13 @@ export const store = {
   },
   setHandoff(h: Handoff | null): void {
     s.handoff = h;
+  },
+  tripDraft(personaId: string): TripDraft | null {
+    const d = s.tripDraft;
+    return d && d.personaId === personaId ? { ...d, selected: d.selected.slice(), services: d.services.slice() } : null;
+  },
+  setTripDraft(d: TripDraft | null): void {
+    s.tripDraft = d;
   },
   /** Забрать поручение из чата (одноразово). */
   takeHandoff(): Handoff | null {

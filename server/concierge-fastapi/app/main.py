@@ -54,6 +54,7 @@ class SessionIn(BaseModel):
 class ChatIn(SessionIn):
     message: str = Field(min_length=1, max_length=2000)
     lang: str | None = Field(default=None, pattern="^(ru|kk)$")
+    moment_id: str | None = Field(default=None, max_length=32)
 
 
 class ActionIn(SessionIn):
@@ -264,7 +265,13 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
         rate_limit("chat:" + body.session_id)
         sess, bank = load(db, body.session_id)
         lang = body.lang or sess.lang
-        out = chat_mod.chat(db, llm, sess, bank, body.message.strip(), lang, settings.llm_timeout_s)
+        moment = None
+        if body.moment_id:
+            m = db.get(Moment, body.moment_id)
+            # Чужой или устаревший момент (другая персона после смены режима) — обычный чат.
+            if m is not None and m.session_id == sess.id and m.persona_id == bank.persona_id:
+                moment = m
+        out = chat_mod.chat(db, llm, sess, bank, body.message.strip(), lang, settings.llm_timeout_s, moment)
         return {"ok": True, "session_id": sess.id, **out}
 
     @app.post("/transcribe")

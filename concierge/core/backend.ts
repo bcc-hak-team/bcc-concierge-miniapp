@@ -6,6 +6,7 @@
 // моделью или правилами бэкенда, а деньги двигает только подтверждение
 // черновика кнопкой (POST /drafts/{id}/confirm). Ключей здесь нет.
 
+import type { MomentDTO } from './moment-api';
 import { mtkErrors, mtkFactory } from '@bcc/mini-toolkit-query';
 import { env } from '@shared/api/env';
 import { device } from '@shared/api/device';
@@ -335,6 +336,9 @@ interface ReplyDTO {
 interface ChatDTO {
   reply: ReplyDTO;
   source: 'llm' | 'rules' | 'action';
+  tools?: { name: string; ms: number; ok: boolean; source?: string }[];
+  /** Чат из карточки: черновик момента после этого хода (тот же, что видит главная). */
+  moment?: MomentDTO;
 }
 
 /** Ответ бэкенда в форме ответа чата телефона + то, чего у телефона нет. */
@@ -344,6 +348,9 @@ export interface RemoteAnswer extends Answer {
   /** Антифрод остановил перевод: причина и совет. */
   blocked?: string;
   accountList?: Account[];
+  moment?: MomentDTO;
+  /** Модель разобрала фразу (live) или сработали правила бэкенда. */
+  refineSource?: string;
 }
 
 const PERIODS: Record<string, Period> = { last_30_days: 'cur', prev_30_days: 'prev' };
@@ -398,6 +405,9 @@ export function toAnswer(personaId: string, dto: ChatDTO): RemoteAnswer {
   const p = personaById(personaId);
   const follow: QuickRef[] = (r.follow || []).map((f) => ({ id: f.action_id as ActionId, label: f.label, period: toPeriod(f.period) }));
   const a: RemoteAnswer = { text: r.text, follow, period: follow.length ? (follow[0].period as Period) : 'cur', source: dto.source, unknown: !!r.unknown };
+  if (dto.moment) a.moment = dto.moment;
+  const refined = (dto.tools || []).filter((t) => t.name === 'moment_refine')[0];
+  if (refined && refined.source) a.refineSource = refined.source;
   let rows: OpRow[] | undefined;
   if (r.rows && r.rows.length) rows = r.rows.map((x, i) => ({ key: x.id + '-' + i, title: x.title, sub: x.sub, amount: x.amount_text, plus: x.plus }));
   if (r.bills && r.bills.length) {
@@ -418,9 +428,10 @@ export function toAnswer(personaId: string, dto: ChatDTO): RemoteAnswer {
 }
 
 /** null — бэкенд не ответил, чат отвечает локально. */
-export async function chat(personaId: string, message: string): Promise<RemoteAnswer | null> {
+export async function chat(personaId: string, message: string, momentId?: string): Promise<RemoteAnswer | null> {
   if (!online) return null;
-  const body = { session_id: sid(personaId), message, lang: store.lang() === 'kk' ? 'kk' : 'ru' };
+  const body: Record<string, unknown> = { session_id: sid(personaId), message, lang: store.lang() === 'kk' ? 'kk' : 'ru' };
+  if (momentId) body.moment_id = momentId;
   let r = await call<ChatDTO>('POST', '/chat', body);
   if (!r.ok && r.code === 'unknown_session' && (await connect(personaId))) r = await call<ChatDTO>('POST', '/chat', body);
   if (!r.ok || !r.data) {

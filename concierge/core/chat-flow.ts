@@ -104,6 +104,8 @@ export interface Answer {
   /** Действие, к которому относится ответ: «а за прошлый месяц?» повторит его. */
   last?: ActionId;
   period: Period;
+  /** Подпись под ответом: источник или контекст. */
+  tag?: string;
 }
 
 export interface ChatState {

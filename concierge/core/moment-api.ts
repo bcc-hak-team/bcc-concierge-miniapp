@@ -9,7 +9,7 @@ import type { Decision, Forecast, PaymentEvent, Service, Source, Category } from
 import type { ToolCall } from './store';
 import type { Outcome, StepLog } from './pipeline';
 
-const SOURCES: Source[] = ['operation', 'receipt', 'catalog', 'account', 'payroll', 'calendar'];
+const SOURCES: Source[] = ['operation', 'receipt', 'catalog', 'account', 'payroll', 'calendar', 'history'];
 /** Ответ модели на уточнение может думать до ~8 с; дольше — правила на бэкенде. */
 const MOMENT_TIMEOUT_MS = 12000;
 
@@ -20,6 +20,25 @@ interface FactDTO {
   ok: boolean;
 }
 
+/** Кандидат по событию: в карточке, по желанию или пропущен — с причиной (X-Ray). */
+export interface Considered {
+  id: string;
+  label: string;
+  owner: string;
+  price: number | null;
+  status: 'offer' | 'optional' | 'skip';
+  reason: string;
+}
+
+/** Цена пакета для клиента и модельный доход банка — разные числа; доход только с допущениями. */
+export interface Economics {
+  client_total: number;
+  client_total_text: string;
+  bank_income: number;
+  bank_income_text: string;
+  assumptions: string[];
+}
+
 export interface MomentDTO {
   id: string;
   op_id: string;
@@ -27,7 +46,7 @@ export interface MomentDTO {
   status: string;
   version: number;
   event: PaymentEvent & { balance_after?: number; expected_income?: number };
-  decision: { kind: string; category: string | null; key: string; reason: string; facts: FactDTO[]; missing: string[] };
+  decision: { kind: string; category: string | null; key: string; reason: string; facts: FactDTO[]; missing: string[]; considered?: Considered[] };
   services: { id: string; title: string; price: number; note: string; optional: boolean; checked: boolean }[];
   selected: string[];
   total: number;
@@ -39,6 +58,7 @@ export interface MomentDTO {
   result: MomentResult | null;
   ms: number;
   source: { decision: string; refine: string | null };
+  economics?: Economics;
 }
 
 export interface MomentResult {

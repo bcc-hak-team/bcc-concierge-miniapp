@@ -53,6 +53,30 @@
           </block>
         </view>
 
+        <!-- слайд 3 · одно событие — много кандидатов, одна карточка -->
+        <view a:if="{{considered.length}}" class="cx-card">
+          <text class="cx-h3">Рассмотренные услуги</text>
+          <block a:for="{{considered}}" a:key="id">
+            <view class="fact">
+              <text class="fact__mark {{item.status === 'skip' ? 'cx-minus' : 'cx-plus'}}">{{item.status === 'skip' ? '–' : '✓'}}</text>
+              <view class="cx-col cx-grow"><text class="cx-t">{{item.label}} · {{item.priceText}}</text><text class="cx-s">{{item.reason}}</text></view>
+              <text class="cx-tag {{item.status === 'skip' ? 'cx-tag--gray' : ''}}">{{item.statusText}} · {{item.owner}}</text>
+            </view>
+          </block>
+        </view>
+
+        <!-- X-02 · экономика: чек клиента ≠ доход банка -->
+        <view a:if="{{eco}}" class="cx-card">
+          <text class="cx-h3">Экономика пакета</text>
+          <view class="cx-row head__stats">
+            <view class="cx-col"><text class="cx-h3">{{eco.clientText}}</text><text class="cx-xs">цена для клиента</text></view>
+            <view class="cx-col"><text class="cx-h3">{{eco.incomeText}}</text><text class="cx-xs">модельный доход банка</text></view>
+          </view>
+          <block a:for="{{eco.assumptions}}" a:key="*this">
+            <text class="cx-s">• {{item}}</text>
+          </block>
+        </view>
+
         <!-- G-07 · журнал вызовов -->
         <view class="cx-card">
           <text class="cx-h3">Журнал вызовов</text>

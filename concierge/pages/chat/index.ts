@@ -15,6 +15,8 @@ import type { Deal, ServiceOption } from '../../core/chat-services';
 import { themeCls } from '../../core/theme';
 import { connect, isOnline, onOnline, chat as remoteChat, action as remoteAction, confirmDraft } from '../../core/backend';
 import type { RemoteAnswer } from '../../core/backend';
+import type { MomentDTO } from '../../core/moment-api';
+import { tripTurn } from '../../core/trip-chat';
 import type { Account } from '../../core/accounts';
 import { estimatedMonthlyCashback, profileFromOperations, plainCount } from '../../core/analytics';
 import { parseStatementCsv } from '../../core/statement';
@@ -80,6 +82,8 @@ interface Trip {
   city: string;
   total: string;
   items: string;
+  /** Момент на бэкенде: чат и карточка правят один черновик. Пусто — демо на телефоне. */
+  mid: string;
 }
 
 interface TicketVM {
@@ -139,6 +143,8 @@ const PHRASES: Record<string, Suggest> = {
   safe: { id: 'safe', label: 'Сколько можно тратить в день?', text: 'Сколько я могу тратить?' },
   overnight: { id: 'overnight', label: 'Пополни «Овернайт» на 500 000 ₸', text: 'Пополни овернайт на 500 тысяч' },
   // поездка
+  tripWhy: { id: 'tripWhy', label: 'Почему мне это предложили?', text: 'Почему мне это предложили?' },
+  tripSum: { id: 'tripSum', label: 'А сколько теперь?', text: 'А сколько теперь?' },
   tripCover: { id: 'tripCover', label: 'Что покрывает страховка?', text: 'Что покрывает страховка?' },
   tripNet: { id: 'tripNet', label: 'Полис уже есть — оставь интернет', text: 'Полис уже есть, оставь интернет' },
   tripGo: { id: 'tripGo', label: 'Оформить пакет', text: 'Оформи пакет' }
@@ -306,6 +312,8 @@ BccPage({
   pending: '' as '' | 'plan' | 'move' | 'deal',
   pendingMove: null as Move | null,
   trip: null as Trip | null,
+  /** Момент, из карточки которого открыт чат (поездка или AI-CFO): бэкенд отвечает в его контексте. */
+  mid: '',
   /** Контекст разговора: последняя тема и период. Сбрасывается при смене профиля. */
   flow: { period: 'cur' } as ChatState,
   pid: '',
@@ -333,7 +341,7 @@ BccPage({
     confirmText: ''
   },
 
-  onLoad(query: { q?: string; draft?: string; ctx?: string; city?: string; total?: string; items?: string }) {
+  onLoad(query: { q?: string; draft?: string; ctx?: string; city?: string; total?: string; items?: string; mid?: string }) {
     this.setData({ th: themeCls() });
     // Лист «Все вопросы» — ~80% высоты экрана, но не меньше 480.
     try {
@@ -343,9 +351,10 @@ BccPage({
       /* оставляем 560 */
     }
     const dec = (v?: string) => (v ? decodeURIComponent(v) : '');
+    this.mid = dec(query && query.mid);
     if (query && query.ctx === 'trip') {
       // Пришли из рекомендации: разговор сразу о этой поездке.
-      this.trip = { city: dec(query.city), total: dec(query.total), items: dec(query.items) };
+      this.trip = { city: dec(query.city), total: dec(query.total), items: dec(query.items), mid: dec(query.mid) };
     }
     this.startChat();
     // Бэкенд проснулся, пока открыт чат: сессия, счета и плитки — с него.
@@ -368,6 +377,7 @@ BccPage({
     // Сменили профиль на главной — старые цифры и тема разговора больше не верны.
     if (this.pid && this.pid !== store.personaId()) {
       this.trip = null;
+      this.mid = '';
       this.startChat();
     }
   },
@@ -395,7 +405,7 @@ BccPage({
       profile: p.name + (p.mode === 'b2b' ? ' · бизнес' : ''),
       starters: this.trip ? [] : quick(starters(d, lang)),
       tiles: this.trip ? [] : serviceTiles(d, lang),
-      suggest: this.trip ? [PHRASES.tripCover, PHRASES.tripNet, PHRASES.tripGo] : [],
+      suggest: this.trip ? [PHRASES.tripWhy, PHRASES.tripNet, PHRASES.tripSum] : [],
       sections: this.sheetSections(d),
       asked: saved.length > 1,
       messages: saved
@@ -581,6 +591,7 @@ BccPage({
       report: a.report,
       follow: a.follow.map((x, i) => ({ ...x, key: x.id + '-' + (x.period || '') + '-' + i }))
     };
+    if (a.tag) msg.tag = a.tag;
     if (a.accounts) msg.accs = this.accountsVM();
     if (a.options) msg.options = a.options.map((o) => ({ ...o, picked: false }));
     if (a.deal) msg.deal = { ...a.deal, done: false, error: '', code: '' };
@@ -896,7 +907,7 @@ BccPage({
       this.setData({ messages: this.data.messages.filter((m) => m.id !== wait) });
       this.answer(text, qid, true);
     };
-    remoteChat(pid, text)
+    remoteChat(pid, text, this.mid || undefined)
       .then((a) => {
         if (pid !== this.pid) return;
         if (!a || a.unknown) local();
@@ -918,7 +929,54 @@ BccPage({
     const deposit = !!r.card && /депозит|вклад|накоп|сбереж/.test(text.toLowerCase());
     return r.unknown || deposit || !(r.trip || multi || r.rule || (r.card && !deposit) || r.fraud);
   },
+  /**
+   * Чат из карточки поездки (доработка 3): тот же черновик, что на главной.
+   * Есть момент на бэкенде — отвечает бэкенд (модель разбирает фразу, код считает итог);
+   * сети нет — тот же разбор на телефоне по черновику из store. true — ответ дан.
+   */
+  askTrip(text: string, qid: number, localOnly?: boolean): boolean {
+    const pid = this.pid;
+    const mid = this.trip ? this.trip.mid : '';
+    if (mid && !localOnly && isOnline()) {
+      const wait = this.push({ id: 0, me: false, text: '…', pending: true }, qid);
+      const local = () => {
+        if (pid !== this.pid) return;
+        this.setData({ messages: this.data.messages.filter((m) => m.id !== wait) });
+        if (!this.askTrip(text, qid, true)) this.answer(text, qid, true);
+      };
+      remoteChat(pid, text, mid)
+        .then((a) => {
+          if (pid !== this.pid) return;
+          if (!a) return local();
+          if (a.moment) {
+            this.syncDraft(a.moment);
+            a.tag = a.refineSource === 'live' ? 'Поездка · GPT разобрал, бэкенд пересчитал' : 'Поездка · бэкенд';
+          }
+          this.fill(wait, a);
+        })
+        .catch((e) => {
+          console.error('[chat] trip', e);
+          local();
+        });
+      return true;
+    }
+    const d = store.tripDraft(pid);
+    if (!d) return false;
+    const r = tripTurn(text, d);
+    if (!r) return false;
+    if (r.selected) store.setTripDraft({ ...d, selected: r.selected, version: d.version + 1 });
+    this.push({ id: 0, me: false, text: r.text, tag: r.tag }, qid);
+    return true;
+  },
+  /** Ответ бэкенда несёт черновик: главная при возврате покажет тот же выбор и сумму. */
+  syncDraft(m: MomentDTO) {
+    const d = store.tripDraft(this.pid);
+    if (!d || d.momentId !== m.id) return;
+    const status = m.status === 'confirmed' || m.status === 'cancelled' ? m.status : 'shown';
+    store.setTripDraft({ ...d, selected: m.selected.slice(), version: m.version, status });
+  },
   answer(text: string, qid: number, localOnly?: boolean) {
+    if (this.trip && this.askTrip(text, qid, localOnly)) return;
     const low = text.toLowerCase();
     const whyQuestion = /почему мне (это|его|ее) показал|почему (мне )?(это|его|ее) предложил|почему такая рекомендац/.test(low);
     const monthAnswer = categoryMonthAnswer(text, this.flow, this.chatData());

@@ -4,13 +4,14 @@
 // Все данные синтетические.
 
 export type Mode = 'b2c' | 'b2b';
-export type Source = 'operation' | 'receipt' | 'catalog' | 'account' | 'payroll' | 'calendar';
+export type Source = 'operation' | 'receipt' | 'catalog' | 'account' | 'payroll' | 'calendar' | 'history';
 export type Category = 'travel' | 'cashgap';
 
 export const SOURCE_LABEL: Record<Source, string> = {
   operation: 'операция',
   receipt: 'тестовая квитанция',
   catalog: 'тестовый каталог',
+  history: 'история операций',
   account: 'счёт',
   payroll: 'ведомость',
   calendar: 'план поступлений'
