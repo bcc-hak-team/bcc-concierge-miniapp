@@ -202,6 +202,56 @@ def _llm_turn(llm: LLM, bank: Bank, msgs: list[dict[str, Any]], message: str, ti
     return reply, state
 
 
+def _edge_case(message: str, bank: Bank, state: dict[str, Any], lang: str, model_enabled: bool) -> dict[str, Any] | None:
+    """Обрабатывает small talk, шум и явные крайние случаи без случайного ответа модели."""
+    t = rules.normalize(message)
+    kk = lang == "kk"
+    if not t:
+        r = empty()
+        r["text"] = "Не расслышал сообщение. Напишите, что хотите узнать или сделать." if not kk else "Хабарламаңызды түсінбедім. Не білгіңіз немесе істегіңіз келетінін жазыңыз."
+        r["follow"] = rules.starters(bank, lang)
+        return r
+
+    r = empty()
+    if re.search(r"\b(мошенн|мошенник|украли|украден|потерял карту|потеряла карту|не мой перевод|не моя операция|списали деньги без|взломали|обманули|алаяқ|ұрлап|жоғалттым)\w*\b", t):
+        r["text"] = ("Если подозреваете мошенничество, не подтверждайте операции и срочно позвоните в поддержку по номеру 666. Я могу помочь проверить доступные операции в приложении." if not kk else
+                     "Алаяқтыққа күмәндансаңыз, операцияларды растамаңыз да, 666 нөмірі арқылы қолдауға дереу хабарласыңыз. Қосымшадағы операцияларды тексеруге көмектесемін.")
+        r["follow"] = [rules.btn("ops", "Проверить операции" if not kk else "Операцияларды тексеру")]
+        return r
+
+    if re.fullmatch(r"(привет|приветик|здравствуй|здравствуйте|доброе утро|добрый день|добрый вечер|сәлем|салем|сәлеметсіз бе|как дела|как ты|ты кто|кто ты|что ты умеешь|чем можешь помочь|чем поможешь)", t):
+        r["text"] = ("Я ваш персональный AI-помощник BCC. Помогу разобраться со счетами и операциями, расходами и доступными услугами. С чего начнём? Если вопрос срочный — позвоните в поддержку по номеру 666." if not kk else
+                     "Мен BCC-нің жеке AI-көмекшісімін. Шоттар, операциялар, шығындар және қолжетімді қызметтер бойынша көмектесемін. Неден бастаймыз? Шұғыл мәселе болса, 666 нөміріне хабарласыңыз.")
+        r["follow"] = rules.starters(bank, lang)
+        return r
+
+    if re.fullmatch(r"(спасибо|спасибо большое|благодарю|рахмет|көп рахмет|ок|окей|понятно|ясно)", t):
+        r["text"] = "Пожалуйста. Если хотите, продолжим — могу помочь со счетами, расходами или платежами." if not kk else "Оқасы жоқ. Қаласаңыз, шоттар, шығындар немесе төлемдер бойынша көмектесемін."
+        r["follow"] = rules.starters(bank, lang)
+        return r
+
+    if model_enabled and re.search(r"\b(анекдот|погода|рецепт|стих|напиши код|домашн\w* задан|кто президент|фильм посовет|песн\w*)\b", t):
+        r["text"] = ("Я специализируюсь на банковских вопросах и возможностях приложения BCC. Могу показать счета, разобрать расходы или помочь подготовить доступную операцию." if not kk else
+                     "Мен BCC қосымшасының банк қызметтері бойынша көмектесемін. Шоттарды көрсетіп, шығындарды талдап немесе қолжетімді операцияны дайындай аламын.")
+        r["follow"] = rules.starters(bank, lang)
+        return r
+
+    if re.search(r"\b(тупой|дурак|идиот|бестолков|бесполезн)\w*\b", t):
+        r["text"] = "Похоже, я не понял задачу. Сформулируйте её своими словами — постараюсь помочь. Если вопрос срочный, позвоните в поддержку по номеру 666."
+        r["follow"] = rules.starters(bank, lang)
+        return r
+
+    # Не просим уже известные параметры и не перебиваем контекст списка/поездки.
+    if not state.get("trip") and not state.get("options"):
+        if re.fullmatch(r"(переведи|перевод|отправь|скинь|оплати|заплати|сделай перевод|помоги|помоги мне)", t):
+            r["text"] = ("Уточните, пожалуйста: что именно нужно сделать? Для перевода нужны получатель и сумма, для оплаты — какой счёт оплатить." if not kk else
+                         "Нақтылап жазыңыз: не істеу керек? Аударым үшін алушы мен сома, төлем үшін төлем шоты қажет.")
+            r["follow"] = rules.starters(bank, lang)
+            return r
+
+    return None
+
+
 def chat(db: Session, llm: LLM, sess: ChatSession, bank: Bank, message: str, lang: str, timeout: float) -> dict[str, Any]:
     started = time.monotonic()
     past = history(db, sess.id, bank.persona_id)
@@ -209,7 +259,11 @@ def chat(db: Session, llm: LLM, sess: ChatSession, bank: Bank, message: str, lan
     trace: list[dict[str, Any]] = []
     source = "rules"
     reply: dict[str, Any] | None = None
-    if llm.enabled:
+    greeting = bool(re.fullmatch(r"(привет|приветик|здравствуй|здравствуйте|доброе утро|добрый день|добрый вечер|сәлем|салем|сәлеметсіз бе|как дела|как ты|ты кто|кто ты|что ты умеешь|чем можешь помочь|чем поможешь)", rules.normalize(message)))
+    # При включённой модели пропускаем приветствие через обычный ход, чтобы
+    # оно осталось в истории и продолжение диалога не теряло реплику.
+    reply = None if llm.enabled and greeting else _edge_case(message, bank, state, lang, llm.enabled)
+    if reply is None and llm.enabled:
         msgs: list[dict[str, Any]] = [{"role": "system", "content": system_prompt(bank.persona, bank.today, lang)}]
         msgs += [{"role": m.role, "content": m.content} for m in past]
         msgs.append({"role": "user", "content": message})
@@ -228,6 +282,8 @@ def chat(db: Session, llm: LLM, sess: ChatSession, bank: Bank, message: str, lan
             reply = None
     if reply is None:
         reply, state = rules.answer(bank, message, state, lang)
+    if greeting:
+        reply = _edge_case(message, bank, state, lang, llm.enabled) or reply
     state = with_options(state, reply)
     remember(db, bank, "user", message)
     remember(db, bank, "assistant", memo(reply, state))
