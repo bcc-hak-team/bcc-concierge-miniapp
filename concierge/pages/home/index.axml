@@ -58,7 +58,8 @@
             <text class="biz-offer__copy">Через {{bizDays}} дней на обязательства не хватит {{bizGapText}}. Подготовил варианты, решение за вами.</text>
             <view class="biz-offer__row"><view class="biz-offer__check">✓</view><view class="cx-col cx-grow"><text class="biz-offer__name">Овердрафт до 3 млн ₸</text><text class="biz-offer__detail">3 дня бесплатно · далее по дням использования</text></view><text class="biz-offer__price">условия</text></view>
             <view class="biz-offer__row"><view class="biz-offer__check">↗</view><view class="cx-col cx-grow"><text class="biz-offer__name">Перенести 2 платежа поставщикам</text><text class="biz-offer__detail">{{bizSupplierText}} · черновик без отправки</text></view></view>
-            <text class="biz-offer__foot">Прогноз по синтетическим данным · ничего не проводится без подтверждения</text>
+            <view class="biz-offer__row biz-offer__row--finance" onTap="onBizFunding"><view class="biz-offer__check">₸</view><view class="cx-col cx-grow"><text class="biz-offer__name">Кредит на оборотные расходы · до 3 млн ₸</text><text class="biz-offer__detail">Пример: 1 млн ₸ на 12 мес. · около 91 700 ₸/мес. · 18% годовых</text></view><text class="biz-offer__price">Рассчитать ›</text></view>
+            <text class="biz-offer__foot">Прогноз и расчёты по синтетическим данным · заявка в банк не отправляется</text>
           </view>
           <view a:if="{{bizAnalyzed && !bizCovered}}" class="biz-run" onTap="onBizScenario"><text>Провести операцию</text></view>
         </view>
@@ -68,11 +69,14 @@
       <scroll-view a:if="{{mode === 'b2c'}}" scroll-x="{{true}}" class="promo-strip">
         <view class="promo-row">
           <block a:for="{{promos}}" a:key="id">
-            <view class="story story--{{item.tone}}" data-id="{{item.id}}" onTap="onPromo">
-              <view class="story__top"><icon icon="{{item.icon}}" size="{{18}}" /></view>
-              <text class="story__title">{{item.title}}</text>
-              <text class="story__sub">{{item.id === 'cashback' ? cashbackText : item.sub}}</text>
-              <text a:if="{{item.id === 'moment'}}" class="story__ai">AI</text>
+            <view class="story story--{{item.tone}} {{item.seen ? 'story--seen' : ''}}" style="animation-delay: {{index * 70}}ms;" data-id="{{item.id}}" onTap="onPromo">
+              <view class="story__card">
+                <view class="story__shine"></view>
+                <view class="story__ic"><icon icon="{{item.icon}}" size="{{16}}" /></view>
+                <text class="story__title">{{item.title}}</text>
+                <text class="story__sub">{{item.id === 'cashback' ? cashbackText : item.sub}}</text>
+                <view a:if="{{item.live}}" class="story__live"><view class="story__live-dot"></view><text>AI</text></view>
+              </view>
             </view>
           </block>
         </view>
@@ -153,8 +157,8 @@
       <scroll-view a:if="{{mode === 'b2c'}}" scroll-x="{{true}}" class="actions-scroll">
         <view class="acts">
           <block a:for="{{actions}}" a:key="id">
-            <view class="act act--{{item.id}}" data-id="{{item.id}}" onTap="onQuick">
-              <view class="act__ic"><icon icon="{{item.icon}}" size="{{18}}" /></view>
+            <view class="act act--{{item.id}}" style="animation-delay: {{120 + index * 60}}ms;" data-id="{{item.id}}" onTap="onQuick">
+              <view class="act__ic"><icon icon="{{item.icon}}" size="{{15}}" /></view>
               <text class="act__title">{{item.title}}</text>
             </view>
           </block>
@@ -424,31 +428,56 @@
   </view>
 </bottom-sheet>
 
-<bottom-sheet ref="setRecapSheetRef" height="520" drag="{{true}}" closeOnBlur="{{true}}" closeOnSwipeDown="{{true}}" onClose="closeRecap">
-  <view a:if="{{recapOpen}}" class="recap-story cx-root {{th}}">
-    <view class="recap-story__top">
-      <view class="recap-story__progress">
-        <block a:for="{{recapProgress}}" a:key="id">
-          <view class="recap-story__track"><view class="recap-story__fill {{item.active ? 'recap-story__fill--active' : ''}} {{item.done ? 'recap-story__fill--done' : ''}}"></view></view>
-        </block>
-      </view>
-      <view class="recap-story__head">
-        <view class="recap-story__brand"><icon icon="chat" size="17" color="var(--b-color-white-solid)" /></view>
-        <text class="recap-story__label">AI RECAP</text>
-        <view class="recap-story__close" onTap="closeRecap"><text>×</text></view>
-      </view>
+<bottom-sheet ref="setRecapSheetRef" height="{{recapH}}" drag="{{true}}" closeOnBlur="{{true}}" closeOnSwipeDown="{{true}}" onClose="onRecapClosed">
+  <view a:if="{{recapOpen && recapPages.length}}" class="recap cx-root {{th}}" style="min-height: {{recapH - 150}}px;">
+    <view class="recap__glow recap__glow--{{recapPages[recapPage].tone}}"></view><view class="recap__glow recap__glow--b"></view>
+    <view class="recap__progress">
+      <block a:for="{{recapProgress}}" a:key="id">
+        <view class="recap__track"><view class="recap__fill {{item.done ? 'recap__fill--done' : item.active ? (recapPaused ? 'recap__fill--done' : 'recap__fill--run') : ''}}"></view></view>
+      </block>
     </view>
-    <view a:if="{{recapPages.length}}" class="recap-story__content">
-      <text class="recap-story__kicker">{{recapPages[recapPage].kicker}}</text>
-      <text class="recap-story__title">{{recapPages[recapPage].title}}</text>
-      <text class="recap-story__value">{{recapPages[recapPage].value}}</text>
-      <text class="recap-story__body">{{recapPages[recapPage].body}}</text>
-      <view class="recap-story__note"><text>{{recapPages[recapPage].foot}}</text></view>
+    <view class="recap__head">
+      <view class="recap__brand"><icon icon="{{recapPages[recapPage].icon}}" size="18" color="var(--b-color-white-solid)" /></view>
+      <view class="cx-col cx-grow">
+        <text class="recap__label">AI Recap</text>
+        <text class="recap__kicker">{{recapPages[recapPage].kicker}}</text>
+      </view>
+      <view class="recap__close" onTap="closeRecap"><icon icon="close" size="16" color="var(--b-color-white-solid)" /></view>
     </view>
-    <view class="recap-story__actions">
-      <view class="recap-story__prev" onTap="onRecapPrev"><text>Назад</text></view>
-      <button-accent a:if="{{recapPage === recapPages.length - 1}}" size="500" fill="{{true}}" onTap="onRecapChat">Спросить AI</button-accent>
-      <button-accent a:else size="500" fill="{{true}}" onTap="onRecapNext">Дальше</button-accent>
+
+    <block a:for="{{recapCur}}" a:key="id">
+      <view class="recap__body" onTap="onRecapTap">
+        <text class="recap__title recap__in" style="animation-delay: 40ms;">{{item.title}}</text>
+        <view class="recap__hero recap__pop" style="animation-delay: 140ms;">
+          <text class="recap__value">{{item.value}}</text>
+          <text a:if="{{item.unit}}" class="recap__unit">{{item.unit}}</text>
+        </view>
+        <text class="recap__text recap__in" style="animation-delay: 260ms;">{{item.body}}</text>
+
+        <view a:if="{{item.stats.length}}" class="recap__stats">
+          <block a:for="{{item.stats}}" a:for-item="st" a:for-index="si" a:key="id">
+            <view class="recap__stat recap__in" style="animation-delay: {{360 + si * 90}}ms;"><text class="recap__stat-value">{{st.value}}</text><text class="recap__stat-label">{{st.label}}</text></view>
+          </block>
+        </view>
+
+        <view a:if="{{item.bars.length}}" class="recap__bars">
+          <block a:for="{{item.bars}}" a:for-item="bar" a:for-index="bi" a:key="id">
+            <view class="recap__bar recap__in" style="animation-delay: {{360 + bi * 110}}ms;">
+              <view class="recap__bar-row"><text class="recap__bar-label">{{bar.label}}</text><text class="recap__bar-pct">{{bar.pct}}</text></view>
+              <view class="recap__bar-track"><view class="recap__bar-fill {{bar.top ? 'recap__bar-fill--top' : ''}}" style="width: {{bar.width}}%; animation-delay: {{460 + bi * 110}}ms;"></view></view>
+            </view>
+          </block>
+        </view>
+      </view>
+    </block>
+
+    <view class="recap__foot"><icon icon="infooutlined" size="14" color="var(--b-color-gray-400)" /><text>{{recapPages[recapPage].foot}}</text></view>
+  </view>
+  <view slot="fab" class="recap-actions">
+    <button-neutral a:if="{{recapPage > 0}}" size="500" onTap="onRecapPrev">Назад</button-neutral>
+    <view class="recap-actions__main">
+      <button-accent a:if="{{recapPage === recapPages.length - 1}}" size="500" fill="{{true}}" onTap="onRecapChat">Составить план с AI</button-accent>
+      <button-accent a:else size="500" fill="{{true}}" onTap="onRecapNext">Дальше · {{recapPage + 1}} из {{recapPages.length}}</button-accent>
     </view>
   </view>
 </bottom-sheet>

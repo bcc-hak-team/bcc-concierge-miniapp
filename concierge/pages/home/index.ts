@@ -8,7 +8,7 @@ import type { Mode, Service, Forecast, Decision } from '../../core/engine';
 import { personaById, personasOf, buildEvent, simTitle } from '../../core/data';
 import type { FeedOp, SimToggles } from '../../core/data';
 import type { Account } from '../../core/accounts';
-import { estimatedMonthlyCashback, profileFromOperations } from '../../core/analytics';
+import { estimatedMonthlyCashback, plainCount, profileFromOperations } from '../../core/analytics';
 import { localNotificationUrl, refreshLocalNotifications } from '../../core/local-notifications';
 import type { LocalNotification } from '../../core/store';
 import { store, nowTime } from '../../core/store';
@@ -18,12 +18,38 @@ import type { Outcome } from '../../core/pipeline';
 import { pack, t } from '../../core/i18n';
 import type { Lang } from '../../core/i18n';
 
+// AI Recap: сторис по локальным синтетическим данным персоны.
+interface RecapPage {
+  id: string;
+  icon: string;
+  tone: 'emerald' | 'deep' | 'soft';
+  kicker: string;
+  title: string;
+  value: string;
+  unit: string;
+  body: string;
+  foot: string;
+  stats: { id: string; label: string; value: string }[];
+  bars: { id: string; label: string; pct: string; width: number; top: boolean }[];
+}
+
+/** 1 операция, 2 операции, 5 операций. */
+function plural(n: number, one: string, few: string, many: string): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
 // Баннер «как на iPhone»: каждое уведомление выезжает сверху один раз за сессию.
 const BANNER_ICON: Record<string, string> = {
   txn_travel: 'airplaneup', txn_income: 'kzt', txn_large: 'calculator', interest_cashback: 'cashback',
   interest_spike: 'chartgraph', regular_transfer: 'repeat', regular_utilities: 'communal', inflow_soon: 'history', idle_balance: 'safebox'
 };
 const BANNER_MS = 5000;
+/** Сколько висит один слайд AI Recap до автоперелистывания (как полоска в CSS). */
+const RECAP_SLIDE_MS = 6000;
 const bannered: Record<string, boolean> = {};
 
 // Главная AI-консьержа: M-01…M-09, сценарии S-01…S-04.
@@ -62,9 +88,9 @@ const TILES = [
 
 
 // Сторис-плитки после «AI-момента» (как в прототипе).
-const PROMOS = [
-  { id: 'recap', title: 'AI Recap 2026', sub: 'Ваш год в цифрах', icon: 'chat', tone: 'ai', url: '' },
-  { id: 'moment', title: 'AI-момент', sub: 'Рейс в Стамбул 15 мая', icon: 'airplaneup', tone: 'ai', url: '' },
+const PROMOS: { id: string; title: string; sub: string; icon: string; tone: string; url: string; live?: boolean; seen?: boolean }[] = [
+  { id: 'recap', title: 'AI Recap', sub: 'Ваши 90 дней в цифрах', icon: 'chat', tone: 'ai', url: '' },
+  { id: 'moment', title: 'AI-момент', sub: 'Рейс в Стамбул 15 мая', icon: 'airplaneup', tone: 'ai', url: '', live: true },
   { id: 'cashback', title: 'Кешбэк деньгами', sub: '', icon: 'cashback', tone: 'green', url: '' },
   { id: 'credit', title: 'Кредит наличными', sub: 'Условия под вас', icon: 'calculator', tone: 'neutral', url: '/concierge/pages/afford/index' },
   { id: 'premium', title: 'Премиальные карты', sub: 'Залы и страховка', icon: 'card', tone: 'gold', url: '' },
@@ -155,8 +181,9 @@ BccPage({
   sheet: null as Sheet | null,
   sheetShown: false,
   recapSheet: null as Sheet | null,
-  recapX: 0,
-  recapPages: [] as { kicker: string; title: string; value: string; body: string; foot: string }[],
+  recapTimer: 0 as any,
+  pendingMomentRun: false,
+  recapPages: [] as RecapPage[],
   capFlash: false,
   banQ: [] as LocalNotification[],
   banTimer: 0 as any,
@@ -237,7 +264,10 @@ BccPage({
     promos: PROMOS,
     recapOpen: false,
     recapPage: 0,
-    recapPages: [] as { kicker: string; title: string; value: string; body: string; foot: string }[],
+    recapH: 600,
+    recapCur: [] as RecapPage[],
+    recapPaused: false,
+    recapPages: [] as RecapPage[],
     recapProgress: [] as { id: number; active: boolean; done: boolean }[],
     jury: JURY,
     momentTile: 'Слежу за операциями',
@@ -274,9 +304,9 @@ BccPage({
     }
     this.refresh(false);
     this.pull();
-    // Первый запуск — онбординг по фичам; согласие спрашивается на его последнем слайде.
-    if (!store.onboarded()) this.go('/concierge/pages/onboarding/index');
-    else if (!store.consentAsked()) this.setData({ consentOpen: true });
+    // Первый запуск — онбординг открывается из onReady: из onLoad стартовой страницы
+    // mPaaS молча отклоняет navigateTo. Согласие спрашивается на его последнем слайде.
+    if (store.onboarded() && !store.consentAsked()) this.setData({ consentOpen: true });
     // Вход в песочнице — в фоне, не держим экран (в симуляторе SDK нет, 5 с тайм-аут).
     hasSdk().then((ok) => {
       if (!ok) return;
@@ -306,11 +336,13 @@ BccPage({
     }
     // Вернулись с проверки антифрода: случай закрыт — остров снова в покое.
     if (this.data.island === 'alert' && !store.fraud()) this.idle();
-    if (store.onboarded() && !store.consentAsked() && !this.data.consentOpen) this.setData({ consentOpen: true });
+    if (!store.onboarded()) this.openFirstOnboarding(0);
+    else if (!store.consentAsked() && !this.data.consentOpen) this.setData({ consentOpen: true });
   },
 
   onUnload() {
     this.clearTimers();
+    clearTimeout(this.recapTimer);
   },
 
   clearTimers() {
@@ -518,6 +550,10 @@ BccPage({
   onBizScenario() {
     if (store.mode() !== 'b2b') return;
     this.onSimulate();
+  },
+  onBizFunding() {
+    if (store.mode() !== 'b2b') return;
+    my.navigateTo({ url: '/concierge/pages/business/index?tab=finance' });
   },
   onFraudScenario() {
     if (store.mode() !== 'b2c') return;
@@ -1098,8 +1134,13 @@ BccPage({
     this.setData({ consentOpen: false });
     this.idle();
     this.pullPushes();
+    if (this.pendingMomentRun) {
+      this.pendingMomentRun = false;
+      this.later(() => this.onMomentTile(), 120);
+    }
   },
   onConsentNo() {
+    this.pendingMomentRun = false;
     store.setConsent(false);
     this.setData({ consentOpen: false });
     this.idle();
@@ -1108,6 +1149,7 @@ BccPage({
   // ── навигация ──
   // Один переход за раз: двойной тап или тап по вложенным элементам не открывает экран дважды.
   navLock: false,
+  onbPending: false,
   go(url: string) {
     if (this.navLock) return;
     this.navLock = true;
@@ -1141,11 +1183,36 @@ BccPage({
   },
   onMomentTile() {
     if (this.data.card) this.openSheet();
-    else if (this.data.island === 'silent') this.onXray();
-    else snackbar.showSuccess('Проведите платёж в демо-панели — консьерж отреагирует');
+    else if (this.data.island === 'busy') snackbar.showSuccess('AI уже разбирает операцию');
+    else {
+      const prefs = store.prefs();
+      if (!prefs.consent) {
+        this.pendingMomentRun = true;
+        this.setData({ consentOpen: true });
+        return;
+      }
+      if (!prefs.hintsOn) {
+        snackbar.showSuccess('Подсказки выключены. Включите их в настройках');
+        this.go('/concierge/pages/settings/index');
+        return;
+      }
+      if (this.data.fired) {
+        snackbar.showSuccess('Демо уже пройдено. Нажмите «Сброс» в панели демо, чтобы повторить');
+        return;
+      }
+      // История авиабилетов и квитанция поездки — синтетические данные для демо.
+      // Плитка запускает тот же конвейер, что и «Провести операцию» в демо-панели.
+      this.sim.receipt = true;
+      this.sim.arrival = false;
+      this.sim.scam = false;
+      this.refresh(false);
+      this.onSimulate();
+    }
   },
   onPromo(e: any) {
     const p = PROMOS.filter((x) => x.id === e.currentTarget.dataset.id)[0];
+    // Просмотренная сторис гасит цветное кольцо до перезапуска, как в мессенджерах.
+    if (p && !this.data.promos.some((x: any) => x.id === p.id && x.seen)) this.setData({ promos: this.data.promos.map((x: any) => (x.id === p.id ? Object.assign({}, x, { seen: true }) : x)) });
     if (p && p.id === 'recap') {
       this.openRecap();
       return;
@@ -1159,7 +1226,8 @@ BccPage({
       return;
     }
     if (p && p.url) my.navigateTo({ url: p.url });
-    else if (p) snackbar.showSuccess('«' + p.title + '» — раздел супераппа BCC, в демо не открывается');
+    else if (p && p.id === 'premium') this.go('/concierge/pages/chat/index?q=' + encodeURIComponent('Подбери страховку для поездки и расскажи про премиальную карту'));
+    else if (p && p.id === 'cards') this.go('/concierge/pages/chat/index?q=' + encodeURIComponent('Покажи мои карты и подбери подходящую'));
   },
   setRecapSheetRef(ref: Sheet) {
     this.recapSheet = ref;
@@ -1169,22 +1237,80 @@ BccPage({
     const persona = personaById(pid);
     const profile = profileFromOperations(store.feed(pid));
     const top = profile.categories[0];
-    const year = new Date().getFullYear();
     const metrics = store.metrics();
-    const pages = [
-      { kicker: 'AI RECAP · ' + year, title: 'Год ваших финансов', value: plain(profile.opsCount) + ' операций', body: 'В демо-ленте ' + persona.name + ' я собрал расходы и поступления по счетам.', foot: 'Синтетические данные · период для аналитики — последние 90 дней' },
-      { kicker: 'ВАША ПРИВЫЧКА', title: top ? top.label : 'Пока мало данных', value: top ? Math.round(top.share * 100) + '%' : '—', body: top ? plain(top.total) + ' ₸ по ' + top.count + ' операциям — самая крупная категория в ленте.' : 'Добавьте операции через симулятор, чтобы появился паттерн.', foot: 'Доля рассчитана от суммы расходов демо-персоны' },
-      { kicker: 'ПОЛЬЗА КОНСЬЕРЖА', title: 'Предложения — с основаниями', value: metrics.accepted + ' принято', body: 'Показано ' + metrics.shown + ' карточек, скрыто ' + metrics.hidden + '. Если фактов недостаточно, консьерж промолчит.', foot: 'Счётчики действий хранятся локально на устройстве' },
-      { kicker: 'ОЦЕНКА · НЕ ОФЕРТА', title: 'Возможный кешбэк', value: plain(estimatedMonthlyCashback(profile)) + ' ₸/мес', body: 'Оценка рассчитана по вашим категориям расходов на условной ставке 1,5%.', foot: 'Не банковский тариф и не фактически полученная сумма' }
+    const cashback = estimatedMonthlyCashback(profile);
+    const ops = profile.opsCount;
+    const pages: RecapPage[] = [
+      {
+        id: 'overview', icon: 'chartgraph', tone: 'emerald',
+        kicker: 'Последние 90 дней', title: persona.name + ', вот ваш квартал',
+        value: plainCount(ops), unit: plural(ops, 'покупка', 'покупки', 'покупок'),
+        body: 'Я прошёлся по ленте операций и собрал главное о ваших деньгах.',
+        foot: 'Синтетические данные демо-персоны',
+        stats: [
+          { id: 'spend', label: 'потрачено', value: plain(profile.spendTotal) },
+          { id: 'income', label: 'поступило', value: plain(profile.incomeTotal) },
+          { id: 'day', label: 'в среднем в день', value: plain(profile.avgDaySpend) }
+        ],
+        bars: []
+      },
+      {
+        id: 'habit', icon: 'wallet', tone: 'deep',
+        kicker: 'Главная привычка', title: top ? top.label : 'Пока мало данных',
+        value: top ? String(Math.round(top.share * 100)) : '—', unit: top ? '% расходов' : '',
+        body: top ? plain(top.total) + ' за ' + top.count + ' ' + plural(top.count, 'покупку', 'покупки', 'покупок') + ' — больше, чем на что-либо ещё.' : 'Проведите пару платежей в демо-пульте — появится паттерн.',
+        foot: 'Доля от всех расходов за 90 дней',
+        stats: [],
+        bars: profile.categories.slice(0, 3).map((c, i) => ({
+          id: c.category, label: c.label, pct: Math.round(c.share * 100) + '%',
+          width: Math.max(4, Math.round(c.share * 100)), top: i === 0
+        }))
+      },
+      {
+        id: 'concierge', icon: 'chat', tone: 'emerald',
+        kicker: 'Консьерж в деле', title: 'Подсказывал только по фактам',
+        value: plainCount(metrics.shown), unit: plural(metrics.shown, 'подсказка', 'подсказки', 'подсказок'),
+        body: 'Если фактов не хватало, консьерж молчал, а не отвлекал.',
+        foot: 'Счётчики хранятся только на этом устройстве',
+        stats: [
+          { id: 'accepted', label: 'принято', value: plainCount(metrics.accepted) },
+          { id: 'hidden', label: 'скрыто', value: plainCount(metrics.hidden) },
+          { id: 'skipped', label: 'промолчал', value: plainCount(metrics.skipped) }
+        ],
+        bars: []
+      },
+      {
+        id: 'cashback', icon: 'cashback', tone: 'soft',
+        kicker: 'Можно вернуть', title: 'Кешбэк с ваших трат',
+        value: '≈ ' + plain(cashback), unit: 'в месяц',
+        body: 'Столько вернулось бы с вашими категориями при ставке 1,5%. Спросите AI, как получить больше.',
+        foot: 'Оценка, не оферта и не тариф банка',
+        stats: [],
+        bars: []
+      }
     ];
+    let winH = 800;
+    try {
+      winH = my.getSystemInfoSync().windowHeight || 800;
+    } catch (e) {
+      /* оставляем 800 */
+    }
     this.recapPages = pages;
-    this.setData({ recapPages: pages, recapPage: 0, recapOpen: true, recapProgress: pages.map((_p, i) => ({ id: i, active: i === 0, done: false })) });
+    this.setData({ recapH: Math.min(680, Math.max(560, Math.round(winH * 0.86))), recapPages: pages, recapOpen: true });
+    this.setRecapPage(0);
     if (this.recapSheet) this.recapSheet.open();
   },
   setRecapPage(index: number) {
     const last = this.recapPages.length - 1;
     const page = Math.max(0, Math.min(last, index));
-    this.setData({ recapPage: page, recapProgress: this.recapPages.map((_p, i) => ({ id: i, active: i === page, done: i < page })) });
+    const paused = page === last;
+    clearTimeout(this.recapTimer);
+    // recapCur — массив из одного слайда с ключом id: смена слайда пересоздаёт узел, CSS-анимации входа играют заново.
+    this.setData({
+      recapPage: page, recapPaused: paused, recapCur: [this.recapPages[page]],
+      recapProgress: this.recapPages.map((_p, i) => ({ id: i, active: i === page, done: i < page }))
+    });
+    if (!paused) this.recapTimer = setTimeout(() => this.setRecapPage(page + 1), RECAP_SLIDE_MS);
   },
   onRecapNext() {
     if (this.data.recapPage >= this.recapPages.length - 1) this.closeRecap();
@@ -1193,9 +1319,17 @@ BccPage({
   onRecapPrev() {
     this.setRecapPage(this.data.recapPage - 1);
   },
+  /** Тап по карточке листает вперёд, как в сторис. */
+  onRecapTap() {
+    if (this.data.recapPage < this.recapPages.length - 1) this.setRecapPage(this.data.recapPage + 1);
+  },
   closeRecap() {
     if (this.recapSheet) this.recapSheet.close();
-    this.setData({ recapOpen: false });
+    else this.onRecapClosed();
+  },
+  onRecapClosed() {
+    clearTimeout(this.recapTimer);
+    this.setData({ recapOpen: false, recapCur: [] });
   },
   onRecapChat() {
     this.closeRecap();
@@ -1207,9 +1341,9 @@ BccPage({
     else if (id === 'transfer') this.go('/concierge/pages/chat/index?draft=' + encodeURIComponent('Переведи '));
     else if (id === 'family') this.go('/concierge/pages/family/index');
     else if (id === 'receipt') this.go('/concierge/pages/receipt/index');
-    else if (id === 'fraud') snackbar.showSuccess('Антифрод автоматически проверяет подозрительные переводы');
+    else if (id === 'fraud') this.go('/concierge/pages/guard/index');
     else if (id === 'xray') this.onXray();
-    else snackbar.showSuccess('QR — раздел супераппа BCC, в демо не открывается');
+    else this.go('/concierge/pages/chat/index?draft=' + encodeURIComponent('Оплати коммуналку по QR'));
   },
   // Ведущему: светлая тема сохранена, переключается здесь (page-layout перекрасится сам).
   // Смена темы сразу: страница, таб-бар, шторка и кнопки перекрашиваются в одном setData.
@@ -1220,6 +1354,34 @@ BccPage({
   },
   onOnboarding() {
     this.go('/concierge/pages/onboarding/index');
+  },
+  /**
+   * Онбординг не пройден — открыть его. Зовётся из onShow: так он появляется и при первом запуске,
+   * и после «Сбросить всё» в настройках (главная уже открыта, onLoad/onReady не повторяются).
+   * Из onLoad стартовой страницы mPaaS переход молча отклоняет — поэтому пауза и до трёх повторов.
+   */
+  openFirstOnboarding(attempt: number) {
+    if (attempt === 0) {
+      if (this.onbPending) return;
+      this.onbPending = true;
+    }
+    this.later(() => {
+      if (store.onboarded()) {
+        this.onbPending = false;
+        return;
+      }
+      my.navigateTo({
+        url: '/concierge/pages/onboarding/index',
+        success: () => (this.onbPending = false),
+        fail: () => {
+          if (attempt < 3) this.openFirstOnboarding(attempt + 1);
+          else {
+            this.onbPending = false;
+            if (!store.consentAsked()) this.setData({ consentOpen: true });
+          }
+        }
+      });
+    }, 400 + attempt * 500);
   },
   // Счёт/депозит → чат с готовой фразой перевода (помощник разберёт и попросит подтвердить).
   onAccount(e: any) {
@@ -1240,13 +1402,13 @@ BccPage({
     if (id === 'services') this.go('/concierge/pages/services/index');
     else if (id === 'transfers') this.go('/concierge/pages/family/index');
     else if (id === 'history') this.go('/concierge/pages/history/index');
-    else if (id === 'payments') snackbar.showSuccess('Платежи — раздел супераппа BCC, в демо не открывается');
+    else if (id === 'payments') this.go('/concierge/pages/chat/index?draft=' + encodeURIComponent('Оплати коммуналку'));
   },
   onHideBalance() {
     this.setData({ hideBalance: !this.data.hideBalance });
   },
   onOpenCard() {
-    snackbar.showSuccess('Выпуск карты — раздел супераппа BCC, в демо не открывается');
+    this.go('/concierge/pages/chat/index?q=' + encodeURIComponent('Подбери карту и покажи мои карты'));
   },
   onHistory() {
     this.go('/concierge/pages/history/index');
@@ -1258,7 +1420,7 @@ BccPage({
     const id = e.currentTarget.dataset.id;
     if (id === 'concierge') this.go('/concierge/pages/agent/index');
     else if (id === 'transfer') this.go('/concierge/pages/family/index');
-    else snackbar.showSuccess('Раздел супераппа BCC — в демо не открывается');
+    else this.go('/concierge/pages/services/index');
   },
   onTile(e: any) {
     this.go(e.currentTarget.dataset.url);
