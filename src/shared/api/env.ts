@@ -13,9 +13,10 @@ export const env = {
   /**
    * Бэкенд консьержа (server/concierge-fastapi). Если адрес пустой или сервер
    * не ответил на /health, приложение работает офлайн на демо-данных телефона.
-   * В симуляторе — http://localhost:8787, на телефоне — адрес деплоя (Render).
+   * Деплой на Render (бесплатный тариф: засыпает, первый ответ до ~50 с).
+   * Для локальной отладки — http://localhost:8787 (make dev).
    */
-  conciergeApiUrl: 'http://localhost:8787',
+  conciergeApiUrl: 'https://bcc-concierge-api-6pjl.onrender.com',
 
   /** Ответ чата: модель с инструментами может думать до ~20 с. */
   conciergeTimeoutMs: 25000,
