@@ -8,11 +8,11 @@ import { historyRemote } from '../../core/remote';
 // M-12 · история: что оформлено, что скрыто, где консьерж промолчал.
 
 const ICON: Record<HistoryItem['kind'], [string, string]> = {
-  done: ['✓', ''],
-  reminder: ['⏰', ''],
-  hidden: ['⦸', 'cx-ico--coral'],
-  skipped: ['…', 'cx-ico--dark'],
-  agent: ['💬', '']
+  done: ['successfilled', ''],
+  reminder: ['time', ''],
+  hidden: ['eyeclosed', 'cx-ico--coral'],
+  skipped: ['question', 'cx-ico--dark'],
+  agent: ['chat', '']
 };
 
 const FILTER: Record<number, HistoryItem['kind'][]> = {

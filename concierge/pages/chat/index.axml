@@ -212,7 +212,7 @@
               <view a:if="{{item.steps}}" class="plan">
                 <block a:for="{{item.steps}}" a:for-item="st" a:key="id">
                   <view class="pstep pstep--{{st.state}}">
-                    <view class="pstep__ico"><text class="pstep__glyph">{{st.state === 'done' ? '✓' : st.icon}}</text></view>
+                    <view class="pstep__ico"><text a:if="{{st.state === 'done'}}" class="pstep__glyph">✓</text><icon a:else icon="{{st.icon}}" size="{{14}}" className="pstep__glyph" /></view>
                     <view class="cx-col cx-grow pstep__body">
                       <text class="pstep__title">{{st.title}}</text>
                       <text class="pstep__detail">{{st.detail}}</text>

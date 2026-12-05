@@ -14,7 +14,7 @@
           <view class="cx-card goal" style="animation-delay: {{index * 0.06}}s;">
             <view class="cx-row">
               <view class="gring" style="background: conic-gradient(var(--b-color-emerald-500) {{item.deg}}deg, var(--b-color-object-bg-neutral-weak-200) {{item.deg}}deg);">
-                <view class="gring__in"><text class="gring__e">{{item.emoji}}</text></view>
+                <view class="gring__in"><icon icon="{{item.icon}}" size="{{20}}" /></view>
               </view>
               <view class="cx-col cx-grow">
                 <text class="cx-h3">{{item.title}}</text>
@@ -34,7 +34,7 @@
           </view>
         </block>
         <view class="cx-card cx-card--soft">
-          <text class="cx-h3">💱 Курс к поездке</text>
+          <view class="cx-row"><icon icon="currencyexchange" size="{{20}}" /><text class="cx-h3">Курс к поездке</text></view>
           <text class="cx-s">После билетов в Стамбул: зафиксировать курс USD на 30 дней для 300 $ — 1 доллар = 512 ₸. Сейчас в обменниках 519 ₸.</text>
           <text class="cx-link" onTap="onFx">Зафиксировать ›</text>
         </view>
@@ -46,7 +46,7 @@
         <block a:for="{{habits}}" a:key="id">
           <view class="cx-card habit" style="animation-delay: {{index * 0.06}}s;">
             <view class="cx-row">
-              <view class="cx-ico">{{item.icon}}</view>
+              <view class="cx-ico"><icon icon="{{item.icon}}" size="{{20}}" /></view>
               <view class="cx-col cx-grow"><text class="cx-h3">{{item.title}}</text><text class="cx-s">{{item.pattern}}</text></view>
               <view class="toggle {{item.on ? 'toggle--on' : ''}}" data-id="{{item.id}}" onTap="onHabit"><view class="toggle__knob"></view></view>
             </view>
@@ -64,7 +64,7 @@
         <block a:for="{{subs}}" a:key="id">
           <view class="cx-card sub {{item.state === 'cancelled' ? 'sub--off' : ''}}" style="animation-delay: {{index * 0.05}}s;">
             <view class="cx-row">
-              <view class="cx-ico cx-ico--dark">{{item.icon}}</view>
+              <view class="cx-ico cx-ico--dark"><icon icon="{{item.icon}}" size="{{20}}" /></view>
               <view class="cx-col cx-grow"><text class="cx-h3">{{item.title}}</text><text class="cx-s">{{item.why}}</text></view>
               <text class="cx-h3 cx-money">{{item.priceText}}</text>
             </view>
@@ -77,14 +77,14 @@
         </block>
 
         <view class="cx-card cx-card--warn">
-          <text class="cx-h3">⚠ Двойное списание</text>
+          <view class="cx-row"><icon icon="alertfilled" size="{{20}}" /><text class="cx-h3">Двойное списание</text></view>
           <text class="cx-s">Magnum · 38 400 ₸ списано дважды за 2 минуты (3 декабря, 19:42 и 19:44).</text>
           <text a:if="{{!disputed}}" class="cx-link" onTap="onDispute">Оспорить (chargeback) ›</text>
           <view a:else class="letter"><text class="letter__t">{{disputeText}}</text></view>
         </view>
 
         <view class="cx-card">
-          <text class="cx-h3">✉ Письмо об отсрочке</text>
+          <view class="cx-row"><icon icon="mail" size="{{20}}" /><text class="cx-h3">Письмо об отсрочке</text></view>
           <text class="cx-s">Для поставщика или арендодателя — вежливо, с цифрами.</text>
           <text a:if="{{!letterOn}}" class="cx-link" onTap="onLetter">Написать ›</text>
           <view a:else class="letter"><text class="letter__t">{{letterText}}</text></view>

@@ -13,18 +13,18 @@ const BUDGET = 6000000;
 const GOAL = 1500000;
 
 const CATS = [
-  { id: 'hall', emoji: '🏛', title: 'Той-хана', plan: 2800000, spent: 1400000 },
-  { id: 'food', emoji: '🍖', title: 'Дастархан', plan: 1600000, spent: 0 },
-  { id: 'host', emoji: '🎤', title: 'Тамада и музыка', plan: 600000, spent: 650000 },
-  { id: 'decor', emoji: '💐', title: 'Декор', plan: 450000, spent: 120000 },
-  { id: 'photo', emoji: '📸', title: 'Фото и видео', plan: 350000, spent: 0 },
-  { id: 'dress', emoji: '👗', title: 'Наряды', plan: 200000, spent: 180000 }
+  { id: 'hall', icon: 'realestate', title: 'Той-хана', plan: 2800000, spent: 1400000 },
+  { id: 'food', icon: 'cooking', title: 'Дастархан', plan: 1600000, spent: 0 },
+  { id: 'host', icon: 'microphone', title: 'Тамада и музыка', plan: 600000, spent: 650000 },
+  { id: 'decor', icon: 'flower', title: 'Декор', plan: 450000, spent: 120000 },
+  { id: 'photo', icon: 'cameraphoto', title: 'Фото и видео', plan: 350000, spent: 0 },
+  { id: 'dress', icon: 'clothes', title: 'Наряды', plan: 200000, spent: 180000 }
 ];
 
 const PARTNERS = [
-  { id: 'p1', emoji: '🏛', title: 'Той-хана «Алтын Сарай»', sub: 'Остаток по договору', price: 1400000, plan: 'рассрочка 0% на 3 мес. — по желанию', cat: 'hall' },
-  { id: 'p2', emoji: '📸', title: 'Studio Qazaq Frame', sub: 'Фото + клип, 8 часов', price: 320000, plan: 'кэшбэк 5% партнёра', cat: 'photo' },
-  { id: 'p3', emoji: '💐', title: 'Гүлдер декор', sub: 'Арка, столы, президиум', price: 280000, plan: 'кэшбэк 3%', cat: 'decor' }
+  { id: 'p1', icon: 'realestate', title: 'Той-хана «Алтын Сарай»', sub: 'Остаток по договору', price: 1400000, plan: 'рассрочка 0% на 3 мес. — по желанию', cat: 'hall' },
+  { id: 'p2', icon: 'cameraphoto', title: 'Studio Qazaq Frame', sub: 'Фото + клип, 8 часов', price: 320000, plan: 'кэшбэк 5% партнёра', cat: 'photo' },
+  { id: 'p3', icon: 'flower', title: 'Гүлдер декор', sub: 'Арка, столы, президиум', price: 280000, plan: 'кэшбэк 3%', cat: 'decor' }
 ];
 
 const RELATIVES = ['Сауле апай', 'Бекзат ага', 'Динара', 'Ерлан', 'Әжем', 'Тимур', 'Айжан'];
@@ -89,11 +89,11 @@ BccPage({
       walletText: plain(this.wallet),
       spentText: plain(spent),
       spentPct: Math.round((spent / BUDGET) * 100),
-      budget: this.cats.map((c) => ({ id: c.id, emoji: c.emoji, title: c.title, planText: plain(c.plan), spentText: plain(c.spent), pct: Math.min(100, Math.round((c.spent / c.plan) * 100)), over: c.spent > c.plan })),
+      budget: this.cats.map((c) => ({ id: c.id, icon: c.icon, title: c.title, planText: plain(c.plan), spentText: plain(c.spent), pct: Math.min(100, Math.round((c.spent / c.plan) * 100)), over: c.spent > c.plan })),
       collectedText: plain(collected),
       collectedPct: Math.min(100, Math.round((collected / GOAL) * 100)),
       givers: this.givers.map((g) => ({ id: g.id, name: g.name, note: g.note, amountText: plain(g.amount), initial: g.name.charAt(0), fresh: !!g.fresh })),
-      partners: this.partners.map((p) => ({ id: p.id, emoji: p.emoji, title: p.title, sub: p.sub, priceText: plain(p.price), plan: p.plan, paid: p.paid }))
+      partners: this.partners.map((p) => ({ id: p.id, icon: p.icon, title: p.title, sub: p.sub, priceText: plain(p.price), plan: p.plan, paid: p.paid }))
     });
   },
   onTab(id: number) {

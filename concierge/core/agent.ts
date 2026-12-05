@@ -96,19 +96,19 @@ export function planFromPhrase(text: string, rules: Rule[], suggestKorimdik: num
     const amount = parseAmount(t);
     const id = 'p' + i;
     if (/коммунал|комуслуг|ерц|квитанц|свет|газ|тұрғын/.test(t)) {
-      steps.push({ id, kind: 'utility', icon: '⌂', title: 'Оплатить коммунальные', detail: 'Астана ЕРЦ · декабрь', amount: UTILITY_BILL, rule: ruleFor(/коммун/, UTILITY_BILL) });
+      steps.push({ id, kind: 'utility', icon: 'communal', title: 'Оплатить коммунальные', detail: 'Астана ЕРЦ · декабрь', amount: UTILITY_BILL, rule: ruleFor(/коммун/, UTILITY_BILL) });
     } else if (/раздел|подели|пополам|бөл/.test(t)) {
       const name = (c.match(/с\s+([А-ЯЁӘІҢҒҮҰҚӨҺ][а-яёәіңғүұқөһ]+?)(ом|ем|ой|ей)?(?=[^а-яёәіңғүұқөһ]|$)/) || c.match(/([А-ЯЁӘІҢҒҮҰҚӨҺ][а-яёәіңғүұқөһ]+?)(пен|мен|бен)(?=[^а-яёәіңғүұқөһ]|$)/) || [])[1] || 'другом';
-      steps.push({ id, kind: 'split', icon: '½', title: 'Разделить ужин · ' + name, detail: 'Счёт ' + plain(DINNER_BILL) + ' → запрос на оплату', amount: DINNER_BILL / 2 });
+      steps.push({ id, kind: 'split', icon: 'contacts', title: 'Разделить ужин · ' + name, detail: 'Счёт ' + plain(DINNER_BILL) + ' → запрос на оплату', amount: DINNER_BILL / 2 });
     } else if (/отлож|копил|накоп|жина|сақта/.test(t)) {
       const a = amount || 50000;
-      steps.push({ id, kind: 'save', icon: '◎', title: 'Отложить в копилку «Отпуск»', detail: 'Перевод между своими счетами', amount: a });
+      steps.push({ id, kind: 'save', icon: 'safebox', title: 'Отложить в копилку «Отпуск»', detail: 'Перевод между своими счетами', amount: a });
     } else if (/көрімдік|корімдік|коримдик|корымдык|новорожд|сүйінші/.test(t)) {
       const a = amount || suggestKorimdik;
       steps.push({
         id,
         kind: 'korimdik',
-        icon: '✿',
+        icon: 'gift',
         title: 'Көрімдік Ерлану',
         detail: amount ? 'Сумма из фразы' : 'Сумма как в прошлый раз по книге подарков',
         amount: a,
@@ -117,9 +117,9 @@ export function planFromPhrase(text: string, rules: Rule[], suggestKorimdik: num
     } else if (/мам|анаға|анама|апа|папе|әке/.test(t)) {
       const a = amount || 50000;
       const who = /пап|әке/.test(t) ? 'папе' : 'маме';
-      steps.push({ id, kind: 'transfer', icon: '→', title: 'Перевести ' + who, detail: 'Карта BCC •• 4417', amount: a, rule: ruleFor(/мам/, a) });
+      steps.push({ id, kind: 'transfer', icon: 'transfer', title: 'Перевести ' + who, detail: 'Карта BCC •• 4417', amount: a, rule: ruleFor(/мам/, a) });
     } else if (amount > 0) {
-      steps.push({ id, kind: 'unknown', icon: '?', title: 'Не понял, кому ' + plain(amount), detail: '«' + c + '» — уточните получателя', amount: 0 });
+      steps.push({ id, kind: 'unknown', icon: 'question', title: 'Не понял, кому ' + plain(amount), detail: '«' + c + '» — уточните получателя', amount: 0 });
     }
   });
 

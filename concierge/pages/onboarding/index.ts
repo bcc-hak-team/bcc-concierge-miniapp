@@ -16,12 +16,12 @@ BccPage({
     dots: [0, 1, 2, 3, 4, 5, 6, 7],
     swiperH: 520,
     more: [
-      { id: 'toy', emoji: '🎉', title: 'Той-касса' },
-      { id: 'family', emoji: '👨‍👩‍👧', title: 'Семья' },
-      { id: 'guard', emoji: '🛡', title: 'Антифрод (сам)' },
-      { id: 'afford', emoji: '🚗', title: 'Потяну ли?' },
-      { id: 'receipt', emoji: '🧾', title: 'Чек по фото' },
-      { id: 'biz', emoji: '🏪', title: 'Бизнес' }
+      { id: 'toy', icon: 'gift', title: 'Той-касса' },
+      { id: 'family', icon: 'kid', title: 'Семья' },
+      { id: 'guard', icon: 'shield', title: 'Антифрод (сам)' },
+      { id: 'afford', icon: 'car-1', title: 'Потяну ли?' },
+      { id: 'receipt', icon: 'receipt', title: 'Чек по фото' },
+      { id: 'biz', icon: 'shop', title: 'Бизнес' }
     ]
   },
   onLoad() {

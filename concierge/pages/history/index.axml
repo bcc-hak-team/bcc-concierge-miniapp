@@ -3,14 +3,14 @@
     <view class="cx {{th}}">
       <segment-control items="{{tabs}}" selectedId="{{tab}}" onChange="onTab" />
       <view a:if="{{!items.length}}" class="cx-card empty">
-        <text class="empty__emoji">🕘</text>
+        <image class="empty__art" src="/assets/images/concierge/concierge.webp" mode="aspectFit" />
         <text class="cx-h3">Здесь пока пусто</text>
         <text class="cx-s">Оформленные пакеты, напоминания, скрытые карточки и случаи, когда консьерж промолчал.</text>
       </view>
       <block a:for="{{items}}" a:key="id">
         <view class="cx-card hitem" style="animation-delay: {{index * 0.04}}s;" data-id="{{item.id}}" onTap="onOpen">
           <view class="cx-row">
-            <view class="cx-ico {{item.tone}}">{{item.icon}}</view>
+            <view class="cx-ico {{item.tone}}"><icon icon="{{item.icon}}" size="{{20}}" /></view>
             <view class="cx-col cx-grow">
               <text class="cx-h3">{{item.title}}</text>
               <text class="cx-xs">{{item.at}} · {{item.modeText}}</text>

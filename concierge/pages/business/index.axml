@@ -18,7 +18,7 @@
         </view>
         <view class="cx-card">
           <view class="cx-row">
-            <view class="cx-ico cx-ico--dark">☕</view>
+            <view class="cx-ico cx-ico--dark"><icon icon="restaurant" size="{{20}}" /></view>
             <view class="cx-col cx-grow"><text class="cx-h3">Повторить заказ зерна</text><text class="cx-s">Coffee Roasters KZ · как 26 ноября · хватит до 9 декабря</text></view>
             <text class="cx-h3 cx-money">640 000 ₸</text>
           </view>

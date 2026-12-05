@@ -7,7 +7,7 @@
         <view class="scan__frame">
           <view class="scan__corner scan__corner--tl"></view><view class="scan__corner scan__corner--tr"></view>
           <view class="scan__corner scan__corner--bl"></view><view class="scan__corner scan__corner--br"></view>
-          <text class="scan__emoji">{{mode === 0 ? '🧾' : '📄'}}</text>
+          <image class="scan__art" src="/assets/images/concierge/receipt-scan.webp" mode="aspectFit" />
         </view>
         <text class="cx-h3">{{mode === 0 ? 'Сфотографируйте чек из ресторана' : 'Сфотографируйте квитанцию'}}</text>
         <text class="cx-s center">{{mode === 0 ? 'Каждый выберет своё, остальным уйдут запросы на оплату' : 'Заполню платёж сам: получатель, лицевой счёт, сумма'}}</text>
@@ -61,8 +61,7 @@
       </view>
 
       <view a:if="{{stage === 'done'}}" class="cx-card cx-success">
-        <view class="cx-success__ring"></view>
-        <view class="cx-success__circle"><text class="cx-success__check">✓</text></view>
+                <image class="cx-success__art" src="/assets/images/concierge/success.webp" mode="aspectFit" />
         <text class="cx-h2">{{doneTitle}}</text>
         <text class="cx-s center">{{doneText}}</text>
         <text class="cx-link" onTap="onAgain">Ещё раз</text>

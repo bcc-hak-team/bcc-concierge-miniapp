@@ -4,6 +4,7 @@
       <view class="cx-hero toy-hero">
         <view class="cx-hero__blob"></view>
         <view class="cx-hero__blob2"></view>
+        <image class="cx-hero__art" src="/assets/images/concierge/toy.webp" mode="aspectFit" />
         <text class="cx-tag cx-tag--white">I-08 · кошелёк тоя</text>
         <text class="cx-w toy-hero__title">Той Айгерим & Нурлан</text>
         <text class="cx-w70 cx-s">15 марта · Алматы · 220 гостей</text>
@@ -23,7 +24,7 @@
         <block a:for="{{budget}}" a:key="id">
           <view class="cx-col bline" style="animation-delay: {{index * 0.05}}s;">
             <view class="cx-between">
-              <view class="cx-row"><text class="bline__emoji">{{item.emoji}}</text><text class="cx-t">{{item.title}}</text></view>
+              <view class="cx-row"><icon icon="{{item.icon}}" size="{{18}}" className="bline__ico" /><text class="cx-t">{{item.title}}</text></view>
               <text class="cx-s cx-money">{{item.spentText}} / {{item.planText}}</text>
             </view>
             <view class="cx-bar"><view class="cx-bar__fill {{item.over ? 'cx-bar__fill--coral' : ''}}" style="width: {{item.pct}}%;"></view></view>
@@ -62,7 +63,7 @@
         <block a:for="{{partners}}" a:key="id">
           <view class="cx-card partner" style="animation-delay: {{index * 0.06}}s;">
             <view class="cx-row">
-              <view class="cx-ico cx-ico--dark">{{item.emoji}}</view>
+              <view class="cx-ico cx-ico--dark"><icon icon="{{item.icon}}" size="{{20}}" /></view>
               <view class="cx-col cx-grow"><text class="cx-h3">{{item.title}}</text><text class="cx-s">{{item.sub}}</text></view>
               <text class="cx-h3 cx-money">{{item.priceText}}</text>
             </view>
@@ -83,10 +84,10 @@
               <view class="date"><text class="date__d">{{item.d}}</text><text class="date__m">{{item.m}}</text></view>
               <view class="cx-col cx-grow"><text class="cx-h3">{{item.title}}</text><text class="cx-s">{{item.sub}}</text></view>
             </view>
-            <text class="cx-tag cx-tag--warn">⏰ напомню за неделю</text>
+            <text class="cx-tag cx-tag--warn">напомню за неделю</text>
             <view class="cx-row">
-              <text class="cx-link" data-id="{{item.id}}" onTap="onGiftIdea">🎁 Подарок</text>
-              <text class="cx-link" onTap="onStartPool">👥 Семейный сбор</text>
+              <text class="cx-link" data-id="{{item.id}}" onTap="onGiftIdea">Подарок</text>
+              <text class="cx-link" onTap="onStartPool">Семейный сбор</text>
             </view>
           </view>
         </block>
