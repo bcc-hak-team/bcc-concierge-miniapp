@@ -46,9 +46,8 @@
       </view>
 
       <view class="cx-card">
-        <text class="cx-h3">Источник ответов · G-06</text>
-        <switch label="Счета, переводы и антифрод с бэкенда" hint="{{backendHint}}" checked="{{backend}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onBackend" />
-        <switch label="Живая модель для уточнений" hint="{{liveHint}}" checked="{{live}}" reversed="{{true}}" fullWidth="{{true}}" onChange="onLive" />
+        <text class="cx-h3">Автономное демо</text>
+        <text class="cx-s">Все счета, операции, аналитика и ответы консьержа рассчитываются на устройстве по синтетическим данным. Сетевые запросы отключены.</text>
       </view>
 
       <button-neutral size="500" fill="{{true}}" onTap="onFactory">Сбросить всё, как при первом запуске</button-neutral>

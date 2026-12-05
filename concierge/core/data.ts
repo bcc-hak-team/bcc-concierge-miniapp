@@ -9,6 +9,9 @@ export interface FeedOp {
   subtitle: string;
   amount: number; // + зачисление, − списание
   icon: string;
+  mcc?: string;
+  at?: string;
+  accountId?: string;
 }
 
 export interface Persona {
@@ -36,6 +39,14 @@ export const PERSONAS: Persona[] = [
     balance: 1845300,
     trip: { from: 'ALA', to: 'IST', city: 'Стамбул', country: 'TR', passengers: 2, arrival: '14:20' },
     feed: [
+      { id: 'aig-delivery-1', title: 'Glovo', subtitle: 'Доставка еды · MCC 5814', amount: -6400, icon: 'G', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-2', title: 'Wolt', subtitle: 'Доставка еды · MCC 5814', amount: -5200, icon: 'W', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-3', title: 'Glovo', subtitle: 'Доставка еды · MCC 5814', amount: -7100, icon: 'G', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-4', title: 'Wolt', subtitle: 'Доставка еды · MCC 5814', amount: -4800, icon: 'W', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-5', title: 'Glovo', subtitle: 'Доставка еды · MCC 5814', amount: -6800, icon: 'G', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-6', title: 'Wolt', subtitle: 'Доставка еды · MCC 5814', amount: -5500, icon: 'W', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-7', title: 'Glovo', subtitle: 'Доставка еды · MCC 5814', amount: -5900, icon: 'G', mcc: '5814', accountId: 'main' },
+      { id: 'aig-delivery-8', title: 'Wolt', subtitle: 'Доставка еды · MCC 5814', amount: -6300, icon: 'W', mcc: '5814', accountId: 'main' },
       { id: 'c1', title: 'Starbucks Esentai', subtitle: 'Кафе · MCC 5814', amount: -2900, icon: 'S' },
       { id: 'c2', title: 'Yandex Go', subtitle: 'Такси · MCC 4121', amount: -1850, icon: 'Y' },
       { id: 'c3', title: 'Зарплата', subtitle: 'Зачисление', amount: 890000, icon: '₸' }
@@ -74,17 +85,17 @@ export const PERSONAS: Persona[] = [
   {
     id: 'flowers',
     mode: 'b2b',
-    name: 'ИП «Гүлдер»',
-    role: 'Цветочный магазин',
-    initials: 'ГҮ',
+    name: 'ТОО «Nomad Goods»',
+    role: 'Селлер на маркетплейсах',
+    initials: 'NG',
     balance: 820000,
     payroll: { amount: 540000, inDays: 3 },
     expected: 180000,
-    rent: { merchant: 'Mega Silk Way', amount: 410000 },
+    rent: { merchant: 'Аренда склада Nomad Goods', amount: 410000 },
     feed: [
       { id: 'f1', title: 'Kaspi QR → счёт', subtitle: 'Поступления', amount: 214000, icon: 'Q' },
-      { id: 'f2', title: 'FloraHolland KZ', subtitle: 'Поставка роз', amount: -260000, icon: 'F' },
-      { id: 'f3', title: 'Налоги', subtitle: 'ИПН и соцплатежи', amount: -48000, icon: 'Н' }
+      { id: 'f2', title: 'Поставка товара', subtitle: 'Заказ поставщику', amount: -260000, icon: 'П' },
+      { id: 'f3', title: 'Комиссия маркетплейса', subtitle: 'Продажи и логистика', amount: -48000, icon: 'М' }
     ]
   }
 ];
@@ -171,8 +182,8 @@ export const EVALS: EvalCase[] = [
   { id: 'e13', title: 'Поставщик, денег хватает', event: biz('e13', 'Roasters', 300000, 2500000, 1600000, 5, 0), expect: 'skip' },
   { id: 'e14', title: 'Аренда, дефицит 1 ₸', event: biz('e14', 'Mega', 410000, 409999, 410000, 2, 0), expect: 'show' },
   { id: 'e15', title: 'Аренда, ровно хватает', event: biz('e15', 'Mega', 410000, 410000, 410000, 2, 0), expect: 'skip' },
-  { id: 'e16', title: 'Цветы: аренда 410 000, дефицит', event: biz('e16', 'Mega Silk Way', 410000, 410000, 540000, 3, 0), expect: 'show' },
-  { id: 'e17', title: 'Цветы: поступление 180 000 закрывает', event: biz('e17', 'Mega Silk Way', 410000, 410000, 540000, 3, 180000), expect: 'skip' },
+  { id: 'e16', title: 'Nomad Goods: аренда 410 000, дефицит', event: biz('e16', 'Аренда склада Nomad Goods', 410000, 410000, 540000, 3, 0), expect: 'show' },
+  { id: 'e17', title: 'Nomad Goods: поступление 180 000 закрывает', event: biz('e17', 'Аренда склада Nomad Goods', 410000, 410000, 540000, 3, 180000), expect: 'skip' },
   { id: 'e18', title: 'Налоги, остаток большой', event: biz('e18', 'КГД', 48000, 3000000, 540000, 3, 0), expect: 'skip' },
   { id: 'e19', title: 'Аренда, остаток уже отрицательный', event: biz('e19', 'ТРЦ', 200000, -50000, 300000, 7, 100000), expect: 'show' },
   { id: 'e20', title: 'Зарплата через 1 день, нехватка', event: biz('e20', 'ТРЦ', 100000, 900000, 1000000, 1, 0), expect: 'show' },

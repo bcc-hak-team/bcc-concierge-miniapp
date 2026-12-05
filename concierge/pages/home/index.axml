@@ -1,18 +1,4 @@
-<page-layout title="BCC">
-  <!-- M-03 · единый вход в консьержа: капсула в верхней панели.
-       Покой — знак + «AI-консьерж» (тап → помощник). Операция — знак оживает.
-       Предложение — капсула раскрывается в конкретный результат (тап → карточка). -->
-  <view slot="top-bar" class="topcap">
-    <view class="cap cap--{{capState}}" onTap="onIsland" onLongTap="onIslandLong">
-      <view class="aim aim--sm {{capState === 'live' ? 'aim--live' : ''}} {{capState === 'ready' ? 'aim--ready' : ''}} {{capState === 'alert' ? 'aim--alert' : ''}}"><view class="aim__star"></view><view class="aim__dot"></view></view>
-      <view class="cx-col cap__text">
-        <text class="cap__title">{{capTitle}}</text>
-        <text a:if="{{capSub}}" class="cap__sub">{{capSub}}</text>
-      </view>
-      <text a:if="{{capState === 'ready' || capState === 'alert'}}" class="cap__go">›</text>
-    </view>
-  </view>
-
+<page-layout title="" noTopBar="{{true}}" noPadding="{{true}}">
   <block slot-scope="layoutProps">
     <view class="cx home {{th}}">
 
@@ -21,16 +7,84 @@
         <view class="head__avatar"><text class="head__initials">{{persona.initials}}</text></view>
         <view class="cx-col cx-grow head__who">
           <text class="head__name">{{persona.name}}</text>
-          <text class="head__meta">{{mode === 'b2c' ? 'Standard' : 'Бизнес Smart'}}<text a:if="{{safe.value}}"> · {{safe.label}} {{safe.value}}</text></text>
+          <view class="head__meta-row">
+            <text class="head__meta">{{mode === 'b2c' ? 'Подписка Standard' : 'Бизнес Smart'}}</text>
+            <view class="head__ai-tag"><text class="head__ai-tag-text">AI</text></view>
+          </view>
         </view>
         <view class="themebtn" onTap="onTheme">
-          <icon icon="{{th ? 'sun' : 'moon'}}" size="{{20}}" className="themebtn__ico {{themeSpin ? 'themebtn__ico--spin' : ''}}" />
+          <icon icon="{{th ? 'sun' : 'moon'}}" size="{{18}}" className="themebtn__ico {{themeSpin ? 'themebtn__ico--spin' : ''}}" />
+        </view>
+        <view class="head__chat" onTap="onChat">
+          <icon icon="chat" size="{{24}}" />
+          <view a:if="{{pushUnread}}" class="head__chat-badge"><text class="head__chat-badge-text">{{pushUnread > 9 ? '9+' : pushUnread}}</text></view>
         </view>
       </view>
 
+      <view class="mode-switch"><segment-control items="{{modeItems}}" selectedId="{{modeIndex}}" onChange="onMode" /></view>
+      <view a:if="{{mode === 'b2c'}}" class="fraud-notice" onTap="onFraudScenario">
+        <view class="fraud-notice__icon"><icon icon="shield" size="20" color="var(--b-color-white-solid)" /></view>
+        <view class="cx-col cx-grow"><text class="fraud-notice__title">Подозрительный перевод остановлен</text><text class="fraud-notice__body">Ночная операция на 480 000 ₸ · проверьте, кто её начал</text></view>
+        <text class="fraud-notice__go">Проверить ›</text>
+      </view>
+      <view a:if="{{mode === 'b2b'}}" class="biz-home">
+        <view class="biz-hero">
+          <view class="biz-hero__top">
+            <view class="biz-hero__avatar"><text>{{persona.initials}}</text></view>
+            <view class="cx-col cx-grow"><text class="biz-hero__name">{{persona.name}}</text><text class="biz-hero__role">{{persona.role}}</text></view>
+          </view>
+          <text class="biz-hero__label">Остаток на счёте</text>
+          <text class="biz-hero__balance" onTap="onHideBalance">{{hideBalance ? '•••••• ₸' : balanceText}}</text>
+          <view class="biz-hero__status"><view class="biz-hero__pulse"></view><text>AI-CFO на связи · офлайн-демо</text></view>
+        </view>
+        <view class="biz-personas">
+          <block a:for="{{personas}}" a:key="id">
+            <view class="biz-persona {{item.active ? 'biz-persona--active' : ''}}" data-id="{{item.id}}" onTap="onPersona">
+              <text class="biz-persona__name">{{item.name}}</text><text class="biz-persona__role">{{item.role}}</text>
+            </view>
+          </block>
+        </view>
+        <view class="biz-alert">
+          <view class="biz-alert__title"><view class="biz-alert__orb {{bizBusy ? 'biz-alert__orb--scan' : ''}}"></view><text>{{bizBusy ? 'AI-CFO собирает данные' : !bizAnalyzed ? 'AI-момент для бизнеса' : bizCovered ? 'Поступление закрывает обязательства' : 'Кассовый разрыв через ' + bizDays + ' дней'}}</text></view>
+          <view a:if="{{bizBusy}}" class="biz-scan">
+            <block a:for="{{bizSteps}}" a:key="id"><view class="biz-scan__step {{item.done ? 'biz-scan__step--done' : item.active ? 'biz-scan__step--active' : ''}}"><view class="biz-scan__mark">{{item.done ? '✓' : item.active ? '◌' : '·'}}</view><text>{{item.label}}</text><text class="biz-scan__value">{{item.value}}</text></view></block>
+            <view class="biz-scan__track"><view class="biz-scan__progress" style="width: {{bizProgress}}%;"></view></view>
+            <text class="biz-scan__caption">Проверяю поступления, обязательства и остаток по счетам</text>
+          </view>
+          <view a:if="{{!bizBusy && !bizAnalyzed}}" class="biz-covered"><text class="biz-covered__title">Собрать AI-момент?</text><text class="biz-covered__body">Сверю остаток, платежи, долги и выручку, затем покажу персональный прогноз.</text><view class="biz-run" onTap="onBizAnalyze"><text>Собрать данные и показать AI-момент</text></view></view>
+          <view a:if="{{bizAnalyzed && bizCovered}}" class="biz-covered"><text class="biz-covered__title">Свободного остатка хватит</text><text class="biz-covered__body">С учётом ожидаемого поступления кассового разрыва нет. Прогноз обновлён из локального сценария.</text></view>
+          <view a:if="{{bizAnalyzed && !bizCovered}}" class="biz-offer">
+            <view class="biz-offer__head"><text class="biz-offer__tag">AI заметил</text><text class="biz-offer__confidence">уверенность 89%</text></view>
+            <text class="biz-offer__copy">Через {{bizDays}} дней на обязательства не хватит {{bizGapText}}. Подготовил варианты, решение за вами.</text>
+            <view class="biz-offer__row"><view class="biz-offer__check">✓</view><view class="cx-col cx-grow"><text class="biz-offer__name">Овердрафт до 3 млн ₸</text><text class="biz-offer__detail">3 дня бесплатно · далее по дням использования</text></view><text class="biz-offer__price">условия</text></view>
+            <view class="biz-offer__row"><view class="biz-offer__check">↗</view><view class="cx-col cx-grow"><text class="biz-offer__name">Перенести 2 платежа поставщикам</text><text class="biz-offer__detail">{{bizSupplierText}} · черновик без отправки</text></view></view>
+            <view class="biz-offer__row biz-offer__row--finance" onTap="onBizFunding"><view class="biz-offer__check">₸</view><view class="cx-col cx-grow"><text class="biz-offer__name">Кредит на оборотные расходы · до 3 млн ₸</text><text class="biz-offer__detail">Пример: 1 млн ₸ на 12 мес. · около 91 700 ₸/мес. · 18% годовых</text></view><text class="biz-offer__price">Рассчитать ›</text></view>
+            <text class="biz-offer__foot">Прогноз и расчёты по синтетическим данным · заявка в банк не отправляется</text>
+          </view>
+          <view a:if="{{bizAnalyzed && !bizCovered}}" class="biz-run" onTap="onBizScenario"><text>Провести операцию</text></view>
+        </view>
+      </view>
+
+      <!-- Горизонтальные продуктовые карточки -->
+      <scroll-view a:if="{{mode === 'b2c'}}" scroll-x="{{true}}" class="promo-strip">
+        <view class="promo-row">
+          <block a:for="{{promos}}" a:key="id">
+            <view class="story story--{{item.tone}} {{item.seen ? 'story--seen' : ''}}" style="animation-delay: {{index * 70}}ms;" data-id="{{item.id}}" onTap="onPromo">
+              <view class="story__card">
+                <view class="story__shine"></view>
+                <view class="story__ic"><icon icon="{{item.icon}}" size="{{16}}" /></view>
+                <text class="story__title">{{item.title}}</text>
+                <text class="story__sub">{{item.id === 'cashback' ? cashbackText : item.sub}}</text>
+                <view a:if="{{item.live}}" class="story__live"><view class="story__live-dot"></view><text>AI</text></view>
+              </view>
+            </view>
+          </block>
+        </view>
+      </scroll-view>
+
       <!-- 2 · что сейчас важно -->
       <!-- операция пришла: консьерж разбирает её на глазах -->
-      <view a:if="{{island === 'busy'}}" class="now now--live">
+      <view a:if="{{mode === 'b2c' && island === 'busy'}}" class="now now--live">
         <view class="cx-row now__head">
           <view class="aim aim--live"><view class="aim__star"></view><view class="aim__dot"></view></view>
           <view class="cx-col cx-grow">
@@ -48,29 +102,8 @@
         </view>
       </view>
 
-      <!-- M-04 · предложение готово -->
-      <view a:if="{{card}}" class="now now--ready" onTap="openSheet">
-        <view class="cx-between">
-          <view class="cx-row now__tags">
-            <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
-            <text class="now__kicker now__kicker--ai">AI заметил</text>
-          </view>
-          <text class="now__hide" catchTap="onLater">Скрыть</text>
-        </view>
-        <text class="now__title now__title--big">{{momentText}}</text>
-        <view class="cx-wrap now__chips">
-          <block a:for="{{chips}}" a:key="id">
-            <text class="mchip" style="animation-delay: {{index * 0.06}}s;">✓ {{item.text}}</text>
-          </block>
-        </view>
-        <view class="now__cta">
-          <text class="now__cta-text">{{card.kind === 'travel' ? 'Собрать в дорогу · ' + totalText : 'Напомнить заранее'}}</text>
-        </view>
-        <text class="now__why">{{factsOk}} из {{factsAll}} фактов совпало · решение за {{decisionMs}} мс</text>
-      </view>
-
       <!-- M-07 · результат -->
-      <view a:if="{{result}}" class="cx-card receipt">
+      <view a:if="{{mode === 'b2c' && result}}" class="cx-card receipt">
         <view class="cx-success">
                     <view class="cx-confetti cx-c1"></view><view class="cx-confetti cx-c2"></view><view class="cx-confetti cx-c3"></view><view class="cx-confetti cx-c4"></view><view class="cx-confetti cx-c5"></view>
           <image class="cx-success__art" src="/assets/images/concierge/success.webp" mode="aspectFit" />
@@ -86,7 +119,7 @@
       </view>
 
       <!-- промолчал: спокойная строка, не карточка-тревога -->
-      <view a:if="{{island === 'silent'}}" class="quiet" onTap="onXray">
+      <view a:if="{{mode === 'b2c' && island === 'silent'}}" class="quiet" onTap="onXray">
         <view class="aim aim--sm"><view class="aim__star"></view><view class="aim__dot"></view></view>
         <view class="cx-col cx-grow">
           <text class="quiet__title">Без подсказки — фактов мало</text>
@@ -96,9 +129,10 @@
       </view>
 
       <!-- спокойное состояние: что важно сегодня -->
-      <view class="widgets">
+      <view a:if="{{mode === 'b2c'}}" class="widgets">
         <view class="widget" onTap="onXray">
-          <text class="widget__label">Расходы за месяц</text>
+          <text class="widget__label">Моя аналитика</text>
+          <text class="widget__caption">Доходы и расходы</text>
           <text class="widget__ai">{{insight}}</text>
           <view class="segs">
             <block a:for="{{segs}}" a:key="id">
@@ -107,43 +141,52 @@
           </view>
         </view>
         <view class="widget" onTap="onChat">
-          <text class="widget__label">Кешбэк</text>
           <text class="widget__big">{{cashbackText}}</text>
+          <text class="widget__label">Кешбэк и скидки</text>
           <view class="faces">
             <block a:for="{{faces}}" a:key="*this">
               <view class="face face--{{index}}"><text class="face__text">{{item}}</text></view>
             </block>
-            <view class="face face--more"><text class="face__text">+{{facesMore}}</text></view>
+            <view a:if="{{facesMore > 0}}" class="face face--more"><text class="face__text">+{{facesMore}}</text></view>
           </view>
         </view>
       </view>
 
       <!-- 3 · действия -->
-      <view class="acts">
-        <block a:for="{{actions}}" a:key="id">
-          <view class="act" data-id="{{item.id}}" onTap="onQuick">
-            <view class="act__ic"><icon icon="{{item.icon}}" size="{{22}}" /></view>
-            <text class="act__title">{{item.title}}</text>
-          </view>
-        </block>
-      </view>
-
-      <!-- для вас: семья, той, цели — единая система иконок -->
-      <view class="cx-between sect"><text class="sect__title">Для вас</text></view>
-      <scroll-view scroll-x="{{true}}" class="tiles">
-        <view class="tiles__row">
-          <block a:for="{{promos}}" a:key="id">
-            <view class="tile" style="animation-delay: {{index * 0.04}}s;" data-id="{{item.id}}" onTap="onPromo">
-              <view class="tile__ic tile__ic--{{item.tone}}"><icon icon="{{item.icon}}" size="{{20}}" /></view>
-              <text class="tile__title">{{item.title}}</text>
-              <text class="tile__sub">{{item.sub}}</text>
+      <scroll-view a:if="{{mode === 'b2c'}}" scroll-x="{{true}}" class="actions-scroll">
+        <view class="acts">
+          <block a:for="{{actions}}" a:key="id">
+            <view class="act act--{{item.id}}" style="animation-delay: {{120 + index * 60}}ms;" data-id="{{item.id}}" onTap="onQuick">
+              <view class="act__ic"><icon icon="{{item.icon}}" size="{{15}}" /></view>
+              <text class="act__title">{{item.title}}</text>
             </view>
           </block>
         </view>
       </scroll-view>
 
+      <!-- M-04 · персональное предложение в ленте главной -->
+      <view a:if="{{card}}" class="now now--ready" onTap="openSheet">
+        <view class="cx-between">
+          <view class="cx-row now__tags">
+            <text class="now__kicker now__kicker--ai">AI-МОМЕНТ</text>
+            <text class="now__confidence">{{decisionMs}} МС</text>
+          </view>
+          <text class="now__hide" catchTap="onLater">Скрыть</text>
+        </view>
+        <text class="now__title now__title--big">{{momentTitle}}</text>
+        <text class="now__description">{{momentText}}</text>
+        <view class="cx-wrap now__chips">
+          <block a:for="{{chips}}" a:key="id">
+            <text class="mchip" style="animation-delay: {{index * 0.06}}s;">{{item.text}}</text>
+          </block>
+        </view>
+        <view class="now__cta" catchTap="openSheet">
+          <text class="now__cta-text">{{card.kind === 'travel' ? 'Посмотреть предложение · ' + matchText : 'Напомнить заранее'}}</text>
+        </view>
+      </view>
+
       <!-- мой банк -->
-      <view class="cx-card bankcard">
+      <view a:if="{{mode === 'b2c'}}" class="cx-card bankcard">
         <view class="cx-between">
           <text class="cx-h2">Мой банк</text>
           <text class="cx-link" onTap="onHideBalance">{{hideBalance ? 'Показать баланс' : 'Скрыть баланс'}}</text>
@@ -202,7 +245,7 @@
       </view>
 
       <!-- история -->
-      <view class="cx-card">
+      <view a:if="{{mode === 'b2c'}}" class="cx-card">
         <view class="cx-between">
           <text class="cx-h2">История</text>
           <text class="cx-xs">{{feed.length}} операций</text>
@@ -247,7 +290,7 @@
           <view class="cx-wrap">
             <view class="cx-chip" onTap="onReset">↺ {{tr.reset}}</view>
             <view class="cx-chip" onTap="onOnboarding"><icon icon="graduationcap" size="{{14}}" /> Знакомство</view>
-            <view class="cx-chip" onTap="onDataSrc">{{dataSrc === 'live' ? 'Данные: бэкенд' : dataSrc === 'wait' ? 'Данные: жду бэкенд…' : 'Данные: телефон'}}</view>
+            <view class="cx-chip">Синтетические данные · офлайн</view>
             <view class="cx-chip" onTap="onTheme">{{th ? 'Тема: тёмная → светлая' : 'Тема: светлая → тёмная'}}</view>
             <view class="cx-chip" onTap="onLang">{{lang === 'ru' ? 'RU → ҚАЗ' : 'ҚАЗ → RU'}}</view>
             <block a:for="{{jury}}" a:key="id">
@@ -259,11 +302,26 @@
 
     </view>
 
+    <!-- уведомление как на iPhone: выезжает сверху, тап — открыть, смахнуть вверх — скрыть -->
+    <view a:if="{{banner}}" class="iosban cx-root {{th}} {{bannerOn ? 'iosban--on' : ''}}" catchTap="onBanner" onTouchStart="onBanStart" onTouchEnd="onBanEnd">
+      <view class="iosban__app"><icon icon="{{banner.icon}}" size="{{20}}" color="var(--b-color-white-solid)" /></view>
+      <view class="iosban__main">
+        <view class="iosban__head"><text class="iosban__name">BCC KZ</text><text class="iosban__time">сейчас</text></view>
+        <text class="iosban__title">{{banner.title}}</text>
+        <text class="iosban__text">{{banner.body}}</text>
+      </view>
+      <view class="iosban__grab"></view>
+    </view>
+
     <!-- уведомления: плавающая кнопка снизу справа -->
     <view class="bellfab cx-root {{th}} {{pushUnread ? 'bellfab--new' : ''}}" onTap="onInbox">
       <view class="bellfab__glow"></view>
       <view class="bellfab__ico {{pushUnread ? 'bellfab__ico--ring' : ''}}"><icon icon="bell" size="{{24}}" color="var(--b-color-white-solid)" /></view>
       <view a:if="{{pushUnread}}" class="bellfab__n"><text class="bellfab__n-text">{{pushUnread > 9 ? '9+' : pushUnread}}</text></view>
+    </view>
+    <view class="chatfab cx-root {{th}}" onTap="onChatFab">
+      <icon icon="chat" size="{{24}}" color="var(--b-color-white-solid)" />
+      <view class="chatfab__ai"><text class="chatfab__ai-text">AI</text></view>
     </view>
 
     <!-- таб-бар как в прототипе -->
@@ -364,8 +422,62 @@
       <view class="sh-btn" onTap="onAskChat"><text class="sh-btn__text">Уточнить в чате</text></view>
       <view class="sh-btn" onTap="onLater"><text class="sh-btn__text">{{tr.later}}</text></view>
     </view>
-    <text class="sh-hide" onTap="onHide">Не показывать такие предложения</text>
+    <text class="sh-hide" onTap="onHideCard">Не показывать такие предложения</text>
     <text class="trust">{{decisionMs}} мс · без вашего подтверждения ничего не выполняется</text>
+  </view>
+</bottom-sheet>
+
+<bottom-sheet ref="setRecapSheetRef" height="{{recapH}}" drag="{{true}}" closeOnBlur="{{true}}" closeOnSwipeDown="{{true}}" onClose="onRecapClosed">
+  <view a:if="{{recapOpen && recapPages.length}}" class="recap cx-root {{th}}" style="min-height: {{recapH - 150}}px;">
+    <view class="recap__glow recap__glow--{{recapPages[recapPage].tone}}"></view><view class="recap__glow recap__glow--b"></view>
+    <view class="recap__progress">
+      <block a:for="{{recapProgress}}" a:key="id">
+        <view class="recap__track"><view class="recap__fill {{item.done ? 'recap__fill--done' : item.active ? (recapPaused ? 'recap__fill--done' : 'recap__fill--run') : ''}}"></view></view>
+      </block>
+    </view>
+    <view class="recap__head">
+      <view class="recap__brand"><icon icon="{{recapPages[recapPage].icon}}" size="18" color="var(--b-color-white-solid)" /></view>
+      <view class="cx-col cx-grow">
+        <text class="recap__label">AI Recap</text>
+        <text class="recap__kicker">{{recapPages[recapPage].kicker}}</text>
+      </view>
+      <view class="recap__close" onTap="closeRecap"><icon icon="close" size="16" color="var(--b-color-white-solid)" /></view>
+    </view>
+
+    <block a:for="{{recapCur}}" a:key="id">
+      <view class="recap__body" onTap="onRecapTap">
+        <text class="recap__title recap__in" style="animation-delay: 40ms;">{{item.title}}</text>
+        <view class="recap__hero recap__pop" style="animation-delay: 140ms;">
+          <text class="recap__value">{{item.value}}</text>
+          <text a:if="{{item.unit}}" class="recap__unit">{{item.unit}}</text>
+        </view>
+        <text class="recap__text recap__in" style="animation-delay: 260ms;">{{item.body}}</text>
+
+        <view a:if="{{item.stats.length}}" class="recap__stats">
+          <block a:for="{{item.stats}}" a:for-item="st" a:for-index="si" a:key="id">
+            <view class="recap__stat recap__in" style="animation-delay: {{360 + si * 90}}ms;"><text class="recap__stat-value">{{st.value}}</text><text class="recap__stat-label">{{st.label}}</text></view>
+          </block>
+        </view>
+
+        <view a:if="{{item.bars.length}}" class="recap__bars">
+          <block a:for="{{item.bars}}" a:for-item="bar" a:for-index="bi" a:key="id">
+            <view class="recap__bar recap__in" style="animation-delay: {{360 + bi * 110}}ms;">
+              <view class="recap__bar-row"><text class="recap__bar-label">{{bar.label}}</text><text class="recap__bar-pct">{{bar.pct}}</text></view>
+              <view class="recap__bar-track"><view class="recap__bar-fill {{bar.top ? 'recap__bar-fill--top' : ''}}" style="width: {{bar.width}}%; animation-delay: {{460 + bi * 110}}ms;"></view></view>
+            </view>
+          </block>
+        </view>
+      </view>
+    </block>
+
+    <view class="recap__foot"><icon icon="infooutlined" size="14" color="var(--b-color-gray-400)" /><text>{{recapPages[recapPage].foot}}</text></view>
+  </view>
+  <view slot="fab" class="recap-actions">
+    <button-neutral a:if="{{recapPage > 0}}" size="500" onTap="onRecapPrev">Назад</button-neutral>
+    <view class="recap-actions__main">
+      <button-accent a:if="{{recapPage === recapPages.length - 1}}" size="500" fill="{{true}}" onTap="onRecapChat">Составить план с AI</button-accent>
+      <button-accent a:else size="500" fill="{{true}}" onTap="onRecapNext">Дальше · {{recapPage + 1}} из {{recapPages.length}}</button-accent>
+    </view>
   </view>
 </bottom-sheet>
 

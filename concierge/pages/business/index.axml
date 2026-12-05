@@ -81,8 +81,44 @@
         </view>
       </block>
 
-      <!-- I-16 · агент к агенту -->
+      <!-- Оборотное финансирование и внешнеторговые платежи · локальный демо-расчёт -->
       <block a:if="{{tab === 2}}">
+        <view class="cx-card cx-card--dark finance-hero">
+          <view class="finance-hero__head"><view class="finance-hero__icon"><icon icon="safebox" size="18" /></view><view class="cx-col cx-grow"><text class="cx-tag cx-tag--white">AI-CFO · финансирование</text><text class="cx-w cx-h3">Запас оборотных средств</text></view><text class="finance-hero__badge">ДЕМО</text></view>
+          <text class="cx-w70 cx-s">Предварительный расчёт кредита на случай разрыва в оборотном цикле. Можно изменить сумму и срок до сохранения черновика.</text>
+          <view class="finance-limit"><text class="finance-limit__label">Доступный лимит в сценарии</text><text class="finance-limit__value">до 3 000 000 ₸</text><text class="finance-limit__rate">18% годовых · тестовая ставка</text></view>
+        </view>
+        <view class="cx-card finance-loan">
+          <view class="cx-between"><text class="cx-h3">Кредит на оборотные расходы</text><text class="cx-tag">BCC · расчёт</text></view>
+          <text class="cx-s">На аренду, закупки или зарплату. Это пример платежа, решение банка не запрашивается.</text>
+          <view class="cx-between finance-loan__amount-row"><text class="cx-s">Сумма кредита</text><text class="finance-loan__amount">{{creditAmountText}}</text></view>
+          <view class="finance-stepper"><view class="finance-stepper__button" onTap="onCreditLess">−</view><view class="finance-stepper__track"><view class="finance-stepper__fill" style="width: {{creditProgress}}%;"></view></view><view class="finance-stepper__button" onTap="onCreditMore">+</view></view>
+          <view class="cx-wrap finance-terms">
+            <block a:for="{{creditMonths}}" a:key="id"><view class="finance-term {{item.active ? 'finance-term--active' : ''}}" data-id="{{item.id}}" onTap="onCreditTerm">{{item.label}}</view></block>
+          </view>
+          <view class="finance-payment"><view class="cx-col"><text class="finance-payment__label">Платёж в месяц · ориентир</text><text class="finance-payment__sum">{{creditPaymentText}}</text></view><view class="cx-col finance-payment__right"><text class="finance-payment__label">Проценты за срок</text><text class="finance-payment__interest">{{creditInterestText}}</text></view></view>
+          <view a:if="{{!creditRequested}}"><button-accent size="500" fill="{{true}}" onTap="onCreditRequest">Сохранить демо-расчёт</button-accent></view>
+          <view a:else class="finance-saved"><text>✓ Черновик сохранён на устройстве</text><text>В банк не отправляли · договор не оформлен</text></view>
+          <text class="finance-disclaimer">Не оферта и не одобрение кредита. Ставка и сумма придуманы для демонстрации.</text>
+        </view>
+        <view class="cx-card finance-overdraft">
+          <view class="cx-between"><text class="cx-h3">Овердрафт до 3 млн ₸</text><text class="cx-tag cx-tag--green">Короткий кассовый разрыв</text></view>
+          <text class="cx-s">Локальный сценарий: первые 3 дня использования без платы, дальше расчёт по дням. Никаких заявок или подключений не отправляется.</text>
+          <view class="finance-mini-stats"><view><text class="finance-mini-stats__value">3 дня</text><text class="finance-mini-stats__label">демо-льготный период</text></view><view><text class="finance-mini-stats__value">до 3 млн ₸</text><text class="finance-mini-stats__label">лимит сценария</text></view></view>
+        </view>
+        <view class="cx-card finance-factoring">
+          <view class="cx-between"><text class="cx-h3">Факторинг счетов</text><text class="cx-tag">1,5% · мок</text></view>
+          <text class="cx-s">Ориентир к выплате сегодня: {{factoringText}} из неоплаченных счетов. Комиссия: {{factoringFee}}.</text>
+        </view>
+        <view class="cx-card finance-fx">
+          <view class="cx-between"><text class="cx-h3">Платёж поставщику в USD</text><text class="cx-tag">FX · демо</text></view>
+          <text class="cx-s">10 000 $ по тестовому курсу 512 ₸/$ — 5 120 000 ₸. При сравнительном курсе 519 ₸/$ экономия составит 70 000 ₸.</text>
+          <text class="finance-disclaimer">Расчёт условный · обмен валюты и платёж недоступны в прототипе</text>
+        </view>
+      </block>
+
+      <!-- I-16 · агент к агенту -->
+      <block a:if="{{tab === 3}}">
         <view class="cx-card cx-card--dark">
           <text class="cx-tag cx-tag--white">I-16 · сценарий переговоров (без реального агента)</text>
           <text class="cx-w cx-h3">Агент Coffee Point ⇄ агент Roasters KZ</text>

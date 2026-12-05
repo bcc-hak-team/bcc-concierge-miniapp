@@ -1,8 +1,8 @@
 import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import { themeCls } from '../../core/theme';
-import { backendOn } from '../../core/api';
-import { pushesRemote, pushMark, pushSettings, pushUrl } from '../../core/remote';
-import type { PushMessage } from '../../core/remote';
+import { store } from '../../core/store';
+import { localNotificationUrl } from '../../core/local-notifications';
+import type { LocalNotification } from '../../core/store';
 
 // Персональные уведомления: бэкенд строит их только из данных клиента
 // (профиль за 90 дней, свежие операции, счета) и прикладывает основания.
@@ -29,7 +29,7 @@ function when(iso: string): string {
 }
 
 BccPage({
-  list: [] as PushMessage[],
+  list: [] as LocalNotification[],
   openId: '',
   data: {
     th: themeCls(),
@@ -42,22 +42,12 @@ BccPage({
     this.load();
   },
   async load() {
-    if (!backendOn()) {
-      this.setData({ loading: false, emptyText: 'Уведомления приходят с бэкенда консьержа — он выключен в «Подсказках».' });
-      return;
-    }
-    this.setData({ loading: true });
-    await pushSettings();
-    const inbox = await pushesRemote();
-    if (!inbox) {
-      this.setData({ loading: false, emptyText: 'Бэкенд не ответил. Попробуйте позже.' });
-      return;
-    }
-    this.list = inbox.pushes;
-    this.setData({ loading: false, emptyText: inbox.reason || 'Как только в операциях появится повод, напишу сюда.' });
+    this.list = store.notifications();
+    this.list.filter((p) => !p.readAt).forEach((p) => store.markNotification(p.id, 'read'));
+    this.list = store.notifications();
+    const prefs = store.prefs();
+    this.setData({ loading: false, emptyText: prefs.consent && prefs.hintsOn ? 'Как только в операциях появится повод, напишу сюда.' : 'Включите согласие и подсказки, чтобы получать персональные уведомления.' });
     this.render();
-    // Открыли экран — увиденные считаем прочитанными (для аналитики на бэкенде).
-    inbox.pushes.filter((p) => !p.readAt).forEach((p) => pushMark(p.id, 'read'));
   },
   render() {
     this.setData({
@@ -69,7 +59,7 @@ BccPage({
           body: p.body,
           evidence: p.evidence,
           cta: p.cta,
-          url: pushUrl(p.target) || (p.target === 'home' ? 'home' : ''),
+          url: localNotificationUrl(p.target) || (p.target === 'home' ? 'home' : ''),
           kindText: KIND[p.kind] || 'Консьерж',
           at: when(p.createdAt),
           icon: ic[0],
@@ -89,8 +79,8 @@ BccPage({
     const id = e.currentTarget.dataset.id;
     const p = this.list.filter((x) => x.id === id)[0];
     if (!p) return;
-    pushMark(p.id, 'open');
-    const url = pushUrl(p.target);
+    store.markNotification(p.id, 'open');
+    const url = localNotificationUrl(p.target);
     if (url) my.navigateTo({ url });
     else my.navigateBack();
   }

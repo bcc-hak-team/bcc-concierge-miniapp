@@ -160,6 +160,14 @@ describe('I-01 · чат-ассистент', () => {
   test('непонятное → честный ответ правилами', () => {
     assert.equal(reply('абракадабра', ctx).tag, 'Правила на устройстве');
   });
+  test('AI-момент запускается в чате по моковому профилю без операции и ведёт в пакет услуг', () => {
+    const r = reply('Запусти демо AI-момент поездки', { ...ctx, trip: aigerim.trip, operations: [] });
+    assert.ok(r.trip);
+    assert.equal(r.trip && r.trip.city, 'Стамбул');
+    assert.equal(r.trip && r.trip.items.filter((item) => item.selected).reduce((sum, item) => sum + item.price, 0), 9990);
+    assert.match(r.tag, /моковые данные/);
+    assert.equal(r.card, undefined);
+  });
 });
 
 describe('S-05 · антифрод срабатывает сам', () => {

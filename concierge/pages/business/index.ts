@@ -17,6 +17,13 @@ const DUTIES = [
   { id: 'd6', days: 14, title: 'Резерв на 5 дней работы', amount: 2000000 }
 ];
 const STAGES = ['Мягко', 'Напомнить', 'Письмо'];
+const CREDIT_LIMIT = 3000000;
+const CREDIT_RATE = 0.18;
+
+function monthlyPayment(amount: number, months: number): number {
+  const rate = CREDIT_RATE / 12;
+  return Math.round((amount * rate / (1 - Math.pow(1 + rate, -months))) / 100) * 100;
+}
 const NEGO = [
   { me: true, who: 'Агент Coffee Point', text: 'Здравствуйте! Берём 120 кг на январь. Последние 6 поставок оплачены вовремя. Готовы на предоплату 30% за цену ниже 640 000 ₸.' },
   { me: false, who: 'Агент Roasters KZ', text: 'Спасибо. Можем 620 000 ₸ при отгрузке до 5 января.' },
@@ -39,7 +46,8 @@ BccPage({
     tabs: [
       { id: 0, label: 'Продажи' },
       { id: 1, label: 'Остаток' },
-      { id: 2, label: 'Агент ⇄ агент' }
+      { id: 2, label: 'Финансирование' },
+      { id: 3, label: 'Агент ⇄ агент' }
     ],
     revenueText: '0 ₸',
     hours: [] as any[],
@@ -53,6 +61,14 @@ BccPage({
     busyText: '',
     freeText: '',
     incomeText: '',
+    creditAmount: 1000000,
+    creditAmountText: plain(1000000),
+    creditProgress: 33,
+    creditTerm: 12,
+    creditMonths: [] as { id: number; label: string; active: boolean }[],
+    creditPaymentText: plain(monthlyPayment(1000000, 12)),
+    creditInterestText: plain(monthlyPayment(1000000, 12) * 12 - 1000000),
+    creditRequested: false,
     duties: [] as any[],
     placed: false,
     returnDate: '',
@@ -66,6 +82,8 @@ BccPage({
   },
   onLoad(q: any) {
     if (q && q.tab === 'surplus') this.setData({ tab: 1 });
+    if (q && q.tab === 'nego') this.setData({ tab: 3 });
+    if (q && q.tab === 'finance') this.setData({ tab: 2 });
     const hours = [12, 34, 58, 72, 40, 28, 46, 80, 64, 30, 18].map((h, i) => ({ id: i, h, label: String(8 + i) }));
     const busy = DUTIES.reduce((s, d) => s + d.amount, 0);
     const free = 15000000 - busy;
@@ -78,6 +96,10 @@ BccPage({
       busyText: plain(busy),
       freeText: plain(free),
       incomeText: plain(income),
+      creditAmountText: plain(1000000),
+      creditPaymentText: plain(monthlyPayment(1000000, 12)),
+      creditInterestText: plain(monthlyPayment(1000000, 12) * 12 - 1000000),
+      creditMonths: [6, 12, 24].map((months) => ({ id: months, label: months + ' мес.', active: months === 12 })),
       returnDate: dayMonth(addDays(new Date(), 14)),
       duties: DUTIES.map((d) => ({ id: d.id, date: dayMonth(addDays(new Date(), d.days)), title: d.title, amountText: plain(d.amount) })),
       factoringText: plain(Math.round(unpaid * 0.85)),
@@ -100,6 +122,34 @@ BccPage({
   },
   onTab(id: number) {
     this.setData({ tab: id });
+  },
+  updateCredit(amount: number, months: number) {
+    const payment = monthlyPayment(amount, months);
+    this.setData({
+      creditAmount: amount,
+      creditAmountText: plain(amount),
+      creditRequested: false,
+      creditProgress: Math.round((amount / CREDIT_LIMIT) * 100),
+      creditTerm: months,
+      creditPaymentText: plain(payment),
+      creditInterestText: plain(payment * months - amount),
+      creditMonths: [6, 12, 24].map((term) => ({ id: term, label: term + ' мес.', active: term === months }))
+    });
+  },
+  onCreditLess() {
+    this.updateCredit(Math.max(500000, this.data.creditAmount - 500000), this.data.creditTerm);
+  },
+  onCreditMore() {
+    this.updateCredit(Math.min(CREDIT_LIMIT, this.data.creditAmount + 500000), this.data.creditTerm);
+  },
+  onCreditTerm(e: any) {
+    this.updateCredit(this.data.creditAmount, Number(e.currentTarget.dataset.id));
+  },
+  onCreditRequest() {
+    if (this.data.creditRequested) return;
+    this.setData({ creditRequested: true });
+    store.addHistory({ mode: 'b2b', kind: 'agent', title: 'Черновик расчёта бизнес-кредита', lines: [this.data.creditAmountText + ' на ' + this.data.creditTerm + ' мес.', 'платёж ' + this.data.creditPaymentText, 'демо-заявка не отправлена в банк'], amount: this.data.creditAmount });
+    snackbar.showSuccess('Черновик сохранён на устройстве · в банк не отправляли');
   },
   ask(key: string, title: string, text: string) {
     this.pending = key;

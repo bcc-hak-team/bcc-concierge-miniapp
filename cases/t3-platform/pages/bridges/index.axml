@@ -7,18 +7,7 @@
         <cell-action title="Геопозиция" description="{{ { text: scenarios.geo } }}" logoPlaceholderIcon="location" rightIcon="repeat" onTap="onNextGeo" />
       </card>
 
-      <title size="block" title="Моки запросов" caption="Запросы MTK к вашему бэкенду: включено — отвечают моки, выключено — сеть" />
-      <card size="s">
-        <switch
-          label="Ответы из моков"
-          name="mocks"
-          reversed="{{true}}"
-          fullWidth="{{true}}"
-          justify="start"
-          checked="{{mocksEnabled}}"
-          onChange="onToggleMocks"
-        />
-      </card>
+      <title size="block" title="Локальные ответы" caption="Сетевые запросы отключены. AI и данные примеров работают на моках." />
 
       <title size="block" title="SDK песочницы" caption="Только на телефоне в приложении bcc sandbox. Ответ — в журнале ниже" />
       <card size="s">

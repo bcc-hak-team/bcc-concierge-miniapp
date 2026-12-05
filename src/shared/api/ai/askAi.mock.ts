@@ -7,10 +7,10 @@ const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export const replyTo = (text: string): string => {
   const t = text.toLowerCase();
-  if (t.includes('кэшбэк') || t.includes('кешбэк')) return 'Кэшбэк начисляется до 5-го числа следующего месяца. Покажу подходящие категории?';
+  if (t.includes('кэшбэк') || t.includes('кешбэк')) return 'В демо расчёт кешбэка условный. Могу показать категории и операции, которые вошли в оценку.';
   if (t.includes('перевод')) return 'Могу подготовить перевод: скажите получателя и сумму.';
   if (t.includes('привет')) return 'Здравствуйте! Я AI-помощник. Чем помочь?';
-  return `Это ответ мока на «${text}». Подключите свой бэкенд в src/shared/api/env.ts (aiBaseUrl) и выключите моки на экране «Мосты платформы».`;
+  return `Я посмотрел демо-сценарии. Могу помочь с расходами, поездками, переводами между своими счетами и защитой от подозрительных операций. Спросите конкретнее: «Сколько ушло на доставку?»`;
 };
 
 export async function askAiMock(payload: { messages: AiMessage[] }) {
