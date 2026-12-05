@@ -225,6 +225,10 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
             # RecorderManager mPaaS отдаёт raw PCM. Оборачиваем mono 16 kHz / 16-bit
             # в WAV — поддерживаемый формат Audio Transcriptions API.
             if audio[:4] != b"RIFF":
+                # PCM — 16-bit; нечётный хвостовой байт не образует sample.
+                audio = audio[:len(audio) - (len(audio) % 2)]
+                if not audio:
+                    raise ApiError(400, "empty_audio", "Запись слишком короткая")
                 wav = io.BytesIO()
                 with wave.open(wav, "wb") as writer:
                     writer.setnchannels(1)

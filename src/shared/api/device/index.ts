@@ -210,7 +210,7 @@ export const device = {
       try {
         // В mPaaS доступны только AAC и PCM; просим mono PCM 16 kHz,
         // чтобы сервер мог упаковать запись в WAV для speech-to-text API.
-        rec.start({ duration: seconds * 1000, format: 'pcm', sampleRate: 16000, numberOfChannels: 1 });
+        rec.start({ duration: seconds * 1000, format: 'pcm', sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 64000 });
       } catch (e) {
         if (activeRecorder === rec) activeRecorder = null;
         reject(new DeviceError(e instanceof Error ? e.message : 'Не удалось начать запись'));
@@ -354,7 +354,7 @@ export const device = {
 
 // Минимальные типы объектов контейнера, которых нет в @mini-types.
 interface RecorderManager {
-  start(p: { duration: number; format: string; sampleRate?: number; numberOfChannels?: number }): void;
+  start(p: { duration: number; format: string; sampleRate?: number; numberOfChannels?: number; encodeBitRate?: number }): void;
   stop(): void;
   onStop(cb: (res: { tempFilePath: string; duration: number | string }) => void): void;
   onError(cb: (e: { error?: number; errorMessage?: string }) => void): void;
