@@ -1,4 +1,4 @@
-<page-layout title="Под капотом">
+<page-layout noBack="{{true}}" title="Под капотом">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view a:if="{{!has}}" class="cx-card empty">

@@ -1,4 +1,4 @@
-<page-layout title="Чек по фото" actionsIsland="{{true}}">
+<page-layout noBack="{{true}}" title="Чек по фото" actionsIsland="{{true}}">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <segment-control items="{{modes}}" selectedId="{{mode}}" onChange="onMode" />
@@ -9,7 +9,7 @@
           <view class="scan__corner scan__corner--bl"></view><view class="scan__corner scan__corner--br"></view>
           <text class="scan__emoji">{{mode === 0 ? '🧾' : '📄'}}</text>
         </view>
-        <text class="cx-h3">{{mode === 0 ? 'Сфотографируйте чек из ресторана' : 'Сфотографируйте квитанцию'}}</text>
+        <text class="cx-h3">{{mode === 0 ? 'Сфотографируйте или загрузите чек из ресторана' : 'Сфотографируйте или загрузите квитанцию'}}</text>
         <text class="cx-s center">{{mode === 0 ? 'Каждый выберет своё, остальным уйдут запросы на оплату' : 'Заполню платёж сам: получатель, лицевой счёт, сумма'}}</text>
       </view>
 
@@ -70,7 +70,7 @@
     </view>
   </block>
   <view slot="actions">
-    <button-accent a:if="{{stage === 'start'}}" size="600" fill="{{true}}" onTap="onShoot">Сфотографировать</button-accent>
+    <button-accent a:if="{{stage === 'start'}}" size="600" fill="{{true}}" onTap="onShoot">Сфотографировать или загрузить</button-accent>
     <button-accent a:if="{{stage === 'items'}}" size="600" fill="{{true}}" disabled="{{mode === 0 && !!unassigned}}" onTap="onSubmit">{{mode === 0 ? 'Отправить запросы друзьям' : 'Оплатить 24 300 ₸'}}</button-accent>
   </view>
 </page-layout>

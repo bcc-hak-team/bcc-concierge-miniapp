@@ -1,4 +1,4 @@
-<page-layout title="Сервисы BCC">
+<page-layout noBack="{{true}}" title="Сервисы BCC">
   <block slot-scope="layoutProps">
     <view class="cx {{th}}">
       <view class="cx-card cx-card--soft">
