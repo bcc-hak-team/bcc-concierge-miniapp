@@ -90,7 +90,10 @@ export function toFeedOp(o: BankOperationDTO): FeedOp {
 
 /** Передать историю операций персоны на сервер для профиля и персональных пушей. */
 export async function syncTransactionsRemote(personaId: string): Promise<boolean> {
-  const feed = personaById(personaId).feed;
+  // store.feed() is the live feed when /accounts and /operations were loaded;
+  // it also includes the operation just created by the simulator. Fall back
+  // to the persona seed only before the backend has supplied a feed.
+  const feed = store.remote(personaId) ? store.feed(personaId) : personaById(personaId).feed;
   const now = Date.now();
   const transactions = feed.map((op, index) => {
     const fromSubtitle = op.subtitle.match(/MCC\s*(\d{4})/i);

@@ -66,6 +66,7 @@ BccPage({
   },
   onLoad(q: any) {
     if (q && q.tab === 'surplus') this.setData({ tab: 1 });
+    if (q && q.tab === 'nego') this.setData({ tab: 2 });
     const hours = [12, 34, 58, 72, 40, 28, 46, 80, 64, 30, 18].map((h, i) => ({ id: i, h, label: String(8 + i) }));
     const busy = DUTIES.reduce((s, d) => s + d.amount, 0);
     const free = 15000000 - busy;

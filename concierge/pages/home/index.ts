@@ -1,9 +1,6 @@
 import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
 import { themeCls } from '../../core/theme';
-import { backendOn, warmUp } from '../../core/api';
-import { confirmRemote, eventRemote, profileRemote, pushesRemote, pushMark, pushSettings, pushUrl, rulesRemote, fraudRemote, refineRemote, resetRemote, syncBank, syncTransactionsRemote } from '../../core/remote';
-import type { ClientProfile, PushMessage, RemoteRun } from '../../core/remote';
 import { toggleTheme } from '@shared/api/theme';
 import { identityBridge, paymentBridge, hasSdk } from '@shared/api/platform';
 import { plain, signed, total, dayMonth, addDays, SOURCE_LABEL } from '../../core/engine';
@@ -11,6 +8,9 @@ import type { Mode, Service, Forecast, Decision } from '../../core/engine';
 import { personaById, personasOf, buildEvent, simTitle } from '../../core/data';
 import type { FeedOp, SimToggles } from '../../core/data';
 import type { Account } from '../../core/accounts';
+import { estimatedMonthlyCashback, profileFromOperations } from '../../core/analytics';
+import { localNotificationUrl, refreshLocalNotifications } from '../../core/local-notifications';
+import type { LocalNotification } from '../../core/store';
 import { store, nowTime } from '../../core/store';
 import { runPipeline, refineSmart } from '../../core/pipeline';
 import { fraudCheck, scamTransfer } from '../../core/fraud';
@@ -63,8 +63,9 @@ const TILES = [
 
 // Сторис-плитки после «AI-момента» (как в прототипе).
 const PROMOS = [
-  { id: 'moment', title: 'AI-момент', sub: 'Поездка в Стамбул', icon: 'airplaneup', tone: 'ai', url: '' },
-  { id: 'cashback', title: 'Кешбэк деньгами', sub: '12 480 ₸', icon: 'cashback', tone: 'green', url: '' },
+  { id: 'recap', title: 'AI Recap 2026', sub: 'Ваш год в цифрах', icon: 'chat', tone: 'ai', url: '' },
+  { id: 'moment', title: 'AI-момент', sub: 'Рейс в Стамбул 15 мая', icon: 'airplaneup', tone: 'ai', url: '' },
+  { id: 'cashback', title: 'Кешбэк деньгами', sub: '', icon: 'cashback', tone: 'green', url: '' },
   { id: 'credit', title: 'Кредит наличными', sub: 'Условия под вас', icon: 'calculator', tone: 'neutral', url: '/concierge/pages/afford/index' },
   { id: 'premium', title: 'Премиальные карты', sub: 'Залы и страховка', icon: 'card', tone: 'gold', url: '' },
   { id: 'cards', title: 'Карты для всех', sub: 'Подберите свою', icon: 'card', tone: 'blue', url: '' }
@@ -90,10 +91,10 @@ const TABS = [
 
 // Быстрые действия главной: иконки ДС, без эмодзи.
 const ACTIONS = [
-  { id: 'transfer', icon: 'transfer', title: 'Перевести' },
   { id: 'qr', icon: 'qr', title: 'QR' },
-  { id: 'receipt', icon: 'receipt', title: 'Чек' },
-  { id: 'family', icon: 'kid', title: 'Семья' }
+  { id: 'ai', icon: 'chat', title: 'AI-консьерж' },
+  { id: 'fraud', icon: 'shield', title: 'Антифрод' },
+  { id: 'transfer', icon: 'transfer', title: 'Перевести' }
 ];
 
 /** Короткий текст причины для чипа (M-05). */
@@ -146,25 +147,25 @@ BccPage({
   services: [] as Service[],
   selected: [] as string[],
   eventKey: '',
-  /** Прогон на бэкенде; пусто — карточку ведёт телефон. */
-  runId: '',
-  /** Профиль клиента за 90 дней с бэкенда (для виджета трат). */
-  profile: null as ClientProfile | null,
+  /** Профиль локальных синтетических операций. */
+  profile: null as ReturnType<typeof profileFromOperations> | null,
   profileFor: '',
-  runSource: '' as '' | 'live' | 'demo',
   shownAt: 0,
   refines: [] as { text: string; result: string; source: 'live' | 'demo' }[],
   sheet: null as Sheet | null,
   sheetShown: false,
+  recapSheet: null as Sheet | null,
+  recapX: 0,
+  recapPages: [] as { kicker: string; title: string; value: string; body: string; foot: string }[],
   capFlash: false,
-  banQ: [] as PushMessage[],
+  banQ: [] as LocalNotification[],
   banTimer: 0 as any,
   banY: 0,
 
   data: {
     pushUnread: 0,
     themeSpin: false,
-    banner: null as null | { id: string; title: string; body: string; target: PushMessage['target']; icon: string },
+    banner: null as null | { id: string; title: string; body: string; target: LocalNotification['target']; icon: string },
     bannerOn: false,
     pushTop: null as { id: string; title: string; cta: string } | null,
     dataSrc: 'demo' as 'live' | 'demo' | 'wait',
@@ -176,6 +177,14 @@ BccPage({
     personas: [] as { id: string; name: string; role: string; active: boolean }[],
     persona: { name: '', role: '', initials: '' },
     balanceText: '',
+    bizDays: 5,
+    bizGapText: '',
+    bizSupplierText: '',
+    bizCovered: false,
+    bizBusy: false,
+    bizAnalyzed: false,
+    bizProgress: 0,
+    bizSteps: [] as { id: string; label: string; value: string; done: boolean; active: boolean }[],
     signedIn: '',
     feed: [] as ReturnType<typeof feedVM>[],
 
@@ -226,9 +235,14 @@ BccPage({
     pultOpen: false,
     chips: [] as { id: number; text: string }[],
     promos: PROMOS,
+    recapOpen: false,
+    recapPage: 0,
+    recapPages: [] as { kicker: string; title: string; value: string; body: string; foot: string }[],
+    recapProgress: [] as { id: number; active: boolean; done: boolean }[],
     jury: JURY,
     momentTile: 'Слежу за операциями',
     momentText: '',
+    momentTitle: '',
     sheetQuestion: '',
     insight: 'Траты в норме',
     segs: [] as { id: string; w: number; tone: string }[],
@@ -244,6 +258,7 @@ BccPage({
     factsOk: 0,
     factsAll: 0,
     decisionMs: 1,
+    matchText: '90%',
     sheetH: 560
   },
 
@@ -258,7 +273,6 @@ BccPage({
       /* оставляем 560 */
     }
     this.refresh(false);
-    warmUp();
     this.pull();
     // Первый запуск — онбординг по фичам; согласие спрашивается на его последнем слайде.
     if (!store.onboarded()) this.go('/concierge/pages/onboarding/index');
@@ -315,6 +329,12 @@ BccPage({
     const s = simTitle(p);
     const eventKey = p.id + ':' + this.togglesKey();
     const fired = store.fired(eventKey);
+    const bizBalance = store.balance(p.id);
+    const payroll = p.payroll ? p.payroll.amount : 0;
+    const rent = p.rent ? p.rent.amount : 0;
+    const expected = this.sim.expected ? (p.expected || 0) : 0;
+    const forecastGap = Math.max(0, rent + payroll - bizBalance - expected);
+    const supplierSpend = store.feed(p.id).filter((op) => op.amount < 0).reduce((sum, op) => sum + Math.abs(op.amount), 0);
     this.setData({
       lang,
       tr: pack(lang),
@@ -326,6 +346,10 @@ BccPage({
       ],
       personas: personasOf(mode).map((x) => ({ id: x.id, name: x.name, role: x.role, active: x.id === p.id })),
       persona: { name: p.name, role: p.role, initials: p.initials },
+      bizDays: p.payroll ? p.payroll.inDays : 5,
+      bizGapText: plain(forecastGap),
+      bizSupplierText: plain(supplierSpend),
+      bizCovered: forecastGap === 0,
       feed: store.feed(p.id).map((op, i) => feedVM(op, i === 0 && fired)),
       sim:
         mode === 'b2c' && this.sim.scam
@@ -337,8 +361,10 @@ BccPage({
     this.countTo(store.balance(p.id));
     this.setData({ safe: this.safeOf(mode, store.balance(p.id), p.payroll) });
     this.renderWidgets(mode, store.balance(p.id), store.feed(p.id));
-    if (!keepCard) this.idle();
+    this.profile = profileFromOperations(store.feed(p.id));
+    this.profileFor = p.id;
     this.applyProfile();
+    if (!keepCard) this.idle();
   },
 
   // «Можно тратить в день»: остаток ÷ дней до конца месяца (B2C);
@@ -354,10 +380,15 @@ BccPage({
   renderWidgets(mode: Mode, balance: number, feed: FeedOp[]) {
     const spends = feed.filter((o) => o.amount < 0).sort((a, b) => a.amount - b.amount);
     const tones = ['blue', 'green', 'yellow', 'coral'];
-    const top = spends.slice(0, 4);
-    const spent = spends.reduce((sum, o) => sum - o.amount, 0);
-    const faces = spends.map((o) => o.title.charAt(0).toUpperCase()).filter((c, i, a) => a.indexOf(c) === i).slice(0, 3);
     const pid = store.personaId(mode);
+    const merchants: string[] = [];
+    spends.forEach((op) => {
+      if (op.title && merchants.indexOf(op.title) < 0) merchants.push(op.title);
+    });
+    const profile = profileFromOperations(feed);
+    this.profile = profile;
+    this.profileFor = pid;
+    const faces = merchants.slice(0, 3).map((name) => name.charAt(0).toUpperCase());
     const vm = (a: Account) => ({
       id: a.id,
       last: a.last,
@@ -373,10 +404,10 @@ BccPage({
     const accs = all.filter((a) => a.kind === 'account').map(vm);
     const deps = all.filter((a) => a.kind === 'deposit').map(vm);
     this.setData({
-      segs: top.map((o, i) => ({ id: o.id, w: Math.max(1, Math.round((-o.amount / Math.max(1, spent)) * 10)), tone: tones[i] })),
-      cashbackText: plain(Math.round((spent * 0.015) / 10) * 10),
+      segs: profile.categories.slice(0, 4).map((c, i) => ({ id: c.category, w: Math.max(1, Math.round(c.share * 10)), tone: tones[i] })),
+      cashbackText: plain(estimatedMonthlyCashback(profile)),
       faces,
-      facesMore: Math.max(0, spends.length * 17),
+      facesMore: Math.max(0, merchants.length - faces.length),
       cards,
       accs,
       deps
@@ -415,6 +446,7 @@ BccPage({
       paying: false,
       chips: [],
       momentTile: 'Слежу за операциями',
+      momentTitle: '',
       insight: this.profileInsight() || (store.mode() === 'b2c' ? 'Траты в норме' : 'Касса под контролем')
     });
     this.syncCap();
@@ -443,12 +475,55 @@ BccPage({
     this.shown = 0;
     this.refresh(false);
     this.pull();
+    if (id === 1) this.startBizAnalysis();
+    else {
+      this.bizRunToken = (this.bizRunToken || 0) + 1;
+      this.setData({ bizBusy: false, bizAnalyzed: false, bizProgress: 0, bizSteps: [] });
+    }
   },
   onPersona(e: any) {
     store.setPersona(e.currentTarget.dataset.id);
     this.shown = 0;
     this.refresh(false);
     this.pull();
+    if (store.mode() === 'b2b') this.startBizAnalysis();
+  },
+  bizRunToken: 0,
+  startBizAnalysis() {
+    if (store.mode() !== 'b2b') return;
+    const token = ++this.bizRunToken;
+    const p = personaById(store.personaId('b2b'));
+    const feed = store.feed(p.id);
+    const balance = store.balance(p.id);
+    const duties = (p.payroll ? p.payroll.amount : 0) + (p.rent ? p.rent.amount : 0);
+    const steps = [
+      { id: 'feed', label: 'Сверяю счета и операции', value: feed.length + ' операций', done: false, active: false },
+      { id: 'duties', label: 'Проверяю ближайшие платежи', value: plain(duties) + ' ₸', done: false, active: false },
+      { id: 'balance', label: 'Считаю выручку и свободный остаток', value: plain(balance) + ' ₸', done: false, active: false },
+      { id: 'moment', label: 'Формирую AI-момент', value: 'прогноз и варианты', done: false, active: false }
+    ];
+    this.setData({ bizAnalyzed: false, bizBusy: true, bizProgress: 0, bizSteps: steps.map((s, i) => ({ ...s, active: i === 0 })) });
+    steps.forEach((_step, i) => {
+      this.later(() => {
+        if (token !== this.bizRunToken || store.mode() !== 'b2b') return;
+        const next = steps.map((s, j) => ({ ...s, done: j < i, active: j === i }));
+        this.setData({ bizSteps: next, bizProgress: Math.round((i / steps.length) * 100) });
+        if (i === steps.length - 1) this.later(() => {
+          if (token !== this.bizRunToken || store.mode() !== 'b2b') return;
+          this.setData({ bizSteps: steps.map((s) => ({ ...s, done: true, active: false })), bizProgress: 100, bizBusy: false, bizAnalyzed: true });
+        }, 700);
+      }, i * 700);
+    });
+  },
+  onBizScenario() {
+    if (store.mode() !== 'b2b') return;
+    this.onSimulate();
+  },
+  onFraudScenario() {
+    if (store.mode() !== 'b2c') return;
+    this.sim.scam = true;
+    this.refresh(false);
+    this.onSimulate();
   },
   onLang() {
     const lang: Lang = this.data.lang === 'ru' ? 'kk' : 'ru';
@@ -476,44 +551,39 @@ BccPage({
   },
   onReset() {
     store.reset();
+    Object.keys(bannered).forEach((id) => delete bannered[id]);
+    this.banQ = [];
+    clearTimeout(this.banTimer);
     this.sim = { receipt: true, arrival: false, expected: false };
     this.shown = 0;
     this.refresh(false);
+    this.pull();
     snackbar.showSuccess('Демо сброшено: баланс и история как в начале');
-    if (backendOn()) resetRemote().then(() => this.pull());
   },
 
-  // Счета и операции с бэкенда. Не ответил за 6 с — остаёмся на данных телефона.
+  // Все банковские сценарии используют локальные синтетические данные.
   pull() {
-    if (!backendOn()) {
-      this.setData({ dataSrc: 'demo' });
-      return;
-    }
-    const pid = store.personaId();
-    if (!store.remote(pid)) this.setData({ dataSrc: 'wait' });
+    this.setData({ dataSrc: 'demo' });
     this.pullPushes();
-    profileRemote().then((pr) => {
-      if (!pr || store.personaId() !== pid) return;
-      this.profile = pr;
-      this.profileFor = pid;
-      this.applyProfile();
-    });
-    rulesRemote().then((list) => {
-      if (list && list.length) store.setRules(list);
-    });
-    syncBank(pid).then((ok) => {
-      if (store.personaId() !== pid) return;
-      this.setData({ dataSrc: ok || store.remote(pid) ? 'live' : 'demo' });
-      if (ok && this.data.island !== 'busy') this.refresh(true);
-    });
+  },
+  // Считает локальный профиль и уведомления из синтетической ленты.
+  pullPushes(event?: import('../../core/engine').PaymentEvent) {
+    const pid = store.personaId();
+    const all = refreshLocalNotifications(pid, event);
+    const prefs = store.prefs();
+    const unread = prefs.consent && prefs.hintsOn ? all.filter((p) => !p.readAt) : [];
+    const top = unread.slice().sort((a, b) => b.priority - a.priority)[0];
+    this.setData({ pushUnread: unread.length, pushTop: top ? { id: top.id, title: top.title, cta: top.cta } : null });
+    this.syncCap();
+    this.queueBanners(unread);
   },
   // Доли трат по категориям за 90 дней — из профиля бэкенда, а не из 3 последних операций.
   applyProfile() {
     const pr = this.profile;
-    if (!pr || this.profileFor !== store.personaId() || !store.remote(this.profileFor) || !pr.categories.length) return;
+    if (!pr || this.profileFor !== store.personaId()) return;
     const tones = ['blue', 'green', 'yellow', 'coral'];
     const segs = pr.categories.slice(0, 4).map((c, i) => ({ id: c.category, w: Math.max(1, Math.round(c.share * 10)), tone: tones[i] }));
-    const patch: Record<string, unknown> = { segs };
+    const patch: Record<string, unknown> = { segs, cashbackText: plain(estimatedMonthlyCashback(pr)) };
     if (this.data.island === 'idle') patch.insight = this.profileInsight();
     this.setData(patch);
   },
@@ -523,21 +593,8 @@ BccPage({
     const top = pr.categories[0];
     return top.label + ' — ' + Math.round(top.share * 100) + '% трат · ~' + plain(pr.avgDaySpend) + '/день';
   },
-  // Уведомления строит бэкенд по данным клиента; капсула раскрывается в самое важное.
-  pullPushes() {
-    const pid = store.personaId();
-    // Сначала согласие и подсказки: без них бэкенд новых уведомлений не строит.
-    pushSettings().then(() => syncTransactionsRemote(pid)).then(() => pushesRemote()).then((inbox) => {
-      if (store.personaId() !== pid) return;
-      const unread = inbox ? inbox.pushes.filter((p: PushMessage) => !p.readAt) : [];
-      const top = unread.slice().sort((a: PushMessage, b: PushMessage) => b.priority - a.priority)[0];
-      this.setData({ pushUnread: unread.length, pushTop: top ? { id: top.id, title: top.title, cta: top.cta } : null });
-      this.syncCap();
-      this.queueBanners(unread);
-    });
-  },
   // Новые уведомления — баннерами по очереди: сначала по операции, потом по тратам.
-  queueBanners(unread: PushMessage[]) {
+  queueBanners(unread: LocalNotification[]) {
     const fresh = unread
       .filter((p) => !bannered[p.id])
       .sort((a, b) => (b.createdAt > a.createdAt ? 1 : b.createdAt < a.createdAt ? -1 : b.priority - a.priority))
@@ -573,8 +630,8 @@ BccPage({
     clearTimeout(this.banTimer);
     this.banQ = [];
     this.setData({ banner: null, bannerOn: false });
-    pushMark(b.id, 'open');
-    const url = pushUrl(b.target);
+    store.markNotification(b.id, 'open');
+    const url = localNotificationUrl(b.target);
     if (url) my.navigateTo({ url });
     else this.onInbox();
   },
@@ -589,14 +646,6 @@ BccPage({
   onInbox() {
     this.go('/concierge/pages/inbox/index');
   },
-  onDataSrc() {
-    const on = !store.backend();
-    store.setBackend(on);
-    this.refresh(true);
-    this.pull();
-    snackbar.showSuccess(on ? 'Счета и операции — с бэкенда' : 'Счета и операции — демо-данные телефона');
-  },
-
   onSimulate() {
     if (this.data.island === 'busy') return;
     if (store.mode() === 'b2c' && this.sim.scam) {
@@ -612,23 +661,17 @@ BccPage({
     const s = simTitle(p);
     const eventKey = p.id + ':' + this.togglesKey();
     const opId = 'op-' + Date.now().toString(36);
-    const ok = store.applyPayment(p.id, eventKey, { id: opId, title: s.title, subtitle: s.subtitle, amount: -s.amount, icon: s.title.charAt(0) });
+    const event = buildEvent(p, opId, store.balance(p.id) + s.amount, this.sim);
+    const ok = store.applyPayment(p.id, eventKey, { id: opId, title: s.title, subtitle: s.subtitle, amount: -s.amount, icon: s.title.charAt(0), mcc: event.mcc, at: new Date().toISOString(), accountId: 'main' });
     if (!ok) return;
     this.eventKey = eventKey;
     this.refines = [];
     this.refresh(true);
 
-    const event = buildEvent(p, opId, store.balance(p.id) + s.amount, this.sim);
+    this.pullPushes(event);
     const outcome = runPipeline(event, store.prefs());
     this.outcome = outcome;
-    this.runId = '';
-    this.runSource = '';
-    // Решение принимает бэкенд; анимация шагов идёт параллельно с запросом.
-    const remote: Promise<RemoteRun | null> = backendOn() ? eventRemote(event, p.id) : Promise.resolve(null);
-    // Бэкенд записал покупку в историю и пересчитал пуши: колокольчик обновится сразу.
-    remote.then((rr) => {
-      if (rr) this.pullPushes();
-    });
+    // Локальный детектор и инструменты считают решение; анимация показывает шаги.
     const token = ++this.token;
     const started = Date.now();
 
@@ -647,25 +690,8 @@ BccPage({
     });
     this.later(() => {
       if (token !== this.token) return; // режим сменили — ответ устарел
-      remote.then((rr) => {
-        if (token !== this.token) return;
-        this.present(this.mergeRemote(outcome, rr), p.name, Date.now() - started);
-      });
+      this.present(outcome, p.name, Date.now() - started);
     }, 250 + outcome.steps.length * 420 + 200);
-  },
-
-  // Ответ бэкенда заменяет решение телефона. Неполный ответ (нет прогноза для
-  // кассового разрыва) — остаёмся на телефоне.
-  mergeRemote(o: Outcome, rr: RemoteRun | null): Outcome {
-    if (!rr) return o;
-    const d = rr.decision;
-    if (d.kind === 'show' && d.category === 'cashgap' && !rr.forecast) return o;
-    if (d.kind === 'show' && d.category === 'travel' && !rr.services.length) return o;
-    this.runId = rr.runId;
-    this.runSource = rr.source;
-    const merged: Outcome = { ...o, decision: d, services: rr.services, selected: rr.selected.length ? rr.selected : rr.services.filter((s) => !s.optional).map((s) => s.id), forecast: rr.forecast, tools: rr.tools, ms: Math.max(1, rr.ms) };
-    this.outcome = merged;
-    return merged;
   },
 
   // S-05 · антифрод срабатывает сам: перевод → скоринг → удержание → экран проверки.
@@ -674,7 +700,7 @@ BccPage({
     const local = fraudCheck(scamTransfer('self'));
     this.setData({ island: 'busy', islandTitle: 'Проверяю перевод…', islandSub: 'риск-сервис', liveSteps: [] });
     this.syncCap();
-    const fc = (backendOn() && (await fraudRemote(local))) || local;
+    const fc = local;
     store.setFraud(fc);
     const token = ++this.token;
     this.closeSheet();
@@ -719,6 +745,7 @@ BccPage({
       factsOk: ok.length,
       factsAll: d.facts.length,
       decisionMs: Math.max(1, o.ms),
+      matchText: Math.round((ok.length / Math.max(1, d.facts.length)) * 100) + '%',
       chips: ok.map((f, i) => ({ id: i, text: chipText(f.label, f.value) }))
     });
     this.saveRun(o, personaName, d.kind === 'show' ? 'Показана карточка' : 'Промолчал: ' + d.reason, uiMs);
@@ -760,15 +787,18 @@ BccPage({
     const c = this.data.card as CardVM;
     if (c.kind === 'travel') {
       const names = this.services.map((x) => x.title.toLowerCase());
+      const city = c.city || 'поездку';
       this.setData({
         momentTile: 'Поездка: ' + (c.city || ''),
-        momentText: 'Вижу перелёт в ' + (c.city || 'поездку') + '. Соберу всё, что нужно в дороге.',
-        sheetQuestion: 'Вижу перелёт в ' + (c.city || 'поездку') + '. Оформить ' + names.join(', ') + '?',
+        momentTitle: 'Рейс в ' + city,
+        momentText: 'Вижу рейс в ' + city + '.',
+        sheetQuestion: 'Вижу перелёт в ' + city + '. Оформить ' + names.join(', ') + '?',
         insight: 'Подготовка к международной поездке'
       });
     } else {
       this.setData({
         momentTile: 'Не хватит на зарплату',
+        momentTitle: 'Кассовый разрыв',
         momentText: 'Через ' + c.inDays + ' дн. зарплата ' + c.payrollText + ', на счёте не хватит ' + c.deficitText + '.',
         sheetQuestion: 'Не хватит ' + c.deficitText + ' на зарплату ' + c.dateText + '. Напомнить заранее?',
         insight: 'Кассовый разрыв через ' + c.inDays + ' дн.'
@@ -828,8 +858,7 @@ BccPage({
       outcome,
       ms: uiMs,
       at: nowTime(),
-      source: this.runSource || (store.live() ? 'live' : 'demo'),
-      runId: this.runId || undefined
+      source: 'demo'
     });
   },
 
@@ -959,17 +988,15 @@ BccPage({
     if (!text || this.data.refining) return;
     const token = this.token;
     this.setData({ refining: true, refineNote: '' });
-    const rr = this.runId ? await refineRemote(this.runId, text, this.selected) : null;
-    const res = rr ? { r: rr.r, source: rr.source, note: 'бэкенд' } : await refineSmart(text, this.services, this.selected, store.live());
+    const res = await refineSmart(text, this.services, this.selected, false);
     if (token !== this.token) return;
-    if (this.runId && !rr) res.note = (res.note ? res.note + ' · ' : '') + 'бэкенд не ответил';
     const r = res.r;
     if (r.kind === 'clarify') {
       this.setData({ refining: false, refineNote: r.question, refineAsk: true, refineSource: res.source, refineWhy: res.note || '' });
       this.refines.push({ text, result: 'вопрос: ' + r.question, source: res.source });
     } else {
       this.selected = r.selected;
-      this.setData({ refining: false, refineNote: r.note + ' · итог ' + plain(total(this.services, r.selected)), refineAsk: false, refineSource: res.source, refineWhy: res.note || '', draft: '', version: rr ? rr.version : this.data.version + 1 });
+      this.setData({ refining: false, refineNote: r.note + ' · итог ' + plain(total(this.services, r.selected)), refineAsk: false, refineSource: res.source, refineWhy: res.note || '', draft: '', version: this.data.version + 1 });
       this.refines.push({ text, result: r.note, source: res.source });
       this.renderServices(true);
     }
@@ -1006,11 +1033,6 @@ BccPage({
     const p = personaById(store.personaId());
     if (card.kind === 'cashgap') {
       const lines = ['Напоминание: ' + card.dateText, 'Нужно добавить: ' + card.deficitText, 'Без списаний'];
-      const cr = this.runId ? await confirmRemote(this.runId, this.data.version) : null;
-      if (cr) {
-        receiptNo = cr.receiptNo;
-        if (cr.note) lines.push(cr.note);
-      }
       store.saveDone(key, { title: 'Напоминание создано', lines, total: 0, receiptNo, channel: 'demo' });
       store.count('reminders');
       store.count('accepted');
@@ -1032,13 +1054,7 @@ BccPage({
     }
     const lines = this.services.filter((s) => this.selected.indexOf(s.id) >= 0).map((s) => s.title + ' — ' + plain(s.price));
     const channel = sandbox ? 'sandbox' : 'demo';
-    // Бэкенд фиксирует результат по orderId; повтор той же версии — прежняя квитанция.
-    const cr = this.runId ? await confirmRemote(this.runId, this.data.version, receiptNo) : null;
     if (token !== this.token) return;
-    if (cr) {
-      receiptNo = cr.receiptNo;
-      if (cr.note) lines.push(cr.note);
-    }
     store.saveDone(key, { title: 'Пакет оформлен', lines, total: sum, receiptNo, channel });
     store.charge(p.id, { id: 'pk-' + receiptNo, title: 'Пакет поездки', subtitle: 'AI-консьерж · ' + receiptNo, amount: -sum, icon: '✈' });
     store.count('accepted');
@@ -1081,6 +1097,7 @@ BccPage({
     store.setConsent(true);
     this.setData({ consentOpen: false });
     this.idle();
+    this.pullPushes();
   },
   onConsentNo() {
     store.setConsent(false);
@@ -1105,6 +1122,11 @@ BccPage({
   onChat() {
     this.go('/concierge/pages/chat/index');
   },
+  onChatFab() {
+    // If the AI moment is visible, continue in chat with that trip as context.
+    if (this.data.card) this.onAskChat();
+    else this.onChat();
+  },
   onAskChat() {
     // Шторка → чат с вопросом о текущем предложении.
     const c = this.data.card;
@@ -1124,6 +1146,10 @@ BccPage({
   },
   onPromo(e: any) {
     const p = PROMOS.filter((x) => x.id === e.currentTarget.dataset.id)[0];
+    if (p && p.id === 'recap') {
+      this.openRecap();
+      return;
+    }
     if (p && p.id === 'moment') {
       this.onMomentTile();
       return;
@@ -1135,12 +1161,53 @@ BccPage({
     if (p && p.url) my.navigateTo({ url: p.url });
     else if (p) snackbar.showSuccess('«' + p.title + '» — раздел супераппа BCC, в демо не открывается');
   },
+  setRecapSheetRef(ref: Sheet) {
+    this.recapSheet = ref;
+  },
+  openRecap() {
+    const pid = store.personaId();
+    const persona = personaById(pid);
+    const profile = profileFromOperations(store.feed(pid));
+    const top = profile.categories[0];
+    const year = new Date().getFullYear();
+    const metrics = store.metrics();
+    const pages = [
+      { kicker: 'AI RECAP · ' + year, title: 'Год ваших финансов', value: plain(profile.opsCount) + ' операций', body: 'В демо-ленте ' + persona.name + ' я собрал расходы и поступления по счетам.', foot: 'Синтетические данные · период для аналитики — последние 90 дней' },
+      { kicker: 'ВАША ПРИВЫЧКА', title: top ? top.label : 'Пока мало данных', value: top ? Math.round(top.share * 100) + '%' : '—', body: top ? plain(top.total) + ' ₸ по ' + top.count + ' операциям — самая крупная категория в ленте.' : 'Добавьте операции через симулятор, чтобы появился паттерн.', foot: 'Доля рассчитана от суммы расходов демо-персоны' },
+      { kicker: 'ПОЛЬЗА КОНСЬЕРЖА', title: 'Предложения — с основаниями', value: metrics.accepted + ' принято', body: 'Показано ' + metrics.shown + ' карточек, скрыто ' + metrics.hidden + '. Если фактов недостаточно, консьерж промолчит.', foot: 'Счётчики действий хранятся локально на устройстве' },
+      { kicker: 'ОЦЕНКА · НЕ ОФЕРТА', title: 'Возможный кешбэк', value: plain(estimatedMonthlyCashback(profile)) + ' ₸/мес', body: 'Оценка рассчитана по вашим категориям расходов на условной ставке 1,5%.', foot: 'Не банковский тариф и не фактически полученная сумма' }
+    ];
+    this.recapPages = pages;
+    this.setData({ recapPages: pages, recapPage: 0, recapOpen: true, recapProgress: pages.map((_p, i) => ({ id: i, active: i === 0, done: false })) });
+    if (this.recapSheet) this.recapSheet.open();
+  },
+  setRecapPage(index: number) {
+    const last = this.recapPages.length - 1;
+    const page = Math.max(0, Math.min(last, index));
+    this.setData({ recapPage: page, recapProgress: this.recapPages.map((_p, i) => ({ id: i, active: i === page, done: i < page })) });
+  },
+  onRecapNext() {
+    if (this.data.recapPage >= this.recapPages.length - 1) this.closeRecap();
+    else this.setRecapPage(this.data.recapPage + 1);
+  },
+  onRecapPrev() {
+    this.setRecapPage(this.data.recapPage - 1);
+  },
+  closeRecap() {
+    if (this.recapSheet) this.recapSheet.close();
+    this.setData({ recapOpen: false });
+  },
+  onRecapChat() {
+    this.closeRecap();
+    this.go('/concierge/pages/chat/index?draft=' + encodeURIComponent('Составь мой финансовый план на ' + new Date().getFullYear() + ' год по моим расходам'));
+  },
   onQuick(e: any) {
     const id = e.currentTarget.dataset.id;
     if (id === 'ai') this.onChat();
     else if (id === 'transfer') this.go('/concierge/pages/chat/index?draft=' + encodeURIComponent('Переведи '));
     else if (id === 'family') this.go('/concierge/pages/family/index');
     else if (id === 'receipt') this.go('/concierge/pages/receipt/index');
+    else if (id === 'fraud') snackbar.showSuccess('Антифрод автоматически проверяет подозрительные переводы');
     else if (id === 'xray') this.onXray();
     else snackbar.showSuccess('QR — раздел супераппа BCC, в демо не открывается');
   },

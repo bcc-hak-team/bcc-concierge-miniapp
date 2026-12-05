@@ -55,6 +55,7 @@ BccPage({
   },
   onLoad(q: any) {
     if (q && q.tab === 'subs') this.setData({ tab: 2 });
+    if (q && q.tab === 'habits') this.setData({ tab: 1 });
     if (q && q.goal === 'car') this.setData({ tab: 0 });
     this.render();
   },
