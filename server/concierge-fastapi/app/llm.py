@@ -67,3 +67,32 @@ class LLM:
             return data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as e:
             raise LLMError("bad response") from e
+
+    def transcribe(self, audio: bytes, filename: str, content_type: str, language: str, timeout: float) -> str:
+        """Распознаёт короткую запись OpenAI Audio API без сохранения файла."""
+        if not self.settings.llm_api_key:
+            raise LLMError("voice recognition is not configured")
+        if self._client is None:
+            self._client = httpx.Client()
+        headers = {"Authorization": "Bearer " + self.settings.llm_api_key}
+        try:
+            resp = self._client.post(
+                self.settings.llm_base_url + "/audio/transcriptions",
+                headers=headers,
+                data={"model": "whisper-1", "language": language},
+                files={"file": (filename, audio, content_type or "audio/aac")},
+                timeout=timeout,
+            )
+        except httpx.TimeoutException as e:
+            raise LLMError("timeout") from e
+        except httpx.HTTPError as e:
+            raise LLMError("unavailable") from e
+        if resp.status_code >= 400:
+            raise LLMError("http " + str(resp.status_code))
+        try:
+            text = resp.json().get("text", "").strip()
+        except (ValueError, AttributeError) as e:
+            raise LLMError("bad response") from e
+        if not text:
+            raise LLMError("empty transcription")
+        return text

@@ -74,6 +74,26 @@ export async function call<T>(method: 'GET' | 'POST', path: string, body?: unkno
   }
 }
 
+/** Распознать AAC-запись через FastAPI; аудио не сохраняется на сервере. */
+export async function transcribeAudio(filePath: string): Promise<string> {
+  const raw = await device.upload(env.conciergeApiUrl + '/transcribe', filePath, {
+    name: 'voice.mp3',
+    fileType: 'audio',
+    formData: { lang: store.lang() === 'kk' ? 'kk' : 'ru' }
+  });
+  let data: { ok?: boolean; text?: string; error?: { message?: string } };
+  try {
+    data = JSON.parse(raw) as typeof data;
+  } catch (e) {
+    throw new Error('Сервер не распознал голос. Попробуйте ещё раз.');
+  }
+  const text = data && typeof data.text === 'string' ? data.text.trim() : '';
+  if (!data || data.ok !== true || !text) {
+    throw new Error(data && data.error && data.error.message ? data.error.message : 'Не удалось распознать речь. Попробуйте ещё раз.');
+  }
+  return text;
+}
+
 // ── доступность ──
 
 let online = false;
@@ -249,6 +269,16 @@ export async function connect(personaId: string): Promise<boolean> {
     }
     ready[personaId] = true;
   }
+  if (await sync(personaId)) return true;
+  // Render may restart and lose its local SQLite DB while the app still has
+  // ready=true. A missing session is recoverable: recreate it once and reload.
+  if (ready[personaId]) return false;
+  const setup = await call('POST', '/setup', { persona: personaId, session_id: sid(personaId), lang: store.lang() === 'kk' ? 'kk' : 'ru' });
+  if (!setup.ok) {
+    lost(setup.code);
+    return false;
+  }
+  ready[personaId] = true;
   return sync(personaId);
 }
 
@@ -405,7 +435,8 @@ export async function action(personaId: string, actionId: string, period: Period
   if (!online) return null;
   const body: Record<string, unknown> = { session_id: sid(personaId), action_id: actionId, period: toBackendPeriod(period), label };
   if (optionId) body.option_id = optionId;
-  const r = await call<ChatDTO>('POST', '/action', body);
+  let r = await call<ChatDTO>('POST', '/action', body);
+  if (!r.ok && r.code === 'unknown_session' && (await connect(personaId))) r = await call<ChatDTO>('POST', '/action', body);
   if (!r.ok || !r.data) {
     lost(r.code);
     return null;

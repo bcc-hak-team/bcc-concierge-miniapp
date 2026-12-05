@@ -18,6 +18,8 @@ import { fraudCheck, scamTransfer } from '../../core/fraud';
 import type { Outcome } from '../../core/pipeline';
 import { pack, t } from '../../core/i18n';
 import type { Lang } from '../../core/i18n';
+import { captureVoice } from '../../core/voice';
+import { device, isCancelled } from '@shared/api/device';
 
 // AI Recap: сторис по локальным синтетическим данным персоны.
 interface RecapPage {
@@ -1027,21 +1029,17 @@ BccPage({
     this.onRefine();
   },
   onMic() {
-    // M-12: голос заполняет поле. Распознавания речи на телефоне нет —
-    // в демо подставляем фразу; в проде запись уходит на бэкенд (Whisper).
-    if (this.data.listening) return;
+    if (this.data.listening) {
+      device.stopRecording();
+      return;
+    }
     this.setData({ listening: true });
-    const phrase = 'Полис уже есть, оставь интернет';
-    this.later(() => {
-      let i = 0;
-      const step = () => {
-        i += 3;
-        this.setData({ draft: phrase.slice(0, i) });
-        if (i < phrase.length) this.later(step, 30);
-        else this.setData({ listening: false });
-      };
-      step();
-    }, 900);
+    captureVoice().then((text) => {
+      this.setData({ draft: text, listening: false });
+    }).catch((error) => {
+      this.setData({ listening: false });
+      if (!isCancelled(error)) snackbar.showSuccess(error instanceof Error ? error.message : 'Не удалось распознать голос. Попробуйте ещё раз.');
+    });
   },
   async onRefine() {
     const text = (this.data.draft || '').trim();

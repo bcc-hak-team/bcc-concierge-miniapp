@@ -19,6 +19,7 @@
 type MyFn = (p: Record<string, unknown>) => unknown;
 
 const myAny = my as unknown as Record<string, MyFn | undefined>;
+let activeRecorder: RecorderManager | null = null;
 
 /** Ошибка моста: code — код контейнера (11 — пользователь отменил). */
 export class DeviceError extends Error {
@@ -186,8 +187,8 @@ export const device = {
   // ---------- Микрофон и звук ----------
 
   /**
-   * Записать голос. Распознавания речи на телефоне нет: отправьте файл
-   * device.upload(...) на свой бэкенд (Whisper, Gemini и т. п.).
+   * Записать голос до указанного лимита; контейнер сам завершит запись.
+   * Файл можно передать на бэкенд через device.upload(...).
    */
   record(seconds: number): Promise<Recording> {
     return new Promise((resolve, reject) => {
@@ -197,10 +198,27 @@ export const device = {
         return;
       }
       const rec = getManager();
-      rec.onStop((res) => resolve({ path: res.tempFilePath, duration: Number(res.duration) || 0 }));
-      rec.onError((e) => reject(new DeviceError((e && e.errorMessage) || 'Не удалось записать звук', e && e.error)));
-      rec.start({ duration: seconds * 1000, format: 'aac' });
+      activeRecorder = rec;
+      rec.onStop((res) => {
+        if (activeRecorder === rec) activeRecorder = null;
+        resolve({ path: res.tempFilePath, duration: Number(res.duration) || 0 });
+      });
+      rec.onError((e) => {
+        if (activeRecorder === rec) activeRecorder = null;
+        reject(new DeviceError((e && e.errorMessage) || 'Не удалось записать звук', e && e.error));
+      });
+      try {
+        rec.start({ duration: seconds * 1000, format: 'mp3' });
+      } catch (e) {
+        if (activeRecorder === rec) activeRecorder = null;
+        reject(new DeviceError(e instanceof Error ? e.message : 'Не удалось начать запись'));
+      }
     });
+  },
+
+  /** Остановить текущую запись по повторному нажатию на микрофон. */
+  stopRecording(): void {
+    if (activeRecorder) activeRecorder.stop();
   },
 
   /** Проиграть звук по URL. */
@@ -335,6 +353,7 @@ export const device = {
 // Минимальные типы объектов контейнера, которых нет в @mini-types.
 interface RecorderManager {
   start(p: { duration: number; format: string }): void;
+  stop(): void;
   onStop(cb: (res: { tempFilePath: string; duration: number | string }) => void): void;
   onError(cb: (e: { error?: number; errorMessage?: string }) => void): void;
 }

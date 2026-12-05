@@ -44,7 +44,6 @@
     ".git",
     ".gitignore",
     ".DS_Store",
-    "tsconfig.json",
     "concierge/BACKEND_TASKS.md",
     "node_modules/dayjs/esm",
     "node_modules/dayjs/CHANGELOG.md"

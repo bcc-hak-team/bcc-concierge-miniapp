@@ -6,6 +6,8 @@ import { store } from '../../core/store';
 import { plain } from '../../core/engine';
 import { themeCls } from '../../core/theme';
 import { addRuleRemote } from '../../core/remote';
+import { captureVoice } from '../../core/voice';
+import { device, isCancelled } from '@shared/api/device';
 
 // I-01 несколько операций одной фразой → план → одно подтверждение.
 // I-03 смешанный язык (RU/KK/шала). I-06 көрімдік с уточнением получателя.
@@ -63,21 +65,17 @@ BccPage({
     this.setData({ draft: v });
   },
   onMic() {
-    // Распознавания речи на телефоне нет: в демо — фраза на шала-казахском,
-    // в проде запись уходит на бэкенд (Whisper/Gemini).
-    if (this.data.listening) return;
+    if (this.data.listening) {
+      device.stopRecording();
+      return;
+    }
     this.setData({ listening: true });
-    const phrase = 'Мамаға елу мың скинь, и коммуналку оплати';
-    this.later(() => {
-      let i = 0;
-      const tick = () => {
-        i += 3;
-        this.setData({ draft: phrase.slice(0, i) });
-        if (i < phrase.length) this.later(tick, 28);
-        else this.setData({ listening: false });
-      };
-      tick();
-    }, 900);
+    captureVoice().then((text) => {
+      this.setData({ draft: text, listening: false });
+    }).catch((error) => {
+      this.setData({ listening: false });
+      if (!isCancelled(error)) snackbar.showSuccess(error instanceof Error ? error.message : 'Не удалось распознать голос. Попробуйте ещё раз.');
+    });
   },
   onSend() {
     const text = (this.data.draft || '').trim();

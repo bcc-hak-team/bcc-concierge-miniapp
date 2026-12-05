@@ -18,6 +18,7 @@ import type { RemoteAnswer } from '../../core/backend';
 import type { Account } from '../../core/accounts';
 import { estimatedMonthlyCashback, profileFromOperations, plainCount } from '../../core/analytics';
 import { parseStatementCsv } from '../../core/statement';
+import { captureVoice } from '../../core/voice';
 
 // I-01 · финансовый ассистент: чат поверх всего приложения.
 // Бэкенд доступен — вопросы, кнопки и сделки идут в него (модель или правила
@@ -861,21 +862,17 @@ BccPage({
     my.navigateTo({ url: '/concierge/pages/receipt/index' });
   },
   onMic() {
-    // Распознавания речи на телефоне нет: в демо фраза печатается сама,
-    // в проде запись уходит на бэкенд.
-    if (this.data.listening) return;
+    if (this.data.listening) {
+      device.stopRecording();
+      return;
+    }
     this.setData({ listening: true });
-    const phrase = 'Оплати коммуналку, раздели ужин с Асетом и отложи 50 тысяч';
-    this.later(() => {
-      let i = 0;
-      const tick = () => {
-        i += 3;
-        this.setData({ draft: phrase.slice(0, i) });
-        if (i < phrase.length) this.later(tick, 26);
-        else this.setData({ listening: false });
-      };
-      tick();
-    }, 800);
+    captureVoice().then((text) => {
+      this.setData({ draft: text, listening: false });
+    }).catch((error) => {
+      this.setData({ listening: false });
+      if (!isCancelled(error)) snackbar.showSuccess(error instanceof Error ? error.message : 'Не удалось распознать голос. Попробуйте ещё раз.');
+    });
   },
 
   // ── ответ ──

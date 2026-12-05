@@ -9,7 +9,7 @@ from collections import defaultdict, deque
 from datetime import datetime
 from typing import Any, Callable, Iterator
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -29,6 +29,7 @@ from .tools import TOOL_NAMES, run_tool
 
 log = logging.getLogger("concierge")
 MAX_BODY = 64 * 1024
+MAX_AUDIO = 12 * 1024 * 1024
 
 
 class ApiError(Exception):
@@ -84,8 +85,9 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
     @app.middleware("http")
     async def guard(request: Request, call_next):
         length = request.headers.get("content-length")
-        if length and length.isdigit() and int(length) > MAX_BODY:
-            return JSONResponse({"ok": False, "error": {"code": "too_large", "message": "Тело запроса больше 64 КБ"}}, status_code=413)
+        limit = MAX_AUDIO if request.url.path == "/transcribe" else MAX_BODY
+        if length and length.isdigit() and int(length) > limit:
+            return JSONResponse({"ok": False, "error": {"code": "too_large", "message": "Файл записи должен быть меньше 12 МБ" if limit == MAX_AUDIO else "Тело запроса больше 64 КБ"}}, status_code=413)
         if request.method == "OPTIONS":
             # Предзапрос браузерного движка симулятора: CORS + доступ к локальной сети (Chrome Private Network Access).
             resp = await call_next(request)
@@ -207,6 +209,22 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
         lang = body.lang or sess.lang
         out = chat_mod.chat(db, llm, sess, bank, body.message.strip(), lang, settings.llm_timeout_s)
         return {"ok": True, "session_id": sess.id, **out}
+
+    @app.post("/transcribe")
+    async def transcribe(file: UploadFile = File(...), lang: str = Form("ru")) -> dict[str, Any]:
+        if lang not in ("ru", "kk"):
+            raise ApiError(400, "bad_language", "Поддерживаются русский и казахский языки")
+        audio = await file.read(MAX_AUDIO + 1)
+        if not audio:
+            raise ApiError(400, "empty_audio", "Запись пустая")
+        if len(audio) > MAX_AUDIO:
+            raise ApiError(413, "too_large", "Файл записи должен быть меньше 12 МБ")
+        try:
+            text = llm.transcribe(audio, file.filename or "voice.mp3", file.content_type or "audio/mpeg", lang, settings.llm_timeout_s)
+        except Exception as e:
+            log.warning("voice transcription failed: %s", type(e).__name__)
+            raise ApiError(503, "transcription_unavailable", "Распознавание речи временно недоступно") from e
+        return {"ok": True, "text": text}
 
     @app.post("/action")
     def post_action(body: ActionIn, db: Session = Depends(db_dep)) -> dict[str, Any]:

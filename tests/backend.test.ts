@@ -96,6 +96,34 @@ describe('бэкенд консьержа', () => {
     assert.equal(air!.options![1].priceText, '29' + NB + '500' + NB + '₸');
   });
 
+  test('после рестарта API пропавшую сессию восстанавливаем перед действием', async () => {
+    let missing = false;
+    let failAction = true;
+    const calls = serve({
+      ...ONLINE,
+      'GET /state': () => missing
+        ? { body: { ok: false, error: { code: 'unknown_session', message: 'Вызовите POST /setup' } }, status: 404 }
+        : { body: F.state },
+      'POST /setup': () => {
+        missing = false;
+        return { body: { ok: true } };
+      },
+      'POST /action': () => {
+        if (failAction) {
+          failAction = false;
+          missing = true;
+          return { body: { ok: false, error: { code: 'unknown_session', message: 'Вызовите POST /setup' } }, status: 404 };
+        }
+        return { body: F.action_air };
+      }
+    });
+    await connect('flowers');
+    const a = await action('flowers', 'ticket.air', 'cur', 'Авиабилеты');
+    assert.ok(a && a.options && a.options.length > 0);
+    assert.equal(calls.filter((c) => c.path === '/setup').length, 2);
+    assert.equal(calls.filter((c) => c.path === '/action').length, 2);
+  });
+
   test('выбор варианта → черновик; подтверждение проводит бэкенд и обновляет баланс', async () => {
     let state = F.state;
     const calls = serve({
