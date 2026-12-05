@@ -19,3 +19,8 @@ migrate: install
 	$(BIN)/alembic upgrade head
 
 .PHONY: install dev test migrate
+
+evals: install
+	$(BIN)/python -m app.evals
+
+.PHONY: evals

@@ -3,6 +3,7 @@ import { store } from '../../core/store';
 import { plain, SOURCE_LABEL } from '../../core/engine';
 import { themeCls } from '../../core/theme';
 import { getMoment } from '../../core/moment-api';
+import { pack, t } from '../../core/i18n';
 
 // X-01 · X-Ray последнего события, G-06 источник ответа, G-07 журнал вызовов,
 // G-08 пошаговая анимация. Данные — тот же Run, что видел главный экран.
@@ -19,6 +20,7 @@ BccPage({
   timers: [] as any[],
   data: {
     th: themeCls(),
+    tr: pack('ru'),
     has: false,
     at: '',
     eventId: '',
@@ -41,6 +43,7 @@ BccPage({
   },
 
   onShow() {
+    this.setData({ tr: pack(store.lang()) });
     const run = store.run();
     if (!run) {
       this.setData({ has: false });
@@ -94,7 +97,7 @@ BccPage({
           steps: m.steps.map((st) => ({ id: st.id, title: st.title + ' · ' + st.ms + ' мс', detail: st.detail, on: true })),
           considered: (d2.considered || []).map((c) => ({
             id: c.id, label: c.label, owner: c.owner, priceText: c.price === null ? '—' : plain(c.price), status: c.status,
-            statusText: c.status === 'offer' ? 'в карточке' : c.status === 'optional' ? 'по желанию' : 'пропущено', reason: c.reason
+            statusText: t(c.status === 'offer' ? 'inCard' : c.status === 'optional' ? 'optionalSt' : 'skippedSt', store.lang()), reason: c.reason
           })),
           eco: m.economics ? { clientText: m.economics.client_total_text, incomeText: m.economics.bank_income_text, assumptions: m.economics.assumptions } : null,
           refines: m.refines.map((r, i) => ({ id: i, text: r.text, result: r.result + (r.why ? ' · ' + r.why : ''), source: r.source === 'live' ? 'live · GPT ' + r.ms + ' мс' : 'правила бэкенда' })),

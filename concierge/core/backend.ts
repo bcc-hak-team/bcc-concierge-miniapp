@@ -483,3 +483,55 @@ export async function confirmDraft(personaId: string, draftId: string, ackRisk: 
     error: ''
   };
 }
+
+// ── S-05 риск-сервис, X-03 метрики, G-08 evals ──
+
+export interface RiskCaseDTO {
+  case_id: string;
+  status: 'ALLOW' | 'STEP_UP' | 'ON_HOLD' | 'RELEASED_BY_CLIENT' | 'CANCELLED_CARD_LOCKED';
+  score: number;
+  signals: { id: string; weight: number; title: string }[];
+  held: boolean;
+}
+
+/** Перевод в риск-сервис бэкенда. null — сервис недоступен, решает симулятор телефона (demo). */
+export async function riskCheck(personaId: string, e: { payee: string; channel: string; amount: number; usual: number; payeeNew: boolean; callMin: number; comment: string; newDevice: boolean; owner: string }): Promise<RiskCaseDTO | null> {
+  if (!online) return null;
+  const r = await call<{ case: RiskCaseDTO }>('POST', '/risk/check', {
+    session_id: sid(personaId), recipient: e.payee, channel: e.channel, amount: e.amount, usual: e.usual, new_recipient: e.payeeNew,
+    call_min: e.callMin, note: e.comment, new_device: e.newDevice, who: e.owner
+  });
+  return r.ok && r.data ? r.data.case : null;
+}
+
+/** Ответ клиента «Это я / Это не я». Статус удержания — тот, что вернул риск-сервис. */
+export async function riskAnswer(personaId: string, caseId: string, answer: 'me' | 'not_me'): Promise<RiskCaseDTO | null> {
+  const r = await call<{ case: RiskCaseDTO }>('POST', '/risk/' + encodeURIComponent(caseId) + '/answer', { session_id: sid(personaId), answer });
+  return r.ok && r.data ? r.data.case : null;
+}
+
+export interface BackendMetrics {
+  events: number;
+  shown: number;
+  skipped: number;
+  accepted: number;
+  hidden: number;
+  travel_shown: number;
+  warnings: number;
+  reminders: number;
+  risk_checked: number;
+  risk_held: number;
+  period: string;
+}
+
+export async function backendMetrics(personaId: string): Promise<BackendMetrics | null> {
+  if (!online) return null;
+  const r = await call<{ metrics: BackendMetrics }>('GET', '/metrics?session_id=' + encodeURIComponent(sid(personaId)));
+  return r.ok && r.data ? r.data.metrics : null;
+}
+
+export async function backendEvals(): Promise<{ total: number; passed: number; ms: number } | null> {
+  if (!online) return null;
+  const r = await call<{ total: number; passed: number; ms: number }>('GET', '/evals');
+  return r.ok && r.data ? r.data : null;
+}

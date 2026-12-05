@@ -962,7 +962,7 @@ BccPage({
     }
     const d = store.tripDraft(pid);
     if (!d) return false;
-    const r = tripTurn(text, d);
+    const r = tripTurn(text, d, store.lang());
     if (!r) return false;
     if (r.selected) store.setTripDraft({ ...d, selected: r.selected, version: d.version + 1 });
     this.push({ id: 0, me: false, text: r.text, tag: r.tag }, qid);

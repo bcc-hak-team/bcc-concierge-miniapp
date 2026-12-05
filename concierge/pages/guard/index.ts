@@ -4,7 +4,7 @@ import { plain } from '../../core/engine';
 import { store } from '../../core/store';
 import { personaById } from '../../core/data';
 import { fraudCheck, scamTransfer } from '../../core/fraud';
-import { fraudAnswer } from '../../core/remote';
+import { riskAnswer, sync } from '../../core/backend';
 import type { FraudCase } from '../../core/fraud';
 import { themeCls } from '../../core/theme';
 
@@ -23,6 +23,7 @@ const riskService = {
 };
 
 BccPage({
+  busy: false,
   timers: [] as any[],
   fc: null as FraudCase | null,
   data: {
@@ -78,12 +79,22 @@ BccPage({
     });
     store.count('warnings');
   },
-  apply(answer: 'me' | 'not_me') {
-    const r = riskService.decide(answer);
-    const blocked = r.status === 'blocked';
+  async apply(answer: 'me' | 'not_me') {
     const fc = this.fc as FraudCase;
-    // Кейс из риск-сервиса бэкенда — ответ клиента уходит туда же.
-    if (fc.caseId) fraudAnswer(fc.caseId, answer);
+    if (this.busy) return;
+    let r = riskService.decide(answer);
+    if (fc.caseId) {
+      // Кейс риск-сервиса бэкенда: статус показываем только тот, что он вернул. Не ответил — остаётся удержание.
+      this.busy = true;
+      const res = await riskAnswer(store.personaId('b2c'), fc.caseId, answer).catch(() => null);
+      this.busy = false;
+      if (!res || (res.status !== 'RELEASED_BY_CLIENT' && res.status !== 'CANCELLED_CARD_LOCKED')) {
+        snackbar.showSuccess('Риск-сервис не ответил. Перевод остаётся на удержании, деньги не ушли.');
+        return;
+      }
+      r = { code: res.status, status: res.status === 'RELEASED_BY_CLIENT' ? 'released' : 'blocked' };
+    }
+    const blocked = r.status === 'blocked';
     this.setData({
       status: r.status,
       statusCode: r.code,
@@ -91,7 +102,10 @@ BccPage({
       statusText: blocked ? 'Деньги остались у вас. Карта временно заблокирована, перевыпуск — бесплатно.' : 'Спасибо! Похожие переводы этому получателю больше не остановим.'
     });
     // Проведённый перевод с главной списывается только сейчас — после ответа клиента.
-    if (!blocked && fc.event.source === 'home' && fc.event.owner === 'self') {
+    if (!blocked && fc.caseId) {
+      // Перевод провёл бэкенд — лента и баланс с него.
+      sync(store.personaId('b2c')).catch(() => false);
+    } else if (!blocked && fc.event.source === 'home' && fc.event.owner === 'self') {
       const p = personaById(store.personaId('b2c'));
       store.charge(p.id, { id: fc.event.id, title: 'Перевод: ' + fc.event.payee, subtitle: 'Подтверждено вами после проверки', amount: -fc.event.amount, icon: '→' });
     }

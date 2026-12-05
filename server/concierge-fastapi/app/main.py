@@ -23,9 +23,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import chat as chat_mod
 from . import drafts, rules
 from . import moments as moments_mod
+from . import evals as evals_mod
+from . import risk as risk_mod
 from .bank import Bank, ToolError
 from .config import Settings
-from .db import Account, Base, Bill, Booking, ChatMessage, ChatSession, Contact, Draft, Loan, Moment, Order, Transaction, make_engine, make_sessionmaker
+from .db import Account, Base, Bill, Booking, ChatMessage, ChatSession, Contact, Draft, Loan, Moment, Order, RiskCase, Transaction, make_engine, make_sessionmaker
 from .llm import LLM, Transport
 from .seed import ensure_persona, load_seed, persona
 from .tools import TOOL_NAMES, run_tool
@@ -87,6 +89,22 @@ class PrefsIn(BaseModel):
     hidden: list[str] = Field(default_factory=list, max_length=50)
     weekly_limit: int = Field(default=0, ge=0, le=50)
     shown_this_week: int = Field(default=0, ge=0, le=1000)
+
+
+class RiskIn(SessionIn):
+    recipient: str = Field(min_length=1, max_length=80)
+    channel: str = Field(default="", max_length=80)
+    amount: int = Field(gt=0, le=1_000_000_000)
+    usual: int = Field(default=0, ge=0)
+    new_recipient: bool = False
+    call_min: int = Field(default=0, ge=0, le=600)
+    note: str = Field(default="", max_length=200)
+    new_device: bool = False
+    who: str = Field(default="self", pattern="^(self|mom)$")
+
+
+class RiskAnswerIn(SessionIn):
+    answer: str = Field(pattern="^(me|not_me)$")
 
 
 class MomentIn(SessionIn):
@@ -164,7 +182,7 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
 
     @app.exception_handler(ToolError)
     async def _tool_error(_r: Request, e: ToolError):
-        status = 404 if e.code == "not_found" else 409 if e.code in ("not_pending", "expired", "already_confirmed", "insufficient_funds", "risk_ack_required", "over_debt", "stale_version", "not_editable") else 422
+        status = 404 if e.code == "not_found" else 409 if e.code in ("not_pending", "expired", "already_confirmed", "insufficient_funds", "risk_ack_required", "over_debt", "stale_version", "not_editable", "not_held") else 422
         return JSONResponse({"ok": False, "error": {"code": e.code, "message": e.message}}, status_code=status)
 
     @app.exception_handler(RequestValidationError)
@@ -409,12 +427,33 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
         mm.cancel(m)
         return {"ok": True, "moment": moments_mod.view(m)}
 
+    # ── S-05 риск-сервис, X-03 метрики, G-08 evals ──
+    @app.post("/risk/check")
+    def risk_check(body: RiskIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        _sess, bank = load(db, body.session_id)
+        return {"ok": True, "case": risk_mod.view(risk_mod.check(bank, body.model_dump(exclude={"session_id"})))}
+
+    @app.post("/risk/{case_id}/answer")
+    def risk_answer(case_id: str, body: RiskAnswerIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        _sess, bank = load(db, body.session_id)
+        c, repeat = risk_mod.answer(bank, case_id, body.answer)
+        return {"ok": True, "repeat": repeat, "case": risk_mod.view(c)}
+
+    @app.get("/metrics")
+    def get_metrics(session_id: str, db: Session = Depends(db_dep)) -> dict[str, Any]:
+        _sess, bank = load(db, session_id)
+        return {"ok": True, "metrics": risk_mod.metrics(bank)}
+
+    @app.get("/evals")
+    def get_evals() -> dict[str, Any]:
+        return {"ok": True, **evals_mod.run()}
+
     @app.post("/reset")
     def reset(body: SessionIn, db: Session = Depends(db_dep)) -> dict[str, Any]:
         sess = db.get(ChatSession, body.session_id)
         if sess is None:
             raise ApiError(404, "unknown_session", "Сессия не найдена")
-        for model in (Account, Transaction, Loan, Bill, Contact, Draft, Booking, Order, ChatMessage, Moment):
+        for model in (Account, Transaction, Loan, Bill, Contact, Draft, Booking, Order, ChatMessage, Moment, RiskCase):
             db.execute(delete(model).where(model.session_id == sess.id))
         sess.ctx = {}
         t = now()

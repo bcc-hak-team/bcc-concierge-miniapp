@@ -211,3 +211,12 @@ def test_chat_live_refine_and_model_down(make_api):
     # модель упала — правила, предыдущий выбор не теряется
     r2 = chat(api, sid, m["id"], "верни страховку")
     assert r2["tools"][0]["source"] == "rules" and r2["moment"]["selected"] == ["insurance", "esim"]
+
+
+def test_chat_card_in_kazakh(api):
+    sid = api.setup("aigerim")
+    m = moment(api, sid, "op-kk", receipt=TR)["moment"]
+    r = api.c.post("/chat", json={"session_id": sid, "message": "Полис уже есть, оставь интернет", "moment_id": m["id"], "lang": "kk"}).json()
+    assert r["reply"]["text"] == "eSIM-ді қалдырдым. Барлығы 4" + NB + "990" + NB + "₸."
+    why = api.c.post("/chat", json={"session_id": sid, "message": "неге?", "moment_id": m["id"], "lang": "kk"}).json()
+    assert "тест түбіртегінен" in why["reply"]["text"] and "тест каталогынан" in why["reply"]["text"]

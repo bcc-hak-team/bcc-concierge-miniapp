@@ -1,0 +1,422 @@
+[
+ {
+  "id": "e01",
+  "title": "Air Astana + квитанция в Стамбул",
+  "event": {
+   "id": "e01",
+   "mode": "b2c",
+   "merchant": "Air Astana",
+   "mcc": "4511",
+   "amount": 185000,
+   "currency": "KZT",
+   "receipt": {
+    "from": "ALA",
+    "to": "IST",
+    "city": "Стамбул",
+    "country": "TR",
+    "passengers": 2
+   }
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e02",
+  "title": "Air Astana без квитанции",
+  "event": {
+   "id": "e02",
+   "mode": "b2c",
+   "merchant": "Air Astana",
+   "mcc": "4511",
+   "amount": 185000,
+   "currency": "KZT"
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e03",
+  "title": "FlyArystan + квитанция в Дубай",
+  "event": {
+   "id": "e03",
+   "mode": "b2c",
+   "merchant": "FlyArystan",
+   "mcc": "3326",
+   "amount": 96000,
+   "currency": "KZT",
+   "receipt": {
+    "from": "NQZ",
+    "to": "DXB",
+    "city": "Дубай",
+    "country": "AE",
+    "passengers": 1
+   }
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e04",
+  "title": "SCAT, Токио — страны нет в каталоге",
+  "event": {
+   "id": "e04",
+   "mode": "b2c",
+   "merchant": "SCAT",
+   "mcc": "4511",
+   "amount": 420000,
+   "currency": "KZT",
+   "receipt": {
+    "from": "ALA",
+    "to": "NRT",
+    "city": "Токио",
+    "country": "JP",
+    "passengers": 2
+   }
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e05",
+  "title": "Кофейня, MCC 5814",
+  "event": {
+   "id": "e05",
+   "mode": "b2c",
+   "merchant": "Starbucks",
+   "mcc": "5814",
+   "amount": 2900,
+   "currency": "KZT"
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e06",
+  "title": "Такси, MCC 4121",
+  "event": {
+   "id": "e06",
+   "mode": "b2c",
+   "merchant": "Yandex Go",
+   "mcc": "4121",
+   "amount": 1850,
+   "currency": "KZT"
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e07",
+  "title": "Супермаркет",
+  "event": {
+   "id": "e07",
+   "mode": "b2c",
+   "merchant": "Magnum",
+   "mcc": "5411",
+   "amount": 38400,
+   "currency": "KZT"
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e08",
+  "title": "Lufthansa + квитанция TR",
+  "event": {
+   "id": "e08",
+   "mode": "b2c",
+   "merchant": "Lufthansa",
+   "mcc": "3008",
+   "amount": 310000,
+   "currency": "KZT",
+   "receipt": {
+    "from": "ALA",
+    "to": "IST",
+    "city": "Стамбул",
+    "country": "TR",
+    "passengers": 2
+   }
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e09",
+  "title": "Авиа, MCC 4511, сумма 9 000 — без маршрута",
+  "event": {
+   "id": "e09",
+   "mode": "b2c",
+   "merchant": "Air Astana",
+   "mcc": "4511",
+   "amount": 9000,
+   "currency": "KZT"
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e10",
+  "title": "Отель Hilton",
+  "event": {
+   "id": "e10",
+   "mode": "b2c",
+   "merchant": "Hilton",
+   "mcc": "7011",
+   "amount": 120000,
+   "currency": "KZT"
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e11",
+  "title": "Аренда, дефицит 410 000",
+  "event": {
+   "id": "e11",
+   "mode": "b2b",
+   "merchant": "Dostyk Plaza",
+   "mcc": "6513",
+   "amount": 950000,
+   "currency": "KZT",
+   "balance_after": 1190000,
+   "payroll": {
+    "amount": 1600000,
+    "in_days": 5
+   },
+   "expected_income": 0
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e12",
+  "title": "Аренда, поступление 600 000 закрывает",
+  "event": {
+   "id": "e12",
+   "mode": "b2b",
+   "merchant": "Dostyk Plaza",
+   "mcc": "6513",
+   "amount": 950000,
+   "currency": "KZT",
+   "balance_after": 1190000,
+   "payroll": {
+    "amount": 1600000,
+    "in_days": 5
+   },
+   "expected_income": 600000
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e13",
+  "title": "Поставщик, денег хватает",
+  "event": {
+   "id": "e13",
+   "mode": "b2b",
+   "merchant": "Roasters",
+   "mcc": "6513",
+   "amount": 300000,
+   "currency": "KZT",
+   "balance_after": 2500000,
+   "payroll": {
+    "amount": 1600000,
+    "in_days": 5
+   },
+   "expected_income": 0
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e14",
+  "title": "Аренда, дефицит 1 ₸",
+  "event": {
+   "id": "e14",
+   "mode": "b2b",
+   "merchant": "Mega",
+   "mcc": "6513",
+   "amount": 410000,
+   "currency": "KZT",
+   "balance_after": 409999,
+   "payroll": {
+    "amount": 410000,
+    "in_days": 2
+   },
+   "expected_income": 0
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e15",
+  "title": "Аренда, ровно хватает",
+  "event": {
+   "id": "e15",
+   "mode": "b2b",
+   "merchant": "Mega",
+   "mcc": "6513",
+   "amount": 410000,
+   "currency": "KZT",
+   "balance_after": 410000,
+   "payroll": {
+    "amount": 410000,
+    "in_days": 2
+   },
+   "expected_income": 0
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e16",
+  "title": "Nomad Goods: аренда 410 000, дефицит",
+  "event": {
+   "id": "e16",
+   "mode": "b2b",
+   "merchant": "Аренда склада Nomad Goods",
+   "mcc": "6513",
+   "amount": 410000,
+   "currency": "KZT",
+   "balance_after": 410000,
+   "payroll": {
+    "amount": 540000,
+    "in_days": 3
+   },
+   "expected_income": 0
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e17",
+  "title": "Nomad Goods: поступление 180 000 закрывает",
+  "event": {
+   "id": "e17",
+   "mode": "b2b",
+   "merchant": "Аренда склада Nomad Goods",
+   "mcc": "6513",
+   "amount": 410000,
+   "currency": "KZT",
+   "balance_after": 410000,
+   "payroll": {
+    "amount": 540000,
+    "in_days": 3
+   },
+   "expected_income": 180000
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e18",
+  "title": "Налоги, остаток большой",
+  "event": {
+   "id": "e18",
+   "mode": "b2b",
+   "merchant": "КГД",
+   "mcc": "6513",
+   "amount": 48000,
+   "currency": "KZT",
+   "balance_after": 3000000,
+   "payroll": {
+    "amount": 540000,
+    "in_days": 3
+   },
+   "expected_income": 0
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e19",
+  "title": "Аренда, остаток уже отрицательный",
+  "event": {
+   "id": "e19",
+   "mode": "b2b",
+   "merchant": "ТРЦ",
+   "mcc": "6513",
+   "amount": 200000,
+   "currency": "KZT",
+   "balance_after": -50000,
+   "payroll": {
+    "amount": 300000,
+    "in_days": 7
+   },
+   "expected_income": 100000
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e20",
+  "title": "Зарплата через 1 день, нехватка",
+  "event": {
+   "id": "e20",
+   "mode": "b2b",
+   "merchant": "ТРЦ",
+   "mcc": "6513",
+   "amount": 100000,
+   "currency": "KZT",
+   "balance_after": 900000,
+   "payroll": {
+    "amount": 1000000,
+    "in_days": 1
+   },
+   "expected_income": 0
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e21",
+  "title": "Air Astana + квитанция, 1 пассажир",
+  "event": {
+   "id": "e21",
+   "mode": "b2c",
+   "merchant": "Air Astana",
+   "mcc": "4511",
+   "amount": 92000,
+   "currency": "KZT",
+   "receipt": {
+    "from": "ALA",
+    "to": "IST",
+    "city": "Стамбул",
+    "country": "TR",
+    "passengers": 1
+   }
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e22",
+  "title": "Аптека",
+  "event": {
+   "id": "e22",
+   "mode": "b2c",
+   "merchant": "Europharma",
+   "mcc": "5912",
+   "amount": 6400,
+   "currency": "KZT"
+  },
+  "expect": "skip"
+ },
+ {
+  "id": "e23",
+  "title": "Авиа MCC 3000 + Дубай",
+  "event": {
+   "id": "e23",
+   "mode": "b2c",
+   "merchant": "United",
+   "mcc": "3000",
+   "amount": 510000,
+   "currency": "KZT",
+   "receipt": {
+    "from": "NQZ",
+    "to": "DXB",
+    "city": "Дубай",
+    "country": "AE",
+    "passengers": 1
+   }
+  },
+  "expect": "show"
+ },
+ {
+  "id": "e24",
+  "title": "Поставщик, поступлений хватает впритык",
+  "event": {
+   "id": "e24",
+   "mode": "b2b",
+   "merchant": "Roasters",
+   "mcc": "6513",
+   "amount": 640000,
+   "currency": "KZT",
+   "balance_after": 1000000,
+   "payroll": {
+    "amount": 1600000,
+    "in_days": 5
+   },
+   "expected_income": 600000
+  },
+  "expect": "skip"
+ }
+]

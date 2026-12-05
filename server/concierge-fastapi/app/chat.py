@@ -264,7 +264,7 @@ def chat(db: Session, llm: LLM, sess: ChatSession, bank: Bank, message: str, lan
         # Чат из карточки: тот же черновик, цифры — от бэкенда (доработка 3).
         from .moments import Moments
 
-        got = moment_chat.turn(Moments(db, bank, llm), moment, message)
+        got = moment_chat.turn(Moments(db, bank, llm), moment, message, lang)
         if got is not None:
             reply, source, trace = got
             remember(db, bank, "user", message)

@@ -12,13 +12,14 @@ import { estimatedMonthlyCashback, plainCount, profileFromOperations } from '../
 import { localNotificationUrl, refreshLocalNotifications } from '../../core/local-notifications';
 import type { LocalNotification } from '../../core/store';
 import { store, nowTime } from '../../core/store';
-import { connect, resetRemote, onOnline, isOnline, sync } from '../../core/backend';
+import { connect, resetRemote, onOnline, isOnline, sync, riskCheck } from '../../core/backend';
+import type { FraudCase } from '../../core/fraud';
 import { createMoment, refineMoment, selectMoment, expectedMoment, confirmMoment, cancelMoment, toOutcome } from '../../core/moment-api';
 import type { MomentDTO, RefineOut } from '../../core/moment-api';
 import { runPipeline, refineSmart } from '../../core/pipeline';
 import { fraudCheck, scamTransfer } from '../../core/fraud';
 import type { Outcome } from '../../core/pipeline';
-import { pack, t } from '../../core/i18n';
+import { pack, t, trText, trSource } from '../../core/i18n';
 import type { Lang } from '../../core/i18n';
 import { captureVoice } from '../../core/voice';
 import { device, isCancelled } from '@shared/api/device';
@@ -808,9 +809,28 @@ BccPage({
   // Деньги не списываются, пока клиент не ответит (списание — на экране guard).
   async runFraud() {
     const local = fraudCheck(scamTransfer('self'));
+    local.source = 'demo';
     this.setData({ island: 'busy', islandTitle: 'Проверяю перевод…', islandSub: 'риск-сервис', liveSteps: [] });
     this.syncCap();
-    const fc = local;
+    // Решение об удержании — от риск-сервиса бэкенда; недоступен — симулятор телефона (demo).
+    const asked = this.token;
+    const remote = await riskCheck(store.personaId('b2c'), local.event).catch(() => null);
+    if (asked !== this.token) return;
+    const hint = (id: string, w: number) => {
+      const l = local.signals.filter((x) => x.id === id)[0];
+      return (l ? l.hint + ' · ' : '') + 'риск-сервис +' + w;
+    };
+    const fc: FraudCase = remote
+      ? {
+          ...local,
+          score: remote.score,
+          status: remote.status === 'ON_HOLD' ? 'held' : remote.status === 'STEP_UP' ? 'confirm' : 'allow',
+          code: remote.status,
+          signals: remote.signals.map((x) => ({ id: x.id, w: x.weight, title: x.title, hint: hint(x.id, x.weight) })),
+          caseId: remote.case_id,
+          source: 'live'
+        }
+      : local;
     store.setFraud(fc);
     const token = ++this.token;
     this.closeSheet();
@@ -849,7 +869,8 @@ BccPage({
 
   present(o: Outcome, personaName: string, uiMs: number) {
     const d = o.decision;
-    const facts = d.facts.map((f, i) => ({ id: i, label: f.label, value: f.value, ok: f.ok, sourceText: SOURCE_LABEL[f.source] }));
+    const lang = store.lang();
+    const facts = d.facts.map((f, i) => ({ id: i, label: trText(f.label, lang), value: trText(f.value, lang), ok: f.ok, sourceText: trSource(SOURCE_LABEL[f.source], lang) }));
     const ok = d.facts.filter((f) => f.ok);
     this.setData({
       factsOk: ok.length,
@@ -863,7 +884,7 @@ BccPage({
     if (d.kind === 'skip') {
       store.count('skipped');
       store.addHistory({ mode: store.mode(), kind: 'skipped', title: 'Промолчал', lines: [d.reason], amount: 0 });
-      this.setData({ island: 'silent', islandTitle: t('silent', store.lang()), islandSub: d.reason, liveSteps: [], facts });
+      this.setData({ island: 'silent', islandTitle: t('silent', store.lang()), islandSub: trText(d.reason, lang), liveSteps: [], facts });
       this.flashCap();
       return;
     }
@@ -873,7 +894,7 @@ BccPage({
     this.selected = o.selected.slice();
     if (d.category === 'travel') {
       const r = this.outcome && this.outcome.decision.facts.filter((f) => f.label === 'Маршрут')[0];
-      this.setData({ card: { kind: 'travel', reason: d.reason, city: r ? r.value.split(', ').pop() : '' }, version: 1, facts, hints: HINTS_TRAVEL, refineNote: '' });
+      this.setData({ card: { kind: 'travel', reason: trText(d.reason, lang), city: r ? r.value.split(', ').pop() : '' }, version: 1, facts, hints: HINTS_TRAVEL, refineNote: '' });
       this.renderServices(false);
     } else {
       const f = o.forecast as Forecast;
@@ -882,7 +903,7 @@ BccPage({
       this.setData({
         card: {
           kind: 'cashgap',
-          reason: d.reason,
+          reason: trText(d.reason, lang),
           deficitText: plain(f.deficit),
           payrollText: plain(f.payroll),
           inDays,
@@ -899,7 +920,15 @@ BccPage({
       this.selected = [];
     }
     const c = this.data.card as CardVM;
-    if (c.kind === 'travel') {
+    if (lang === 'kk') {
+      // M-11: заголовки и вопрос карточки обоих сценариев на казахском.
+      const kk = c.kind === 'travel'
+        ? { momentTile: 'Сапар: ' + (c.city || ''), momentTitle: (c.city || '') + ' рейсі', momentText: (c.city || '') + ' рейсін көріп тұрмын.',
+            sheetQuestion: (c.city || '') + ' сапары. ' + this.services.map((x) => trText(x.title, lang)).join(', ') + ' рәсімдейміз бе?', insight: 'Шетелге сапарға дайындық' }
+        : { momentTile: 'Жалақыға жетпейді', momentTitle: 'Кассалық олқылық', momentText: c.inDays + ' күннен кейін жалақы ' + c.payrollText + ', шотта ' + c.deficitText + ' жетпейді.',
+            sheetQuestion: c.dateText + ' жалақыға ' + c.deficitText + ' жетпейді. Алдын ала еске салайық па?', insight: c.inDays + ' күннен кейін кассалық олқылық' };
+      this.setData(kk);
+    } else if (c.kind === 'travel') {
       const names = this.services.map((x) => x.title.toLowerCase());
       const city = c.city || 'поездку';
       this.setData({
@@ -927,6 +956,7 @@ BccPage({
   readySub(): string {
     const c = this.data.card;
     if (!c) return '';
+    if (store.lang() === 'kk') return c.kind === 'travel' ? (c.city || 'Сапар') + ' · ' + this.data.factsOk + '/' + this.data.factsAll + ' дерек' : c.deficitText + ' жетпейді';
     return c.kind === 'travel' ? (c.city || 'Поездка') + ' · ' + this.data.factsOk + ' из ' + this.data.factsAll + ' фактов' : 'Не хватит ' + c.deficitText;
   },
 
@@ -981,7 +1011,7 @@ BccPage({
     const sum = total(this.services, this.selected);
     const from = this.data.total;
     this.setData({
-      services: this.services.map((s) => ({ id: s.id, title: s.title, note: s.note, priceText: plain(s.price), checked: this.selected.indexOf(s.id) >= 0, optional: !!s.optional })),
+      services: this.services.map((s) => ({ id: s.id, title: trText(s.title, store.lang()), note: trText(s.note, store.lang()), priceText: plain(s.price), checked: this.selected.indexOf(s.id) >= 0, optional: !!s.optional })),
       total: sum,
       totalText: bump ? plain(from) : plain(sum),
       totalBump: bump
@@ -1155,18 +1185,18 @@ BccPage({
       const remote = await refineMoment(store.personaId(), this.momentId, text, this.data.version);
       if (token !== this.token) return;
       if (remote && 'error' in remote) {
-        this.setData({ refining: false, refineNote: remote.error, refineAsk: true, refineSource: 'rules', refineWhy: '' });
+        this.setData({ refining: false, refineNote: trText(remote.error, store.lang()), refineAsk: true, refineSource: 'rules', refineWhy: '' });
         return;
       }
       if (remote) {
         const ok = remote as RefineOut;
         const src = ok.source === 'live' ? 'live' : 'rules';
         if (ok.action === 'clarify') {
-          this.setData({ refining: false, refineNote: ok.question, refineAsk: true, refineSource: src, refineWhy: ok.why });
+          this.setData({ refining: false, refineNote: trText(ok.question, store.lang()), refineAsk: true, refineSource: src, refineWhy: ok.why });
           this.refines.push({ text, result: 'вопрос: ' + ok.question, source: src });
         } else {
           this.selected = ok.moment.selected.slice();
-          this.setData({ refining: false, refineNote: ok.note + ' · итог ' + plain(ok.moment.total), refineAsk: false, refineSource: src, refineWhy: ok.why, draft: '', version: ok.moment.version });
+          this.setData({ refining: false, refineNote: trText(ok.note + ' · итог ' + plain(ok.moment.total), store.lang()), refineAsk: false, refineSource: src, refineWhy: ok.why, draft: '', version: ok.moment.version });
           this.refines.push({ text, result: ok.note, source: src });
           this.renderServices(true);
         }
@@ -1180,11 +1210,11 @@ BccPage({
     if (token !== this.token) return;
     const r = res.r;
     if (r.kind === 'clarify') {
-      this.setData({ refining: false, refineNote: r.question, refineAsk: true, refineSource: res.source, refineWhy: res.note || '' });
+      this.setData({ refining: false, refineNote: trText(r.question, store.lang()), refineAsk: true, refineSource: res.source, refineWhy: res.note || '' });
       this.refines.push({ text, result: 'вопрос: ' + r.question, source: res.source });
     } else {
       this.selected = r.selected;
-      this.setData({ refining: false, refineNote: r.note + ' · итог ' + plain(total(this.services, r.selected)), refineAsk: false, refineSource: res.source, refineWhy: res.note || '', draft: '', version: this.data.version + 1 });
+      this.setData({ refining: false, refineNote: trText(r.note + ' · итог ' + plain(total(this.services, r.selected)), store.lang()), refineAsk: false, refineSource: res.source, refineWhy: res.note || '', draft: '', version: this.data.version + 1 });
       this.refines.push({ text, result: r.note, source: res.source });
       this.renderServices(true);
     }
@@ -1272,7 +1302,7 @@ BccPage({
         return;
       }
       if (res && 'error' in res) {
-        this.setData({ paying: false, errorOpen: true, errorText: res.error });
+        this.setData({ paying: false, errorOpen: true, errorText: trText(res.error, store.lang()) });
         return;
       }
       this.detach('Бэкенд не ответил — напоминание на телефоне');
@@ -1295,7 +1325,7 @@ BccPage({
     if (token !== this.token) return;
     if (hold.status !== 'held') {
       const text = hold.status === 'cancelled' ? 'Вы закрыли окно оплаты. Ничего не списано.' : hold.status === 'declined' ? 'Банк отказал: ' + (hold as any).reason : 'Платформа не ответила. Ничего не списано, можно повторить.';
-      this.setData({ paying: false, errorOpen: true, errorText: text });
+      this.setData({ paying: false, errorOpen: true, errorText: trText(text, store.lang()) });
       return;
     }
     if (this.momentId) {
@@ -1316,7 +1346,7 @@ BccPage({
         this.showResult(r.title, r.lines, r.total, r.code, ch);
         return;
       }
-      this.setData({ paying: false, errorOpen: true, errorText: res && 'error' in res ? res.error : 'Нет связи с банком. Ничего не списано, можно повторить.' });
+      this.setData({ paying: false, errorOpen: true, errorText: trText(res && 'error' in res ? res.error : 'Нет связи с банком. Ничего не списано, можно повторить.', store.lang()) });
       return;
     }
     const lines = this.services.filter((s) => this.selected.indexOf(s.id) >= 0).map((s) => s.title + ' — ' + plain(s.price));
@@ -1338,6 +1368,9 @@ BccPage({
     const d = store.tripDraft(store.personaId());
     if (d) store.setTripDraft({ ...d, status: 'confirmed' });
     this.closeSheet();
+    const lang = store.lang();
+    title = trText(title, lang);
+    lines = lines.map((x) => trText(x, lang));
     this.setData({ paying: false, card: null, island: 'done', islandTitle: t('done', store.lang()), islandSub: title, result: { title, lines, receiptNo, totalText: sum ? plain(sum) : '0 ₸', channel } });
     this.flashCap();
   },

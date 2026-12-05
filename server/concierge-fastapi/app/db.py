@@ -164,6 +164,19 @@ class Moment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
+class RiskCase(Base):
+    """S-05 · кейс симулятора риск-сервиса: перевод на удержании и ответ клиента."""
+    __tablename__ = "risk_cases"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
+    persona_id: Mapped[str] = mapped_column(String(32))
+    event: Mapped[dict[str, Any]] = mapped_column(JSON)
+    score: Mapped[int] = mapped_column(Integer)
+    signals: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(24))  # ALLOW | STEP_UP | ON_HOLD | RELEASED_BY_CLIENT | CANCELLED_CARD_LOCKED
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
     pk: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
