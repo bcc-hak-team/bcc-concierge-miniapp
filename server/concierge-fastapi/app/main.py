@@ -25,6 +25,7 @@ from . import drafts, rules
 from . import moments as moments_mod
 from . import evals as evals_mod
 from . import risk as risk_mod
+from . import admin as admin_mod
 from .bank import Bank, ToolError
 from .config import Settings
 from .db import Account, Base, Bill, Booking, ChatMessage, ChatSession, Contact, Draft, Loan, Moment, Order, RiskCase, Transaction, make_engine, make_sessionmaker
@@ -170,7 +171,7 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
             if request.headers.get("access-control-request-private-network"):
                 resp.headers["Access-Control-Allow-Private-Network"] = "true"
             return resp
-        if settings.api_token and request.url.path not in ("/health", "/docs", "/openapi.json"):
+        if settings.api_token and request.url.path not in ("/health", "/docs", "/openapi.json") and not request.url.path.startswith("/admin/"):
             auth = request.headers.get("authorization", "")
             if not secrets.compare_digest(auth, "Bearer " + settings.api_token):
                 return JSONResponse({"ok": False, "error": {"code": "unauthorized", "message": "Нужен Authorization: Bearer"}}, status_code=401)
@@ -194,6 +195,10 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
     @app.exception_handler(StarletteHTTPException)
     async def _http(_r: Request, e: StarletteHTTPException):
         return JSONResponse({"ok": False, "error": {"code": "not_found" if e.status_code == 404 else "http_" + str(e.status_code), "message": str(e.detail)}}, status_code=e.status_code)
+
+    @app.exception_handler(admin_mod.AdminDenied)
+    async def _admin_denied(_r: Request, e: admin_mod.AdminDenied):
+        return JSONResponse({"ok": False, "error": {"code": e.code, "message": e.message}}, status_code=e.status)
 
     @app.exception_handler(Exception)
     async def _unexpected(_r: Request, e: Exception):
@@ -459,6 +464,8 @@ def create_app(settings: Settings | None = None, llm_transport: Transport | None
         t = now()
         ensure_persona(db, seed, sess.id, sess.persona_id, t)
         return {"ok": True, "session_id": sess.id, "profile": profile(persona(seed, sess.persona_id)), "menu": menu(Bank(db, sess.id, persona(seed, sess.persona_id), t), sess.lang)}
+
+    admin_mod.register(app, settings, db_dep, load)
 
     app.state.settings = settings
     app.state.engine = engine

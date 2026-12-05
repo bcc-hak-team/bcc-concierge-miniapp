@@ -30,6 +30,7 @@ def settings(**kw: Any) -> Settings:
     s.database_url = "sqlite://"
     s.llm_api_key = ""
     s.api_token = ""
+    s.admin_token = ""
     s.chat_rate_per_min = 1000
     for k, v in kw.items():
         setattr(s, k, v)

@@ -28,7 +28,8 @@ make test       # 47 тестов, без сети и ключей
 | `LLM_MODEL` | id модели, например `google/gemini-2.5-flash` | `gpt-4o-mini` |
 | `LLM_TIMEOUT_S` | бюджет на весь ход модели с инструментами | `20` |
 | `CORS_ORIGINS` | через запятую | `*` |
-| `API_TOKEN` | если задан, нужен `Authorization: Bearer …` (кроме `/health`) | — |
+| `API_TOKEN` | если задан, нужен `Authorization: Bearer …` (кроме `/health` и `/admin/*`) | — |
+| `ADMIN_TOKEN` | токен админки `/admin/*` (`server/concierge-admin`, только чтение); без него админка открыта лишь с 127.0.0.1 | — |
 | `SEED_PATH` | путь к сиду | `../../docs/backend-seed.json` |
 | `CHAT_RATE_PER_MIN` | лимит `/chat` на сессию | `30` |
 

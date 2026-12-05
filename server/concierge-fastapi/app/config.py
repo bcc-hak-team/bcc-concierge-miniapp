@@ -45,6 +45,8 @@ class Settings:
     llm_timeout_s: float = field(default_factory=lambda: float(_env("LLM_TIMEOUT_S", default="20")))
     cors_origins: str = field(default_factory=lambda: _env("CORS_ORIGINS", default="*"))
     api_token: str = field(default_factory=lambda: _env("API_TOKEN"))
+    # Админка команды (/admin/*). Пусто — доступна только с этой машины, на сервере закрыта.
+    admin_token: str = field(default_factory=lambda: _env("ADMIN_TOKEN"))
     seed_path: str = field(default_factory=lambda: _env("SEED_PATH", default=str(DEFAULT_SEED)))
     chat_rate_per_min: int = field(default_factory=lambda: int(_env("CHAT_RATE_PER_MIN", default="30")))
     # Публичный адрес + ключ модели: сверх лимита за сутки отвечают правила, деньги на ключе не горят.
