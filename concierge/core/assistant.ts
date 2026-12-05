@@ -1,16 +1,18 @@
 // Финансовый ассистент (чат, I-01): фраза → ответ с карточкой продукта,
 // планом операций или переходом на экран консьержа. Правила на устройстве;
-// живую модель вызывает страница через бэкенд команды (ключей тут нет).
+// В этом прототипе ответы и сценарии работают локально на синтетических данных.
 // Цифры продуктов — демо-условия, не оферта банка: это пишется в карточке.
 
-import { plain } from './engine';
+import { defaultSelection, plain, tripCatalog } from './engine';
 import { planFromPhrase, askGiftBook, ruleFromPhrase, suggestKorimdik, parseAmount } from './agent';
 import { fraudCheck, SCAM_WORDS } from './fraud';
 import type { FraudCase } from './fraud';
 import { parseMove } from './accounts';
 import type { Account, Move } from './accounts';
 import type { Plan } from './agent';
-import type { Rule } from './store';
+import type { FeedOp } from './data';
+import type { Receipt, Service } from './engine';
+import type { Rule, Run } from './store';
 
 export interface ProductCard {
   title: string;
@@ -18,7 +20,7 @@ export interface ProductCard {
   text: string;
   gain: string;
   cta: string;
-  /** Экран консьержа; пусто — раздел супераппа (в демо не открывается). */
+  /** Экран для CTA; пусто только у карточек с локальным переводом move. */
   url: string;
   /** Вместо перехода — перевод между своими счетами с подтверждением. */
   move?: Move;
@@ -27,6 +29,8 @@ export interface ProductCard {
 export interface Reply {
   text: string;
   card?: ProductCard;
+  /** Факты, использованные для персонального ответа. */
+  evidence?: string[];
   plan?: Plan;
   /** Тег под ответом: откуда ответ. */
   tag: string;
@@ -38,6 +42,20 @@ export interface Reply {
   move?: Move;
   /** Показать список счетов. */
   accounts?: boolean;
+  /** Интерактивный локальный AI-момент поездки. */
+  trip?: TripOffer;
+  /** Правила не нашли намерение: чат покажет ближайшие действия режима. */
+  unknown?: boolean;
+}
+
+export interface TripOffer {
+  city: string;
+  route: string;
+  source: string;
+  amount: number;
+  amountText: string;
+  passengers: number;
+  items: { id: string; title: string; note: string; price: number; priceText: string; selected: boolean }[];
 }
 
 export interface Ctx {
@@ -48,6 +66,9 @@ export interface Ctx {
   rules: Rule[];
   /** Счета клиента: карты, текущий, депозиты. */
   accounts?: Account[];
+  operations?: FeedOp[];
+  run?: Run | null;
+  trip?: Receipt;
 }
 
 const has = (t: string, re: RegExp) => re.test(t);
@@ -79,7 +100,7 @@ export function reply(text: string, c: Ctx): Reply {
 
   // Свои счета: список и переводы между ними (антифрод не нужен — деньги не уходят).
   const accs = c.accounts || [];
-  if (accs.length && has(t, /мои сч|покажи сч|какие сч|мои депозит|остат|сколько (у меня )?на|мой баланс|балансы|сколько.*(счет|карт|депозит|вклад|деньг)|баланс.*(карта|счет|депозит|вклад)|что на (карте|счете|депозите)/)) {
+  if (accs.length && has(t, /мои сч|покажи сч|какие сч|мои карт|покажи карт|подбери карт|мои депозит|остат|сколько (у меня )?на|мой баланс|балансы|сколько.*(счет|карт|депозит|вклад|деньг)|баланс.*(карта|счет|депозит|вклад)|что на (карте|счете|депозите)/)) {
     const total = accs.reduce((sum, a) => sum + a.balance, 0);
     return { text: 'Ваши счета — всего ' + plain(total) + '. Скажите, например: «переведи 100 тысяч с карты на депозит».', accounts: true, tag: 'Счета BCC' };
   }
@@ -199,19 +220,50 @@ export function reply(text: string, c: Ctx): Reply {
       tag
     };
   }
-  if (has(t, /билет|авиа|поездк|отпуск|турци|стамбул|дубай|рейс/)) {
+  if (has(t, /билет|авиа|поездк|отпуск|турци|стамбул|дубай|рейс|пакет|оформи|страхов|полис|интернет/)) {
+    const run = c.run;
+    const event = run && run.event;
+    const matchedRun = !!(run && run.personaName === c.name && run.decision.kind === 'show' && run.decision.category === 'travel' && event && event.mode === 'b2c' && event.receipt);
+    const receipt = matchedRun && event && event.receipt ? event.receipt : c.trip;
+    if (!receipt) return { text: 'Для демо-поездки нужен профиль пассажира. Выберите клиентский профиль и повторите запрос.', tag: 'AI-момент · демо' };
+    const services = tripCatalog(receipt.country, receipt.passengers, receipt.arrival);
+    const selected = defaultSelection(services);
+    const airlineOp = (c.operations || []).filter((op) => op.amount < 0 && (op.mcc === '4511' || /air astana|flyarystan|авиа|авиабилет/.test((op.title + ' ' + op.subtitle).toLowerCase())))[0];
+    const airline = matchedRun && event
+      ? { merchant: event.merchant, amount: event.amount, mcc: event.mcc }
+      : airlineOp
+        ? { merchant: airlineOp.title, amount: Math.abs(airlineOp.amount), mcc: airlineOp.mcc || '4511' }
+        : { merchant: 'Air Astana', amount: 185000, mcc: '4511' };
+    const sum = services.filter((service) => selected.indexOf(service.id) >= 0).reduce((n, service) => n + service.price, 0);
+    const route = receipt.from + ' → ' + receipt.to + ' · ' + receipt.city;
+    const items = services.map((service: Service) => ({ id: service.id, title: service.title, note: service.note, price: service.price, priceText: plain(service.price), selected: selected.indexOf(service.id) >= 0 }));
     return {
-      text: 'Когда вы оплатите билеты, я сам соберу пакет к поездке: страховку и связь в стране. На главной это покажет AI-остров.',
-      card: { title: 'Пакет к поездке', badge: 'AI-момент', text: 'Страховка и eSIM под страну и число пассажиров из квитанции.', gain: 'Один тап вместо трёх приложений', cta: 'Как это работает', url: '/concierge/pages/xray/index' },
-      tag
+      text: c.name + ', собрал демо-пакет к поездке ' + receipt.city + '. Учёл авиаплатёж, маршрут и число пассажиров. Можно включить или убрать услуги — итог пересчитается прямо здесь.',
+      evidence: [airline.merchant + ' · MCC ' + airline.mcc + ' · ' + plain(airline.amount), route + ' · ' + receipt.passengers + (receipt.passengers === 1 ? ' пассажир' : ' пассажира'), 'Каталог демо-услуг · сейчас ' + plain(sum)],
+      trip: { city: receipt.city, route, source: 'Демо-операция · деньги не списываются', amount: airline.amount, amountText: plain(airline.amount), passengers: receipt.passengers, items },
+      tag: 'AI-момент · моковые данные'
+    };
+  }
+
+  if (has(t, /страхов|полис|сақтандыру/)) {
+    return {
+      text: 'Подготовлю туристическую защиту: медрасходы, задержку рейса и багаж. В демо пакет можно посмотреть и изменить до подтверждения; это синтетический расчёт, не банковская оферта.',
+      card: { title: 'Страховка к поездке', badge: 'локальный расчёт', text: 'Покрытие под маршрут и пассажиров. Состав пакета можно уточнить в чате.', gain: 'Проверка до оформления', cta: 'Посмотреть сценарий', url: '/concierge/pages/xray/index' },
+      tag: 'Страхование · демо'
     };
   }
   if (has(t, /инвест|акци|облигац|брокер/)) {
     return {
-      text: 'Инвестиции — после подушки безопасности. Сначала отложим 3 месяца расходов, потом подберу инструмент.',
-      card: { title: 'Инвестиции BCC', badge: 'раздел супераппа', text: 'Брокерский счёт и облигации — в разделе «Инвестиции».', gain: 'Сначала подушка, потом риск', cta: 'Перейти', url: '' },
+      text: 'Начните с подушки на 3 месяца обязательных расходов. В этой демо-версии я помогу оценить бюджет и накопления; реальные брокерские сделки не подключены.',
+      card: { title: 'План накоплений', badge: 'локальный сценарий', text: 'Сначала проверим свободный остаток и цели, затем можно оценить готовность к инвестициям.', gain: 'Без реальных сделок', cta: 'Открыть план денег', url: '/concierge/pages/money/index' },
       tag
     };
+  }
+  if (has(t, /госуслуг|штраф|налог|пошлин/)) {
+    return { text: 'В приложении можно подготовить оплату коммунальных и других регулярных счетов. В этом прототипе государственные реестры не подключены — покажу только локальный план без отправки платежа.', tag: 'Госуслуги · демо' };
+  }
+  if (has(t, /кешбэк|кэшбэк|бонус|маркет|покупк/)) {
+    return { text: 'Подберу привычные расходы по вашему бюджету и покажу, где в демо можно получить кешбэк. Каталог и бонусы здесь синтетические, покупка не оформляется.', tag: 'Покупки и бонусы · демо' };
   }
   if (has(t, /подписк|отпис|chargeback|вернуть деньги/)) {
     return {
@@ -260,7 +312,8 @@ export function reply(text: string, c: Ctx): Reply {
     };
   }
   return {
-    text: 'Пока не понял. Попробуйте: «открой депозит», «оплати коммуналку и отложи 20 тысяч», «потяну ли машину» или выберите действие сверху.',
-    tag: 'Правила на устройстве'
+    text: 'Пока не понял. Попробуйте: «открой депозит», «оплати коммуналку и отложи 20 тысяч», «потяну ли машину» или выберите вопрос из списка.',
+    tag: 'Правила на устройстве',
+    unknown: true
   };
 }

@@ -2,20 +2,12 @@
   <block slot-scope="layoutProps">
     <view class="chat cx-root {{th}}">
 
-      <scroll-view scroll-x="{{true}}" class="chat__categories">
-        <view class="chat__categories-row">
-          <block a:for="{{categories}}" a:key="id">
-            <view class="chat__category {{item.active ? 'chat__category--active' : ''}}" data-id="{{item.id}}" onTap="onToolCategory"><text>{{item.label}}</text></view>
-          </block>
-        </view>
-      </scroll-view>
-      <scroll-view scroll-x="{{true}}" class="chat__tools">
-        <view class="chat__tools-row">
-          <block a:for="{{tools}}" a:key="id">
-            <view class="chat__tool" data-id="{{item.id}}" onTap="onTool"><icon icon="{{item.icon}}" size="17" /><text>{{item.label}}</text></view>
-          </block>
-        </view>
-      </scroll-view>
+      <!-- шапка: один раз «Демоданные» и чей профиль -->
+      <view class="chat__head">
+        <text class="chat__demo">Демоданные</text>
+        <text class="chat__profile">{{profile}}</text>
+        <view class="chat__all" onTap="onAllOpen"><icon icon="products" size="14" /><text>Все вопросы</text></view>
+      </view>
 
       <!-- переписка -->
       <scroll-view scroll-y="{{true}}" class="chat__list" scroll-into-view="{{anchor}}" scroll-with-animation="{{true}}">
@@ -27,6 +19,140 @@
                 <text class="msg__who-text">{{item.introTitle}}</text>
               </view>
               <text class="msg__text">{{item.text}}</text>
+              <view a:if="{{item.options && item.options.length}}" class="opts">
+                <block a:for="{{item.options}}" a:for-item="op" a:key="id">
+                  <view class="opt {{op.picked ? 'opt--on' : ''}}" data-msg="{{item.id}}" data-opt="{{op.id}}" onTap="onOption">
+                    <view class="cx-col cx-grow opt__body">
+                      <text class="opt__title">{{op.title}}</text>
+                      <text class="opt__sub">{{op.sub}}</text>
+                      <text class="opt__badge">{{op.badge}}</text>
+                    </view>
+                    <text class="opt__price">{{op.priceText}}</text>
+                  </view>
+                </block>
+              </view>
+              <view a:if="{{item.deal}}" class="deal deal--{{item.deal.kind}}">
+                <view class="deal__head">
+                  <view class="deal__ic"><icon icon="{{item.deal.kind === 'mall' ? 'shop' : item.deal.kind === 'loan' ? 'calculator' : 'airplaneup'}}" size="16" /></view>
+                  <text class="deal__title">{{item.deal.title}}</text>
+                </view>
+                <block a:for="{{item.deal.lines}}" a:for-item="ln" a:key="*this">
+                  <text class="deal__line {{index === 0 ? 'deal__line--main' : ''}}">{{ln}}</text>
+                </block>
+                <view class="deal__total"><text>К оплате</text><text class="deal__sum">{{item.deal.amountText}}</text></view>
+                <view a:if="{{!item.deal.done}}" class="pcard__cta" data-msg="{{item.id}}" onTap="onDealCta"><text class="pcard__cta-text">{{item.deal.cta}}</text></view>
+                <text a:if="{{item.deal.done}}" class="plan__done">✓ Готово · {{item.deal.code}}</text>
+                <text a:if="{{item.deal.error}}" class="plan__blocked">{{item.deal.error}}</text>
+              </view>
+              <view a:if="{{item.rows && item.rows.length}}" class="ops">
+                <block a:for="{{item.rows}}" a:for-item="row" a:key="key">
+                  <view a:if="{{item.rowsOpen || index < 4}}" class="ops__row">
+                    <view class="cx-col cx-grow ops__body"><text class="ops__title">{{row.title}}</text><text class="ops__sub">{{row.sub}}</text></view>
+                    <text class="ops__sum {{row.plus ? 'ops__sum--plus' : ''}}">{{row.amount}}</text>
+                  </view>
+                </block>
+                <view a:if="{{item.rowsMore}}" class="ops__more" data-msg="{{item.id}}" onTap="onRowsToggle"><text>{{item.rowsOpen ? 'Свернуть' : 'Подробнее · ещё ' + item.rowsMore}}</text></view>
+              </view>
+              <view a:if="{{item.evidence && item.evidence.length}}" class="chat__evidence">
+                <view class="chat__evidence-head"><view class="chat__evidence-spark"><icon icon="chartgraph" size="14" /></view><text>Что учёл помощник</text></view>
+                <block a:for="{{item.evidence}}" a:for-item="fact" a:key="*this">
+                  <view class="chat__evidence-row"><view class="chat__evidence-dot"></view><text>{{fact}}</text></view>
+                </block>
+              </view>
+              <view a:if="{{item.trip}}" class="trip-card">
+                <view class="trip-card__head">
+                  <view class="trip-card__mark"><icon icon="airplaneup" size="16" /></view>
+                  <view class="cx-col cx-grow"><text class="trip-card__eyebrow">AI-МОМЕНТ · ПОЕЗДКА</text><text class="trip-card__route">{{item.trip.route}}</text></view>
+                  <text class="trip-card__badge">{{item.trip.passengers}} {{item.trip.passengers === 1 ? 'пассажир' : 'пассажира'}}</text>
+                </view>
+                <view class="trip-card__source"><icon icon="chartgraph" size="13" /><text>{{item.trip.source}} · MCC 4511 · {{item.trip.amountText}}</text></view>
+                <text class="trip-card__section">Собрал для поездки</text>
+                <block a:for="{{item.trip.items}}" a:for-item="service" a:key="id">
+                  <view class="trip-service {{service.selected ? 'trip-service--selected' : ''}}" data-msg="{{item.id}}" data-item="{{service.id}}" onTap="onTripToggle">
+                    <view class="trip-service__check"><text>{{service.selected ? '✓' : '+'}}</text></view>
+                    <view class="cx-col cx-grow"><text class="trip-service__title">{{service.title}}</text><text class="trip-service__note">{{service.note}}</text></view>
+                    <text class="trip-service__price">{{service.priceText}}</text>
+                  </view>
+                </block>
+                <view class="trip-card__total"><text>Итого за пакет</text><text>{{item.trip.totalText}}</text></view>
+                <view a:if="{{!item.trip.done}}" class="trip-card__cta" data-msg="{{item.id}}" onTap="onTripPrepare"><text>Собрать план в чате</text><text>›</text></view>
+                <view a:if="{{item.trip.done}}" class="trip-card__done"><text>✓ План собран в этом чате</text></view>
+                <text class="trip-card__note">Демо-предложение · покупка и списание не выполняются</text>
+              </view>
+              <view a:if="{{item.tripDone}}" class="trip-result">
+                <view class="trip-result__head">
+                  <view class="trip-result__check"><text>✓</text></view>
+                  <view class="cx-col cx-grow"><text class="trip-result__kicker">ПОЕЗДКА СОБРАНА</text><text class="trip-result__title">{{item.tripDone.city}} · {{item.tripDone.ticketCount}} {{item.tripDone.ticketCount === 1 ? 'билет' : 'билета'}}</text></view>
+                  <text class="trip-result__total">{{item.tripDone.totalText}}</text>
+                </view>
+                <text class="trip-result__route">{{item.tripDone.route}}</text>
+                <text class="trip-result__services">{{item.tripDone.services}}</text>
+                <view class="trip-result__cta" data-msg="{{item.id}}" onTap="onTicketToggle"><icon icon="airplaneup" size="17" /><text>{{item.tripDone.ticketsOpen ? 'Скрыть демо-билеты' : 'Посмотреть демо-билеты'}}</text><text class="trip-result__arrow">{{item.tripDone.ticketsOpen ? '⌃' : '›'}}</text></view>
+                <view a:if="{{item.tripDone.ticketsOpen}}" class="ticket-list">
+                  <block a:for="{{item.tripDone.tickets}}" a:for-item="ticket" a:key="code">
+                    <view class="ticket">
+                      <view class="ticket__top"><view class="ticket__brand"><icon icon="airplaneup" size="15" /></view><view class="cx-col cx-grow"><text class="ticket__airline">Air Astana · {{ticket.flight}}</text><text class="ticket__label">ЭЛЕКТРОННЫЙ БИЛЕТ · ДЕМО</text></view><text class="ticket__code">{{ticket.code}}</text></view>
+                      <view class="ticket__route"><view class="cx-col"><text class="ticket__airport">{{ticket.origin}}</text><text class="ticket__time">{{ticket.departure}}</text></view><view class="ticket__path"><view class="ticket__dot"></view><view class="ticket__line"></view><icon icon="airplaneup" size="15" /><view class="ticket__line"></view><view class="ticket__dot"></view></view><view class="cx-col ticket__destination"><text class="ticket__airport">{{ticket.destination}}</text><text class="ticket__time">{{ticket.arrival}}</text></view></view>
+                      <view class="ticket__details"><text>{{ticket.passenger}}</text><text>{{ticket.date}}</text><text>Место {{ticket.seat}}</text></view>
+                      <text class="ticket__notice">Моковый билет · не является документом для поездки</text>
+                    </view>
+                  </block>
+                </view>
+                <text class="trip-result__note">Сценарий собран локально. Билеты, услуги и цена — моковые, покупка не выполнялась.</text>
+              </view>
+              <view a:if="{{item.recap}}" class="recap-card">
+                <view class="recap-card__head"><view class="recap-card__icon"><icon icon="chartgraph" size="17" /></view><view class="cx-col cx-grow"><text class="recap-card__eyebrow">AI RECAP</text><text class="recap-card__period">{{item.recap.period}}</text></view><text class="recap-card__spark">✦</text></view>
+                <text class="recap-card__title">Ваши деньги — в фокусе</text>
+                <view class="recap-card__stats">
+                  <view class="recap-stat recap-in" style="animation-delay: 80ms;"><text class="recap-stat__value">{{item.recap.spendTotal}}</text><text class="recap-stat__label">расходы</text></view>
+                  <view class="recap-stat recap-in" style="animation-delay: 160ms;"><text class="recap-stat__value">{{item.recap.incomeTotal}}</text><text class="recap-stat__label">поступления</text></view>
+                  <view class="recap-stat recap-in" style="animation-delay: 240ms;"><text class="recap-stat__value">{{item.recap.operationCount}}</text><text class="recap-stat__label">покупок</text></view>
+                </view>
+                <view class="recap-card__category recap-in" style="animation-delay: 320ms;">
+                  <view class="cx-between"><text class="recap-card__category-title">Главная категория</text><text class="recap-card__share">{{item.recap.topShare}}</text></view>
+                  <view class="cx-between"><text class="recap-card__category-name">{{item.recap.topLabel}}</text><text class="recap-card__category-total">{{item.recap.topTotal}}</text></view>
+                  <view class="recap-card__track"><view class="recap-card__fill" style="width: {{item.recap.barWidth}}%;"></view></view>
+                  <text class="recap-card__category-foot">{{item.recap.topCount}} операций в этой категории</text>
+                </view>
+                <view class="recap-card__insight recap-in" style="animation-delay: 460ms;"><view class="recap-card__insight-icon"><icon icon="chartgraph" size="15" /></view><text>{{item.recap.insight}}</text></view>
+                <text class="recap-card__note">Данные только из локальной демо-ленты · это не полная история года</text>
+              </view>
+              <view a:if="{{item.report}}" class="cfo-report">
+                <view class="cfo-report__head"><view class="cfo-report__avatar">AI</view><view class="cx-col cx-grow"><text class="cfo-report__title">{{item.report.title}}</text><text class="cfo-report__status">{{item.report.period}}</text></view></view>
+                <text class="cfo-report__heading">{{item.report.heading}}</text>
+                <view class="cfo-report__stats">
+                  <view class="cfo-stat"><text class="cfo-stat__label">Расходы</text><text class="cfo-stat__value cfo-stat__value--spend">{{item.report.spend}}</text></view>
+                  <view class="cfo-stat"><text class="cfo-stat__label">Поступления</text><text class="cfo-stat__value cfo-stat__value--income">{{item.report.income}}</text></view>
+                  <view class="cfo-stat"><text class="cfo-stat__label">Расходы к прошлым 30 дням</text><text class="cfo-stat__value cfo-stat__value--change">{{item.report.change}}</text></view>
+                </view>
+                <view a:if="{{item.report.categories.length}}" class="cfo-report__categories">
+                  <block a:for="{{item.report.categories}}" a:for-item="category" a:key="id">
+                    <view class="cfo-category">
+                      <view class="cx-between cfo-category__top"><view class="cfo-category__name"><text class="cfo-category__icon">{{category.icon}}</text><text>{{category.name}}</text></view><text class="cfo-category__amount">{{category.amount}} · {{category.share}}</text></view>
+                      <view class="cfo-category__track"><view class="cfo-category__fill cfo-category__fill--{{category.tone}}" style="width: {{category.width}}%; animation-delay: {{index * 90}}ms;"></view></view>
+                    </view>
+                  </block>
+                </view>
+                <view class="cfo-report__insights"><text>{{item.report.insight}}</text><text>{{item.report.detail}}</text></view>
+              </view>
+              <view a:if="{{item.intro && tiles.length && !asked}}" class="tiles">
+                <block a:for="{{tiles}}" a:for-item="tl" a:key="id">
+                  <view class="tile tile--{{tl.tone}}" style="animation-delay: {{0.08 + index * 0.05}}s;" data-id="{{tl.id}}" data-label="{{tl.label}}" onTap="onTile">
+                    <view class="tile__ic"><icon icon="{{tl.icon}}" size="17" /></view>
+                    <text class="tile__title">{{tl.label}}</text>
+                    <text class="tile__sub">{{tl.sub}}</text>
+                  </view>
+                </block>
+              </view>
+              <view a:if="{{item.intro && starters.length && !asked}}" class="cx-col sugg">
+                <block a:for="{{starters}}" a:for-item="sg" a:key="key">
+                  <view class="sugg__item" style="animation-delay: {{0.15 + index * 0.06}}s;" data-id="{{sg.id}}" data-period="{{sg.period}}" data-label="{{sg.label}}" onTap="onQuick">
+                    <text class="sugg__text">{{sg.label}}</text>
+                    <text class="sugg__go">›</text>
+                  </view>
+                </block>
+                <view class="sugg__all" onTap="onAllOpen"><text>Все вопросы</text><text class="sugg__go">›</text></view>
+              </view>
               <view a:if="{{item.intro && suggest.length && !asked}}" class="cx-col sugg">
                 <block a:for="{{suggest}}" a:for-item="sg" a:key="id">
                   <view class="sugg__item" style="animation-delay: {{0.15 + index * 0.06}}s;" data-id="{{sg.id}}" onTap="onSuggest">
@@ -106,28 +232,21 @@
                 <text a:if="{{item.executed}}" class="plan__done">✓ Выполнено. Демо: деньги не списаны, запросы на оплату тестовые.</text>
               </view>
 
+              <view a:if="{{item.follow && item.follow.length}}" class="fu">
+                <block a:for="{{item.follow}}" a:for-item="f" a:key="key">
+                  <view class="fu__item" data-id="{{f.id}}" data-period="{{f.period}}" data-label="{{f.label}}" data-msg="{{item.id}}" onTap="onQuick"><text>{{f.label}}</text></view>
+                </block>
+              </view>
               <text a:if="{{!item.me && item.tag && !item.intro}}" class="msg__tag">{{item.tag}}</text>
             </view>
           </block>
-          <view a:if="{{thinking}}" id="typing" class="msg msg--ai msg--typing">
-            <view class="cx-dots"><view class="cx-dot"></view><view class="cx-dot"></view><view class="cx-dot"></view></view>
-          </view>
           <view id="end" class="chat__end"></view>
-        </view>
-      </scroll-view>
-
-      <!-- ещё действия: раскрываются над полем, не занимая его ширину -->
-      <scroll-view a:if="{{moreOpen}}" scroll-x="{{true}}" class="more">
-        <view class="more__row">
-          <block a:for="{{more}}" a:key="id">
-            <view class="more__item" data-id="{{item.id}}" onTap="onMore"><icon icon="{{item.icon}}" size="{{16}}" /><text class="more__text">{{item.label}}</text></view>
-          </block>
         </view>
       </scroll-view>
 
       <!-- строка ввода -->
       <view class="chat__bar">
-        <view class="bar__plus {{moreOpen ? 'bar__plus--on' : ''}}" onTap="onMoreToggle"><icon icon="plus" size="{{20}}" /></view>
+        <view class="bar__plus" onTap="onAllOpen"><icon icon="plus" size="{{20}}" /></view>
         <view class="cx-grow bar__field"><input-text size="350" label="Спросить помощника…" value="{{draft}}" onInput="onDraft" /></view>
         <view class="bar__mic {{listening ? 'bar__mic--on' : ''}}" onTap="onMic"><icon icon="microphone" size="{{20}}" /></view>
         <view class="bar__send {{draft ? 'bar__send--on' : ''}}" onTap="onSend"><icon icon="up" size="{{20}}" /></view>
@@ -138,3 +257,25 @@
 
 <modal isOpen="{{confirmOpen}}" status="none" title="{{confirmTitle}}" description="{{confirmText}}" primaryAction="{{ { title: 'Подтвердить', disabled: false, loading: false } }}" onPrimaryAction="onYes" tertiaryAction="{{ { title: 'Отмена', disabled: false, loading: false } }}" onTertiaryAction="onNo" onClose="onNo" />
 <snackbar />
+
+<!-- «Все вопросы»: вопросы по данным профиля и остальные действия -->
+<bottom-sheet ref="setSheetRef" height="{{sheetH}}" drag="{{true}}" scrollable="{{true}}" closeOnBlur="{{true}}" closeOnSwipeDown="{{true}}">
+  <view slot="topbar" class="cx-root qs-top {{th}}">
+    <text class="qs-top__title">Все вопросы</text>
+    <view class="qs-top__x" onTap="onSheetClose"><icon icon="close" size="18" /></view>
+  </view>
+  <scroll-view scroll-y="{{true}}" class="cx-root qs {{th}}" style="height: {{sheetH - 72}}px;">
+    <block a:for="{{sections}}" a:for-item="sec" a:key="id">
+      <text class="qs__title">{{sec.title}}</text>
+      <view class="qs__group">
+        <block a:for="{{sec.items}}" a:for-item="it" a:key="key">
+          <view class="qs__item" data-key="{{it.key}}" data-kind="{{it.kind}}" data-id="{{it.id}}" data-period="{{it.period}}" data-label="{{it.label}}" onTap="onSheetItem">
+            <view class="qs__ic"><icon icon="{{it.icon}}" size="15" /></view>
+            <text class="qs__text">{{it.label}}</text>
+            <text class="qs__go">›</text>
+          </view>
+        </block>
+      </view>
+    </block>
+  </scroll-view>
+</bottom-sheet>

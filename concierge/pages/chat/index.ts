@@ -1,26 +1,24 @@
 import BccPage from '@bcc/bcc-design-miniapp/src/core/plugins/pageWrapper';
 import snackbar from '@bcc/bcc-design-miniapp/src/base/snackbar/global';
-import { ai } from '@shared/api/ai';
 import { device, isCancelled } from '@shared/api/device';
 import { reply } from '../../core/assistant';
-import type { ProductCard, Reply } from '../../core/assistant';
+import type { ProductCard, Reply, TripOffer } from '../../core/assistant';
 import type { Move } from '../../core/accounts';
 import type { PlanStep } from '../../core/agent';
 import { personaById } from '../../core/data';
 import { store } from '../../core/store';
 import { plain } from '../../core/engine';
-import { redact } from '../../core/pipeline';
+import { chatData, starters, allQuestions, run, interpret, fallback, serviceTiles } from '../../core/chat-flow';
+import type { ActionId, Answer, ChatData, ChatState, OpRow, Period, QuickRef, ReportVM, ServiceTile } from '../../core/chat-flow';
+import { dealForOption, optionById, payLoan, bookingCode } from '../../core/chat-services';
+import type { Deal, ServiceOption } from '../../core/chat-services';
 import { themeCls } from '../../core/theme';
 import { estimatedMonthlyCashback, profileFromOperations, plainCount } from '../../core/analytics';
 import { parseStatementCsv } from '../../core/statement';
-import { backendOn } from '../../core/api';
-import { addRuleRemote, chatRemote, fraudRemote, moveRemote } from '../../core/remote';
-import type { ChatOfferDTO } from '../../core/remote';
 
 // I-01 · финансовый ассистент: чат поверх всего приложения.
-// Ответ — карточка продукта, план операций (одно подтверждение) или переход
-// на экран консьержа. Правила на устройстве; если включена живая модель
-// и правила не поняли фразу — спрашиваем модель через бэкенд команды.
+// Ответ — локальная карточка, план операций с подтверждением или переход
+// к демо-экрану. Внешний бэкенд чату не нужен.
 
 interface StepVM extends PlanStep {
   amountText: string;
@@ -34,7 +32,21 @@ interface Msg {
   text: string;
   tag?: string;
   card?: ProductCard;
-  offer?: ChatOfferDTO;
+  evidence?: string[];
+  trip?: TripOffer & { total: number; totalText: string; done: boolean };
+  tripDone?: TripDoneVM;
+  recap?: RecapVM;
+  report?: ReportVM;
+  /** Операции периода: первые 4 видны, остальные — под «Подробнее». */
+  rows?: OpRow[];
+  rowsOpen?: boolean;
+  rowsMore?: number;
+  /** Следующие шаги: стабильный id действия, подпись только для показа. */
+  follow?: QuickVM[];
+  /** Варианты на выбор: рейсы, поезда, товары BCC Mall. */
+  options?: (ServiceOption & { picked: boolean })[];
+  /** Бронь, заказ или платёж: списание только после подтверждения. */
+  deal?: Deal & { done: boolean; error: string; code: string };
   steps?: StepVM[];
   total?: number;
   totalText?: string;
@@ -60,6 +72,56 @@ interface Trip {
   city: string;
   total: string;
   items: string;
+}
+
+interface TicketVM {
+  passenger: string;
+  flight: string;
+  route: string;
+  origin: string;
+  destination: string;
+  city: string;
+  date: string;
+  departure: string;
+  arrival: string;
+  seat: string;
+  code: string;
+}
+
+interface TripDoneVM {
+  city: string;
+  route: string;
+  totalText: string;
+  services: string;
+  ticketCount: number;
+  ticketsOpen: boolean;
+  tickets: TicketVM[];
+}
+
+interface QuickVM extends QuickRef {
+  key: string;
+}
+
+interface SheetItem {
+  key: string;
+  kind: 'quick' | 'tool' | 'more';
+  id: string;
+  label: string;
+  icon: string;
+  period: string;
+}
+
+interface RecapVM {
+  period: string;
+  operationCount: string;
+  spendTotal: string;
+  incomeTotal: string;
+  topLabel: string;
+  topTotal: string;
+  topCount: string;
+  topShare: string;
+  barWidth: number;
+  insight: string;
 }
 
 // Фразы для подсказок под вступлением (выбираются 2–3 под клиента).
@@ -89,21 +151,23 @@ interface ChatTool {
   category: string;
   icon: string;
   label: string;
-  action: 'ask' | 'route' | 'statement' | 'recap' | 'insight';
+  action: 'ask' | 'route' | 'statement' | 'recap' | 'insight' | 'quick';
   value?: string;
 }
 
-const TOOL_CATEGORIES = [
-  { id: 'all', label: 'Все' },
-  { id: 'operations', label: 'Операции' },
-  { id: 'security', label: 'Безопасность' },
-  { id: 'travel', label: 'Поездки' },
-  { id: 'money', label: 'Деньги' },
-  { id: 'family', label: 'Семья' },
-  { id: 'business', label: 'Бизнес' },
-  { id: 'analytics', label: 'AI и аналитика' },
-  { id: 'settings', label: 'Настройки' }
+const SHEET_SECTIONS = [
+  { id: 'operations', title: 'Операции' },
+  { id: 'money', title: 'Деньги и продукты' },
+  { id: 'business', title: 'Бизнес' },
+  { id: 'travel', title: 'Поездки' },
+  { id: 'family', title: 'Семья' },
+  { id: 'security', title: 'Безопасность' },
+  { id: 'analytics', title: 'AI и аналитика' },
+  { id: 'settings', title: 'Настройки' }
 ];
+
+// Разделы, которые не относятся к режиму, в листе «Все вопросы» не показываем.
+const HIDDEN_IN: Record<string, string[]> = { b2b: ['travel', 'family'], b2c: ['business'] };
 
 const TOOL_CATALOG: ChatTool[] = [
   { id: 'statement', category: 'operations', icon: 'card', label: 'Загрузить выписку', action: 'statement' },
@@ -113,8 +177,8 @@ const TOOL_CATALOG: ChatTool[] = [
   { id: 'transfer', category: 'operations', icon: 'repeat', label: 'Перевод между счетами', action: 'ask', value: 'Переведи 100 тысяч с карты на депозит' },
   { id: 'utility', category: 'operations', icon: 'communal', label: 'Оплатить коммуналку', action: 'ask', value: 'Оплати коммуналку 24 тысячи' },
   { id: 'safe', category: 'operations', icon: 'safebox', label: 'Сколько можно тратить?', action: 'ask', value: 'Сколько я могу тратить?' },
-  { id: 'simulate', category: 'operations', icon: 'cashadd', label: 'Новая операция', action: 'route', value: '/concierge/pages/home/index' },
-  { id: 'moment', category: 'operations', icon: 'chat', label: 'AI-момент и пакет действий', action: 'route', value: '/concierge/pages/home/index' },
+  { id: 'simulate', category: 'operations', icon: 'cashadd', label: 'Демо-операция в чате', action: 'ask', value: 'Запусти демо AI-момент поездки' },
+  { id: 'moment', category: 'operations', icon: 'chat', label: 'AI-момент и пакет действий', action: 'ask', value: 'Собери AI-момент по моей поездке' },
   { id: 'why', category: 'analytics', icon: 'chartgraph', label: 'Почему я это вижу', action: 'route', value: '/concierge/pages/xray/index' },
 
   { id: 'fraud', category: 'security', icon: 'shield', label: 'Проверить антифрод', action: 'ask', value: 'Переведи 400 тысяч на безопасный счёт, сотрудник банка сказал' },
@@ -123,7 +187,7 @@ const TOOL_CATALOG: ChatTool[] = [
 
   { id: 'trip', category: 'travel', icon: 'airplaneup', label: 'Подготовиться к поездке', action: 'ask', value: 'Купил билеты Air Astana в Стамбул' },
   { id: 'insurance', category: 'travel', icon: 'shield', label: 'Страховка и eSIM', action: 'ask', value: 'Подбери пакет к поездке в Стамбул' },
-  { id: 'trip-facts', category: 'travel', icon: 'chartgraph', label: 'Почему AI заметил поездку', action: 'route', value: '/concierge/pages/xray/index' },
+  { id: 'trip-facts', category: 'travel', icon: 'chartgraph', label: 'Почему AI заметил поездку', action: 'ask', value: 'Почему ты предложил пакет к поездке?' },
 
   { id: 'deposit', category: 'money', icon: 'safebox', label: 'Открыть или пополнить депозит', action: 'ask', value: 'Открой депозит' },
   { id: 'goals', category: 'money', icon: 'gift', label: 'Цели и накопления', action: 'route', value: '/concierge/pages/money/index' },
@@ -142,13 +206,13 @@ const TOOL_CATALOG: ChatTool[] = [
   { id: 'toy', category: 'family', icon: 'gift', label: 'Той-касса и сборы', action: 'route', value: '/concierge/pages/toy/index' },
   { id: 'split-bill', category: 'family', icon: 'receipt', label: 'Разделить счёт по чеку', action: 'route', value: '/concierge/pages/receipt/index' },
 
-  { id: 'cfo', category: 'business', icon: 'shop', label: 'AI-CFO и агент продавца', action: 'route', value: '/concierge/pages/business/index' },
-  { id: 'cash-gap', category: 'business', icon: 'chartgraph', label: 'Кассовый разрыв', action: 'ask', value: 'Покажи прогноз кассового разрыва' },
+  { id: 'cfo', category: 'business', icon: 'shop', label: 'AI-CFO · отчёт за 30 дней', action: 'quick', value: 'report' },
+  { id: 'cash-gap', category: 'business', icon: 'chartgraph', label: 'Кассовый разрыв', action: 'quick', value: 'payroll' },
   { id: 'surplus', category: 'business', icon: 'safebox', label: 'Свободный остаток / овернайт', action: 'route', value: '/concierge/pages/business/index?tab=surplus' },
   { id: 'factoring', category: 'business', icon: 'cashadd', label: 'Факторинг и должники', action: 'route', value: '/concierge/pages/business/index' },
   { id: 'supplier', category: 'business', icon: 'repeat', label: 'Переговоры с поставщиком', action: 'route', value: '/concierge/pages/business/index?tab=nego' },
 
-  { id: 'spending', category: 'analytics', icon: 'chartgraph', label: 'Аналитика расходов', action: 'insight', value: 'spending' },
+  { id: 'spending', category: 'analytics', icon: 'chartgraph', label: 'Аналитика расходов', action: 'quick', value: 'spend' },
   { id: 'recap', category: 'analytics', icon: 'chat', label: 'AI Recap года', action: 'recap' },
   { id: 'history', category: 'analytics', icon: 'history', label: 'История решений AI', action: 'route', value: '/concierge/pages/history/index' },
   { id: 'xray', category: 'analytics', icon: 'chartgraph', label: 'X-Ray последнего решения', action: 'route', value: '/concierge/pages/xray/index' },
@@ -186,23 +250,26 @@ BccPage({
   timers: [] as any[],
   seq: 0,
   activeMsg: 0,
-  pending: '' as '' | 'plan' | 'move',
+  pending: '' as '' | 'plan' | 'move' | 'deal',
   pendingMove: null as Move | null,
   trip: null as Trip | null,
-  toolCategory: 'all',
+  /** Контекст разговора: последняя тема и период. Сбрасывается при смене профиля. */
+  flow: { period: 'cur' } as ChatState,
+  pid: '',
+  lastTap: { key: '', at: 0 },
+  sheet: null as any,
   data: {
     name: '',
-    safeText: '',
+    profile: '',
+    sheetH: 560,
     th: themeCls(),
     suggest: [] as Suggest[],
-    categories: [] as { id: string; label: string; active: boolean }[],
-    tools: [] as ChatTool[],
+    starters: [] as QuickVM[],
+    tiles: [] as ServiceTile[],
+    sections: [] as { id: string; title: string; items: SheetItem[] }[],
     asked: false,
-    more: MORE,
-    moreOpen: false,
     messages: [] as Msg[],
     anchor: '',
-    thinking: false,
     draft: '',
     listening: false,
     executing: false,
@@ -213,43 +280,33 @@ BccPage({
   },
 
   onLoad(query: { q?: string; draft?: string; ctx?: string; city?: string; total?: string; items?: string }) {
-    const p = personaById(store.personaId());
-    const balance = store.balance(p.id);
-    const safe = Math.floor(balance / daysLeftInMonth(new Date()) / 100) * 100;
-    this.setData({ name: p.name, safeText: plain(safe), th: themeCls() });
-    this.renderToolPanel();
+    this.setData({ th: themeCls() });
+    // Лист «Все вопросы» — ~80% высоты экрана, но не меньше 480.
+    try {
+      const h = my.getSystemInfoSync().windowHeight;
+      if (h) this.setData({ sheetH: Math.max(480, Math.round(h * 0.8)) });
+    } catch (e) {
+      /* оставляем 560 */
+    }
     const dec = (v?: string) => (v ? decodeURIComponent(v) : '');
     if (query && query.ctx === 'trip') {
       // Пришли из рекомендации: разговор сразу о этой поездке.
       this.trip = { city: dec(query.city), total: dec(query.total), items: dec(query.items) };
-      const t = this.trip;
-      this.setData({ suggest: [PHRASES.tripCover, PHRASES.tripNet, PHRASES.tripGo] });
-      this.push({
-        id: 0,
-        me: false,
-        intro: true,
-        introTitle: 'Поездка' + (t.city ? ' в ' + t.city : ''),
-        text: 'Собрал в дорогу: ' + (t.items || 'страховка и связь') + (t.total ? ' — ' + t.total : '') + '. Что уточнить?'
-      });
-    } else {
-      const first = p.name.split(' ')[0];
-      this.setData({ suggest: p.mode === 'b2b' ? [PHRASES.accounts, PHRASES.overnight, PHRASES.safe] : [PHRASES.accounts, PHRASES.move, PHRASES.safe] });
-      this.push({
-        id: 0,
-        me: false,
-        intro: true,
-        introTitle: 'AI-помощник',
-        text: 'Здравствуйте, ' + first + '. Спрашивайте своими словами — можно на қазақша.'
-      });
     }
+    this.startChat();
     const q = dec(query && query.q);
-    if (q) this.later(() => this.ask(q), 400);
+    if (q) this.later(() => this.ask(q), 120);
     // ?draft= — фраза в поле ввода, отправляет сам клиент.
     const d = dec(query && query.draft);
     if (d) this.setData({ draft: d });
   },
   onShow() {
     this.setData({ th: themeCls() });
+    // Сменили профиль на главной — старые цифры и тема разговора больше не верны.
+    if (this.pid && this.pid !== store.personaId()) {
+      this.trip = null;
+      this.startChat();
+    }
   },
   onUnload() {
     this.timers.forEach((t) => clearTimeout(t));
@@ -258,11 +315,79 @@ BccPage({
     this.timers.push(setTimeout(fn, ms));
   },
 
-  push(m: Msg) {
+  /** Новый разговор под текущий профиль: вступление, три вопроса, пустой контекст. */
+  startChat() {
+    const p = personaById(store.personaId());
+    const d = this.chatData();
+    const lang = store.lang();
+    this.pid = p.id;
+    this.flow = { period: 'cur' };
+    this.seq = 0;
+    const quick = (list: QuickRef[]) => list.map((x, i) => ({ ...x, key: x.id + '-' + (x.period || '') + '-' + i }));
+    this.setData({
+      name: p.name,
+      profile: p.name + (p.mode === 'b2b' ? ' · бизнес' : ''),
+      starters: this.trip ? [] : quick(starters(d, lang)),
+      tiles: this.trip ? [] : serviceTiles(d, lang),
+      suggest: this.trip ? [PHRASES.tripCover, PHRASES.tripNet, PHRASES.tripGo] : [],
+      sections: this.sheetSections(d),
+      asked: false,
+      messages: []
+    });
+    if (this.trip) {
+      const t = this.trip;
+      this.push({
+        id: 0,
+        me: false,
+        intro: true,
+        introTitle: 'Поездка' + (t.city ? ' в ' + t.city : ''),
+        text: 'Собрал в дорогу: ' + (t.items || 'страховка и связь') + (t.total ? ' — ' + t.total : '') + '. Что уточнить?'
+      });
+    } else {
+      this.push({
+        id: 0,
+        me: false,
+        intro: true,
+        introTitle: p.mode === 'b2b' ? 'AI-CFO' : 'AI-помощник',
+        text: p.mode === 'b2b'
+          ? 'Здравствуйте! Отвечаю по счёту ' + p.name + '. Спрашивайте своими словами — можно на қазақша.'
+          : 'Здравствуйте, ' + p.name.split(' ')[0] + '. Спрашивайте своими словами — можно на қазақша.'
+      });
+    }
+  },
+
+  chatData(): ChatData {
+    const p = personaById(store.personaId());
+    const accounts = store.accounts(p.id);
+    const total = accounts.reduce((s, a) => s + a.balance, 0);
+    return chatData(p, store.feed(p.id), store.balance(p.id), total, new Date());
+  },
+
+  sheetSections(d: ChatData) {
+    const lang = store.lang();
+    const local: SheetItem[] = allQuestions(d, lang).map((x, i) => ({ key: 'q' + i, kind: 'quick', id: x.id, label: x.label, icon: 'chat', period: x.period || 'cur' }));
+    const hidden = HIDDEN_IN[d.mode] || [];
+    const services: SheetItem[] = serviceTiles(d, lang).map((x) => ({ key: 'svc-' + x.id, kind: 'quick', id: x.id, label: x.label, icon: x.icon, period: 'cur' }));
+    const sections = [
+      { id: 'services', title: 'Быстрые сервисы', items: services },
+      { id: 'data', title: d.mode === 'b2b' ? 'По счёту бизнеса' : 'По вашим деньгам', items: local }
+    ];
+    SHEET_SECTIONS.forEach((sec) => {
+      if (hidden.indexOf(sec.id) >= 0) return;
+      const items: SheetItem[] = TOOL_CATALOG.filter((t) => t.category === sec.id).map((t) => ({ key: 't-' + t.id, kind: 'tool', id: t.id, label: t.label, icon: t.icon, period: '' }));
+      if (sec.id === 'operations') MORE.forEach((m) => items.push({ key: 'm-' + m.id, kind: 'more', id: m.id, label: m.label, icon: m.icon, period: '' }));
+      if (items.length) sections.push({ id: sec.id, title: sec.title, items });
+    });
+    return sections;
+  },
+
+  push(m: Msg, anchorId?: number) {
     this.seq++;
     const msg = { ...m, id: this.seq };
     this.setData({ messages: this.data.messages.concat([msg]) });
-    this.later(() => this.setData({ anchor: 'end' }), 60);
+    // Скроллим к вопросу: на экране остаются и он, и начало ответа.
+    const target = anchorId ? 'm' + anchorId : 'end';
+    this.later(() => this.setData({ anchor: target }), 60);
     this.later(() => this.setData({ anchor: '' }), 400);
     return msg.id;
   },
@@ -273,7 +398,7 @@ BccPage({
   ctx() {
     const p = personaById(store.personaId());
     const balance = store.balance(p.id);
-    return { name: p.name, balance, safe: Math.floor(balance / daysLeftInMonth(new Date()) / 100) * 100, rules: store.rules(), accounts: store.accounts(p.id) };
+    return { name: p.name, balance, safe: Math.floor(balance / daysLeftInMonth(new Date()) / 100) * 100, rules: store.rules(), accounts: store.accounts(p.id), operations: store.feed(p.id), run: store.run(), trip: p.trip };
   },
 
   // ── ввод ──
@@ -290,23 +415,143 @@ BccPage({
     const sg = this.data.suggest.filter((x) => x.id === e.currentTarget.dataset.id)[0];
     if (sg) this.ask(sg.text);
   },
-  renderToolPanel() {
-    const category = this.toolCategory;
-    const tools = category === 'all' ? TOOL_CATALOG : TOOL_CATALOG.filter((tool) => tool.category === category);
-    this.setData({
-      categories: TOOL_CATEGORIES.map((item) => ({ ...item, active: item.id === category })),
-      tools
-    });
+
+  /** Повторное нажатие в ту же секунду не даёт второй пары «вопрос — ответ». */
+  tapOnce(key: string): boolean {
+    const now = Date.now();
+    if (this.lastTap.key === key && now - this.lastTap.at < 800) return false;
+    this.lastTap = { key, at: now };
+    return true;
   },
-  onToolCategory(e: any) {
-    this.toolCategory = e.currentTarget.dataset.id;
-    this.renderToolPanel();
+
+  // Быстрый вопрос: стартовый, из «Все вопросы» или кнопка под ответом.
+  onQuick(e: any) {
+    const ds = e.currentTarget.dataset;
+    const id = ds.id as ActionId;
+    const period = (ds.period === 'prev' ? 'prev' : 'cur') as Period;
+    if (!id || !this.tapOnce('q:' + id + ':' + period + ':' + (ds.msg || ''))) return;
+    this.runQuick(id, period, String(ds.label || ''));
   },
-  onTool(e: any) {
-    const tool = TOOL_CATALOG.filter((item) => item.id === e.currentTarget.dataset.id)[0];
+  runQuick(id: ActionId, period: Period, label: string) {
+    const qid = this.push({ id: 0, me: true, text: label });
+    if (!this.data.asked) this.setData({ asked: true });
+    this.showAnswer(run(id, period, this.chatData()), qid);
+  },
+  showAnswer(a: Answer, qid: number) {
+    if (a.last) this.flow = { last: a.last, period: a.period };
+    const rows = a.rows;
+    const msg: Msg = {
+      id: 0,
+      me: false,
+      text: a.text,
+      rows,
+      rowsOpen: false,
+      rowsMore: rows && rows.length > 4 ? rows.length - 4 : 0,
+      report: a.report,
+      follow: a.follow.map((x, i) => ({ ...x, key: x.id + '-' + (x.period || '') + '-' + i }))
+    };
+    if (a.accounts) msg.accs = this.accountsVM();
+    if (a.options) msg.options = a.options.map((o) => ({ ...o, picked: false }));
+    if (a.deal) msg.deal = { ...a.deal, done: false, error: '', code: '' };
+    this.push(msg, qid);
+  },
+
+  // ── быстрые сервисы: билеты, BCC Mall, транзакции, кредит ──
+  onTile(e: any) {
+    const ds = e.currentTarget.dataset;
+    if (!this.tapOnce('tile:' + ds.id)) return;
+    this.runQuick(ds.id as ActionId, 'cur', String(ds.label || ''));
+  },
+  onOption(e: any) {
+    const ds = e.currentTarget.dataset;
+    const msgId = Number(ds.msg);
+    if (!this.tapOnce('opt:' + msgId + ':' + ds.opt)) return;
+    const opt = optionById(String(ds.opt), new Date());
+    if (!opt) return;
+    this.patch(msgId, (m) => ({ ...m, options: (m.options || []).map((o) => ({ ...o, picked: o.id === opt.id })) }));
+    const qid = this.push({ id: 0, me: true, text: opt.title + ' — ' + opt.priceText });
+    const deal = dealForOption(opt);
+    this.push({
+      id: 0,
+      me: false,
+      text: opt.kind === 'mall' ? 'Проверьте заказ. Оплата пройдёт только после подтверждения.' : 'Проверьте бронь. Деньги спишутся только после подтверждения.',
+      deal: { ...deal, done: false, error: '', code: '' }
+    }, qid);
+  },
+  onDealCta(e: any) {
+    const id = Number(e.currentTarget.dataset.msg);
+    const m = this.data.messages.filter((x) => x.id === id)[0];
+    if (!m || !m.deal || m.deal.done) return;
+    this.activeMsg = id;
+    this.pending = 'deal';
+    const d = m.deal;
+    const verb = d.kind === 'mall' ? 'Оформить заказ' : d.kind === 'loan' ? 'Внести' : 'Забронировать';
+    this.setData({ confirmOpen: true, confirmTitle: verb + ' за ' + d.amountText + '?', confirmText: d.lines.slice(0, 2).join(' · ') + '. Списание с основного счёта.' });
+  },
+  doDeal() {
+    const id = this.activeMsg;
+    this.setData({ confirmOpen: false });
+    const m = this.data.messages.filter((x) => x.id === id)[0];
+    if (!m || !m.deal || m.deal.done) return;
+    const deal = m.deal;
+    const p = personaById(store.personaId());
+    if (store.balance(p.id) < deal.amount) {
+      this.patch(id, (x) => ({ ...x, deal: x.deal ? { ...x.deal, error: 'Не хватает денег на основном счёте' } : undefined }));
+      return;
+    }
+    const now = new Date();
+    store.charge(p.id, { id: 'deal-' + now.getTime().toString(36), title: deal.merchant, subtitle: deal.title, amount: -deal.amount, icon: deal.icon, at: now.toISOString() });
+    if (deal.kind === 'loan') payLoan(p.id, deal.amount);
+    const code = bookingCode(deal.kind, now);
+    store.addHistory({ mode: p.mode, kind: 'agent', title: 'Чат · ' + deal.title, lines: deal.lines.slice(0, 2), amount: deal.amount });
+    this.patch(id, (x) => ({ ...x, deal: x.deal ? { ...x.deal, done: true, error: '', code } : undefined }));
+    snackbar.showSuccess(deal.kind === 'loan' ? 'Платёж внесён' : deal.kind === 'mall' ? 'Заказ оформлен' : 'Билет забронирован');
+    const d = this.chatData();
+    this.setData({ tiles: serviceTiles(d, store.lang()) });
+    const text = deal.kind === 'loan'
+      ? 'Готово: внесено ' + deal.amountText + '. На счёте осталось ' + plain(store.balance(p.id)) + '.'
+      : deal.kind === 'mall'
+        ? 'Заказ ' + code + ' оформлен на ' + deal.amountText + '. Доставку подтвердит BCC Mall.'
+        : 'Бронь ' + code + ' готова, ' + deal.amountText + ' списано. Бронь сохранена в истории решений.';
+    const follow: QuickVM[] = [{ id: 'ops', label: 'Мои транзакции', key: 'ops-done' }];
+    if (deal.kind === 'loan') follow.push({ id: 'loan', label: 'Остаток по кредиту', key: 'loan-done' });
+    this.push({ id: 0, me: false, text, follow });
+  },
+  onRowsToggle(e: any) {
+    const id = Number(e.currentTarget.dataset.msg);
+    this.patch(id, (m) => ({ ...m, rowsOpen: !m.rowsOpen }));
+  },
+
+  // ── лист «Все вопросы» ──
+  setSheetRef(ref: any) {
+    this.sheet = ref;
+  },
+  onAllOpen() {
+    if (this.sheet) this.sheet.open();
+  },
+  onSheetClose() {
+    if (this.sheet) this.sheet.close();
+  },
+  onSheetItem(e: any) {
+    const ds = e.currentTarget.dataset;
+    if (!this.tapOnce('s:' + ds.key)) return;
+    if (this.sheet) this.sheet.close();
+    if (ds.kind === 'quick') {
+      this.runQuick(ds.id as ActionId, (ds.period === 'prev' ? 'prev' : 'cur') as Period, String(ds.label || ''));
+      return;
+    }
+    if (ds.kind === 'more') {
+      this.onMoreItem(ds.id);
+      return;
+    }
+    this.onToolItem(ds.id, String(ds.label || ''));
+  },
+  onToolItem(id: string, label: string) {
+    const tool = TOOL_CATALOG.filter((item) => item.id === id)[0];
     if (!tool) return;
     if (tool.action === 'route') {
-      my.navigateTo({ url: tool.value || '/concierge/pages/home/index' });
+      if (tool.value) my.navigateTo({ url: tool.value });
+      else snackbar.showSuccess('Этот экран недоступен в демо');
       return;
     }
     if (tool.action === 'statement') {
@@ -315,6 +560,10 @@ BccPage({
     }
     if (tool.action === 'recap') {
       this.onRecap();
+      return;
+    }
+    if (tool.action === 'quick') {
+      this.runQuick(tool.value as ActionId, 'cur', label);
       return;
     }
     if (tool.action === 'insight') {
@@ -345,11 +594,27 @@ BccPage({
     const operations = store.feed(personaById(store.personaId()).id);
     const profile = profileFromOperations(operations);
     const top = profile.categories[0];
+    const share = top ? Math.round(top.share * 100) : 0;
+    const label = top ? top.label : 'Пока нет расходов';
     this.push({
       id: 0,
       me: false,
-      text: 'AI Recap 2026 · по локальной демо-ленте: ' + plainCount(operations.length) + ' операций, расходы ' + plain(profile.spendTotal) + ', поступления ' + plain(profile.incomeTotal) + '.' + (top ? ' Главная категория — «' + top.label + '», ' + plain(top.total) + ' (' + Math.round(top.share * 100) + '%).' : '') + ' Это синтетическая сводка, а не полная история года.',
-      tag: 'AI Recap · офлайн'
+      text: 'Собрал короткий обзор по вашим операциям. Вот что видно в демо-ленте и как распределились расходы:',
+      recap: {
+        period: 'Синтетическая лента · последние 90 дней',
+        operationCount: plainCount(profile.opsCount),
+        spendTotal: plain(profile.spendTotal),
+        incomeTotal: plain(profile.incomeTotal),
+        topLabel: label,
+        topTotal: plain(top ? top.total : 0),
+        topCount: plainCount(top ? top.count : 0),
+        topShare: share + '%',
+        barWidth: share,
+        insight: top
+          ? 'Больше всего ушло на «' + label + '»: ' + plain(top.total) + ' за ' + plainCount(top.count) + ' операций. Это ' + share + '% всех расходов в этой демо-ленте.'
+          : 'Добавьте операции или загрузите выписку — тогда появится разбор категорий и расходов.'
+      },
+      tag: 'AI Recap · расчёт на устройстве'
     });
   },
   async onImportStatement() {
@@ -386,13 +651,9 @@ BccPage({
       if (!isCancelled(error)) snackbar.showSuccess('Не удалось прочитать выписку. Выберите CSV или TSV файл.');
     }
   },
-  onMoreToggle() {
-    this.setData({ moreOpen: !this.data.moreOpen });
-  },
-  onMore(e: any) {
-    const m = MORE.filter((x) => x.id === e.currentTarget.dataset.id)[0];
+  onMoreItem(id: string) {
+    const m = MORE.filter((x) => x.id === id)[0];
     if (!m) return;
-    this.setData({ moreOpen: false });
     if (m.id === 'receipt') {
       my.navigateTo({ url: '/concierge/pages/receipt/index' });
       return;
@@ -421,98 +682,137 @@ BccPage({
   },
 
   // ── ответ ──
+  // Всё считается локально и сразу: искусственной задержки нет.
   ask(text: string) {
-    if (this.data.thinking) return;
-    this.push({ id: 0, me: true, text });
+    const qid = this.push({ id: 0, me: true, text });
     if (!this.data.asked) this.setData({ asked: true });
-    this.setData({ thinking: true, anchor: 'typing' });
-    this.later(() => {
-      // Любая ошибка в ответе не должна оставлять «…» навсегда.
-      this.answer(text).catch((e: any) => {
-        console.error('[chat] answer failed', e);
-        this.setData({ thinking: false });
-        this.push({ id: 0, me: false, text: 'Не получилось обработать запрос. Попробуйте сформулировать иначе.', tag: 'Ошибка' });
-      });
-    }, 650);
+    try {
+      this.answer(text, qid);
+    } catch (e) {
+      console.error('[chat] answer failed', e);
+      this.push({ id: 0, me: false, text: 'Не получилось обработать запрос. Попробуйте сформулировать иначе.', tag: 'Ошибка' }, qid);
+    }
   },
-  // Разговор о поездке: состав пакета меняет карточка на главной (там считается итог).
-  tripReply(text: string): Reply | null {
-    const t = this.trip;
-    if (!t) return null;
+  answer(text: string, qid: number) {
     const low = text.toLowerCase();
-    if (/покрыва|страховк.*что|что.*страхов/.test(low)) {
-      return { text: 'Медрасходы и экстренная помощь за границей, задержка рейса и багаж. Полис на всех пассажиров из билета. Условия — демо, не оферта.', tag: 'Поездка' + (t.city ? ' · ' + t.city : '') };
+    const activeTrip = this.data.messages.slice().reverse().filter((msg) => msg.trip && !msg.trip.done)[0];
+    let r: Reply | null = null;
+    if (activeTrip && /что покрыва|что.*страхов|покрыти/.test(low)) {
+      r = { text: 'Демо-страховка включает медицинские расходы и экстренную помощь за границей. Пакет рассчитан на ' + activeTrip.trip!.passengers + (activeTrip.trip!.passengers === 1 ? ' пассажира.' : ' пассажиров.') + ' Условия можно посмотреть в симуляторе; это не оформленный полис.', tag: 'Поездка · условия демо' };
+    } else if (activeTrip && /полис уже есть|оставь интернет|убери страхов|без страхов|сақтандыру керек емес/.test(low)) {
+      const updated = { ...activeTrip.trip!, items: activeTrip.trip!.items.map((item) => ({ ...item, selected: item.id === 'esim' })) };
+      updated.total = updated.items.filter((item) => item.selected).reduce((sum, item) => sum + item.price, 0);
+      updated.totalText = plain(updated.total);
+      r = { text: 'Понял — убрал страховку и оставил eSIM. Пересчитал пакет прямо в чате.', tag: 'Пакет обновлён', evidence: activeTrip.evidence, trip: updated };
+    } else if (activeTrip && /оформи|подключи|давай пакет|собери план/.test(low)) {
+      this.patch(activeTrip.id, (msg) => ({ ...msg, trip: msg.trip ? { ...msg.trip, done: true } : undefined }));
+      r = { text: 'Демо-план поездки сохранён в этой переписке на ' + activeTrip.trip!.totalText + '. Это предпросмотр: услуга не куплена и деньги не списаны.', tag: 'План поездки · демо' };
     }
-    if (/полис уже есть|оставь интернет|убери страхов|без страхов|сақтандыру керек емес/.test(low)) {
-      store.setHandoff({ kind: 'refine', text });
-      this.later(() => my.navigateBack(), 1200);
-      return { text: 'Понял: оставляю только связь. Возвращаю к карточке — итог пересчитается.', tag: 'Уточнение пакета' };
-    }
-    if (/оформ|подключ|давай/.test(low)) {
-      store.setHandoff({ kind: 'open' });
-      this.later(() => my.navigateBack(), 900);
-      return { text: 'Открываю карточку' + (t.total ? ' на ' + t.total : '') + ' — подтвердите на экране. Без подтверждения ничего не списывается.', tag: 'Поездка' };
-    }
-    return null;
-  },
-  async answer(text: string) {
-    let r: Reply = this.tripReply(text) || reply(text, this.ctx());
-    let backendOffer: ChatOfferDTO | undefined;
-    const unknown = r.tag === 'Правила на устройстве';
-    // Каждый вопрос проходит через /chat: так сервер отвечает по данным клиента,
-    // а на устройстве остаются подтверждаемые действия и безопасный fallback.
-    const history = this.data.messages.slice(-8).map((m) => ({
-      role: m.me ? 'user' as const : 'assistant' as const,
-      content: redact(m.text)
-    }));
-    const remote = backendOn() ? await chatRemote(history) : null;
-    const localHasAction = !!(r.move || r.plan || r.fraud || r.rule || r.card);
-    if (remote && remote.offer) {
-      backendOffer = remote.offer;
-      r = { text: remote.text, tag: remote.tag || 'Предложение от бэкенда' };
-    } else if (remote && !localHasAction) {
-      r = { ...r, text: remote.text, tag: 'Бэкенд · ' + remote.source };
-    } else if (unknown && store.live()) {
-      try {
-        const ans = await withTimeout(
-          ai.ask([
-            { role: 'system', content: 'Ты финансовый ассистент банка BCC. Отвечай кратко, по-русски или по-казахски. Не обещай условий продуктов и не проводи операций.' },
-            { role: 'user', content: redact(text) }
-          ]),
-          6000
-        );
-        if (ans && ans.content) r = { text: ans.content, tag: 'Ответ модели' };
-      } catch (e) {
-        r = { ...r, tag: 'Модель недоступна — правила на устройстве' };
+    if (!r) {
+      // Деньги профиля: доходы, расходы, зарплата, остаток — по стабильным действиям.
+      const d = this.chatData();
+      const intent = interpret(text, this.flow, d);
+      if (intent.kind === 'run') {
+        this.showAnswer(run(intent.id, intent.period, d), qid);
+        return;
+      }
+      if (intent.kind === 'clarify') {
+        this.showAnswer(intent.answer, qid);
+        return;
+      }
+      r = reply(text, this.ctx());
+      if (r.unknown) {
+        this.showAnswer(fallback(d, store.lang()), qid);
+        return;
       }
     }
-    this.setData({ thinking: false });
-    if (r.rule) {
-      store.addRule(r.rule);
-      addRuleRemote(r.rule);
-    }
+    if (r.rule) store.addRule(r.rule);
     if (r.fraud) {
-      // S-05: удержание сработало само — открываем проверку без кнопки.
-      // Риск-сервис бэкенда перепроверяет; не ответил — решение телефона.
-      const fc = (backendOn() && (await fraudRemote(r.fraud))) || r.fraud;
-      store.setFraud(fc);
+      // Антифрод работает локально; сценарий остановлен и требует отдельной проверки.
+      store.setFraud(r.fraud);
       this.later(() => my.navigateTo({ url: '/concierge/pages/guard/index' }), 1300);
     }
-    const msg: Msg = { id: 0, me: false, text: r.text, tag: r.tag, card: r.card, offer: backendOffer };
+    const msg: Msg = { id: 0, me: false, text: r.text, tag: r.tag, card: r.card, evidence: r.evidence };
+    if (r.trip) {
+      const total = r.trip.items.filter((item) => item.selected).reduce((sum, item) => sum + item.price, 0);
+      msg.trip = { ...r.trip, total, totalText: plain(total), done: false };
+    }
     if (r.move) {
       msg.move = r.move;
       msg.mv = this.moveVM(r.move);
     }
     if (r.accounts) msg.accs = this.accountsVM();
     if (r.plan) {
-      const steps: StepVM[] = r.plan.steps.map((s) => ({ ...s, amountText: s.amount ? plain(s.amount) : '—', state: 'wait', picked: '' }));
+      const steps: StepVM[] = r.plan.steps.map((step) => ({ ...step, amountText: step.amount ? plain(step.amount) : '—', state: 'wait', picked: '' }));
       msg.steps = steps;
       msg.total = r.plan.total;
       msg.totalText = plain(r.plan.total);
       msg.blocked = this.blockedOf(steps);
       msg.executed = false;
     }
-    this.push(msg);
+    this.push(msg, qid);
+  },
+  onTripToggle(e: any) {
+    const id = Number(e.currentTarget.dataset.msg);
+    const itemId = e.currentTarget.dataset.item;
+    this.patch(id, (msg) => {
+      if (!msg.trip || msg.trip.done) return msg;
+      const items = msg.trip.items.map((item) => item.id === itemId ? { ...item, selected: !item.selected } : item);
+      const total = items.filter((item) => item.selected).reduce((sum, item) => sum + item.price, 0);
+      return { ...msg, trip: { ...msg.trip, items, total, totalText: plain(total) } };
+    });
+  },
+
+  onTripPrepare(e: any) {
+    const id = Number(e.currentTarget.dataset.msg);
+    const msg = this.data.messages.filter((item) => item.id === id)[0];
+    if (!msg || !msg.trip || msg.trip.done) return;
+    const trip = msg.trip;
+    this.patch(id, (item) => ({ ...item, trip: item.trip ? { ...item.trip, done: true } : undefined }));
+    const selectedItems = trip.items.filter((item) => item.selected);
+    const selected = selectedItems.map((item) => item.title).join(' · ');
+    const persona = personaById(store.personaId());
+    const ticketCount = Math.max(1, trip.passengers);
+    const tickets: TicketVM[] = [];
+    for (let i = 0; i < ticketCount; i++) {
+      tickets.push({
+        passenger: i === 0 ? persona.name : 'Пассажир ' + (i + 1),
+        flight: 'KC 915',
+        route: trip.route.split(' · ')[0],
+        origin: trip.route.split(' · ')[0].split(' → ')[0],
+        destination: trip.route.split(' · ')[0].split(' → ')[1] || trip.city,
+        city: trip.city,
+        date: '15 мая · демо',
+        departure: '06:20',
+        arrival: '10:10',
+        seat: (22 + i) + String.fromCharCode(65 + (i % 3)),
+        code: 'DEMO-' + trip.city.toUpperCase().slice(0, 3) + '-00' + (i + 1)
+      });
+    }
+    this.push({
+      id: 0,
+      me: false,
+      text: selectedItems.length
+        ? 'Готово! План поездки в ' + trip.city + ' собран. Ниже можно открыть моковые билеты и проверить маршрут.'
+        : 'План поездки в ' + trip.city + ' собран без дополнительных услуг. Ниже — моковые билеты для просмотра.',
+      tripDone: {
+        city: trip.city,
+        route: trip.route,
+        totalText: trip.totalText,
+        services: selected || 'Без дополнительных услуг',
+        ticketCount,
+        ticketsOpen: false,
+        tickets
+      },
+      tag: 'Демо · покупки и списания не выполняются'
+    });
+  },
+
+  onTicketToggle(e: any) {
+    const id = Number(e.currentTarget.dataset.msg);
+    this.patch(id, (msg) => msg.tripDone
+      ? { ...msg, tripDone: { ...msg.tripDone, ticketsOpen: !msg.tripDone.ticketsOpen } }
+      : msg);
   },
 
   accountsVM() {
@@ -546,10 +846,9 @@ BccPage({
     const p = personaById(store.personaId());
     const vm = this.moveVM(mv);
     this.setData({ confirmOpen: false });
-    // С бэкендом деньги двигает он (preview → confirm); не ответил — на телефоне.
-    const remote = store.remote(p.id) ? await moveRemote(p.id, mv) : null;
-    const ok = remote ? remote.ok : store.move(p.id, mv);
-    const err = remote && !remote.ok ? remote.error || 'Перевод не прошёл' : 'Не хватает денег на счёте';
+    // Локальная демо-операция: баланс меняется только после подтверждения в чате.
+    const ok = store.move(p.id, mv);
+    const err = 'Не хватает денег на счёте';
     this.patch(id, (x) => ({ ...x, mv: { ...(x.mv || vm), done: ok, error: ok ? '' : err } }));
     if (ok) {
       store.addHistory({ mode: 'b2c', kind: 'agent', title: 'Между своими счетами', lines: [vm.fromName + ' → ' + vm.toName], amount: mv.amount });
@@ -609,6 +908,10 @@ BccPage({
     this.setData({ confirmOpen: false });
   },
   onYes() {
+    if (this.pending === 'deal') {
+      this.doDeal();
+      return;
+    }
     if (this.pending === 'move') {
       this.doMove();
       return;

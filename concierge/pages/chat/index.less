@@ -11,18 +11,16 @@
   background: var(--b-color-object-bg-neutral-weak-0);
 }
 .chat.cx--dark { background: var(--b-color-gray-800); }
-.chat__categories { width: 100%; flex-shrink: 0; white-space: nowrap; padding: 4px 0 2px; }
-.chat__categories-row { display: flex; gap: 7px; padding: 0 12px; }
-.chat__category { display: flex; align-items: center; justify-content: center; height: 32px; flex-shrink: 0; padding: 0 12px; border-radius: 999px; border: 1px solid var(--cx-line); background: var(--b-color-object-bg-neutral-weak-0); }
-.chat__category text { font-size: 11px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
-.chat__category--active { border-color: var(--b-color-object-bg-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
-.chat__category--active text { color: var(--b-color-text-brand-strong-500); }
-.chat__tools { width: 100%; flex-shrink: 0; white-space: nowrap; padding: 4px 0 8px; }
-.chat__tools-row { display: flex; gap: 8px; padding: 0 12px; }
-.chat__tool { display: flex; align-items: center; gap: 7px; height: 40px; flex-shrink: 0; padding: 0 13px; border-radius: 15px; border: 1px solid var(--cx-line); background: var(--b-color-object-bg-neutral-weak-0); color: var(--b-color-text-neutral-strong-900); }
-.chat__tool:active { transform: scale(0.97); }
-.chat__tool icon { color: var(--b-color-text-brand-strong-500); }
-.chat__tool text { font-size: 13px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
+// шапка: «Демоданные» один раз, профиль и вход во «Все вопросы»
+.chat__head { display: flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 6px 16px 8px; border-bottom: 1px solid var(--b-color-object-bg-neutral-weak-100); }
+.chat__demo { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; color: var(--b-color-yellow-700); background: var(--b-color-object-bg-warning-weak-100); }
+.chat__profile { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 700; color: var(--b-color-gray-500); }
+.chat__all { display: flex; align-items: center; gap: 5px; flex-shrink: 0; height: 30px; padding: 0 11px; border-radius: 999px; font-size: 12px; font-weight: 800; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.chat__all:active { transform: scale(0.96); }
+.chat.cx--dark .chat__head { border-color: var(--b-color-gray-700); }
+.chat.cx--dark .chat__demo { color: var(--b-color-yellow-300); background: var(--b-color-gray-700); }
+.chat.cx--dark .chat__profile { color: var(--b-color-gray-300); }
+.chat.cx--dark .chat__all { color: var(--b-color-emerald-300); background: var(--b-color-emerald-950); }
 
 // ── переписка ──
 .chat__list { flex: 1; min-height: 0; }
@@ -38,7 +36,7 @@
 }
 .msg--ai {
   align-self: flex-start;
-  border: 1px solid var(--cx-line);
+  border: 1px solid var(--b-color-object-bg-neutral-weak-200);
   padding: 14px 16px;
   border-radius: 20px;
   background: var(--b-color-object-bg-neutral-weak-0);
@@ -52,8 +50,22 @@
   transform-origin: right bottom;
 }
 .msg__text { font-size: 15px; line-height: 21px; color: var(--b-color-text-neutral-strong-900); word-break: break-word; white-space: pre-wrap; }
+.chat__evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 11px;
+  padding: 11px 12px;
+  border: 1px solid var(--b-color-object-bg-brand-weak-200);
+  border-radius: 14px;
+  background: var(--b-color-object-bg-brand-weak-50);
+}
+.chat__evidence-head { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
+.chat__evidence-spark { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 8px; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.chat__evidence-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 17px; color: var(--b-color-text-neutral-strong-700); }
+.chat__evidence-dot { width: 6px; height: 6px; flex: 0 0 6px; margin-top: 5px; border-radius: 50%; background: var(--b-color-object-bg-brand-strong-500); }
 .msg__who { gap: 8px; }
-.msg__who-text { font-size: 13px; font-weight: 800; color: var(--cx-ai-text); }
+.msg__who-text { font-size: 13px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
 // подсказки под вступлением
 .sugg { gap: 8px; margin-top: 2px; }
 .sugg__item {
@@ -65,12 +77,12 @@
   padding: 10px 14px;
   box-sizing: border-box;
   border-radius: 14px;
-  background: var(--cx-raise);
+  background: var(--b-color-object-bg-neutral-weak-50);
   animation: cx-rise 0.3s ease both;
 }
 .sugg__item:active { transform: scale(0.98); }
 .sugg__text { font-size: 14px; font-weight: 700; line-height: 19px; color: var(--b-color-text-neutral-strong-900); }
-.sugg__go { font-size: 18px; font-weight: 800; color: var(--cx-ai-text); }
+.sugg__go { font-size: 18px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
 .msg--me .msg__text { color: var(--b-color-text-ultimate-white); }
 .msg__tag {
   align-self: flex-start;
@@ -78,7 +90,7 @@
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
-  color: var(--cx-text-2);
+  color: var(--b-color-gray-500);
   background: var(--b-color-object-bg-neutral-weak-100);
 }
 .msg--typing { padding: 14px 18px; }
@@ -108,7 +120,7 @@
   color: var(--b-color-text-brand-strong-500);
   background: var(--b-color-object-bg-brand-weak-100);
 }
-.pcard__text { font-size: 13px; line-height: 18px; color: var(--cx-text-2); }
+.pcard__text { font-size: 13px; line-height: 18px; color: var(--b-color-gray-500); }
 .pcard__gain { font-size: 14px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
 .pcard__cta {
   display: flex;
@@ -123,7 +135,7 @@
 .pcard__cta:active { transform: scale(0.97); }
 .pcard__cta--off { opacity: 0.45; }
 .pcard__cta-text { font-size: 15px; font-weight: 800; color: var(--b-color-text-ultimate-white); }
-.pcard__note { font-size: 10px; text-align: center; color: var(--cx-text-2); }
+.pcard__note { font-size: 10px; text-align: center; color: var(--b-color-gray-500); }
 .pcard--backend-offer { border-color: var(--b-color-object-bg-brand-strong-500); }
 .offer__headline { font-size: 12px; font-weight: 700; color: var(--b-color-text-brand-strong-500); }
 .offer__rate { font-size: 14px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
@@ -156,7 +168,7 @@
 .pstep--done .pstep__glyph { color: var(--b-color-text-ultimate-white); animation: cx-pop 0.25s ease both; }
 .pstep__body { gap: 2px; }
 .pstep__title { font-size: 14px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
-.pstep__detail { font-size: 12px; line-height: 16px; color: var(--cx-text-2); }
+.pstep__detail { font-size: 12px; line-height: 16px; color: var(--b-color-gray-500); }
 .pstep__rule { font-size: 11px; font-weight: 700; color: var(--b-color-text-brand-strong-500); }
 .pstep__choose { margin-top: 6px; }
 .pstep__sum { font-size: 14px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); font-variant-numeric: tabular-nums; }
@@ -178,7 +190,7 @@
   border-radius: 12px;
   color: var(--b-color-text-neutral-strong-900);
   background: var(--b-color-object-bg-neutral-weak-0);
-  border: 1px solid var(--cx-line);
+  border: 1px solid var(--b-color-object-bg-neutral-weak-200);
   animation: cx-rise 0.2s ease both;
 }
 .more__text { font-size: 13px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
@@ -193,7 +205,7 @@
   padding: 6px;
   border-radius: 20px;
   background: var(--b-color-object-bg-neutral-weak-0);
-  border: 1px solid var(--cx-line);
+  border: 1px solid var(--b-color-object-bg-neutral-weak-200);
 }
 .bar__field { min-width: 0; }
 .bar__plus, .bar__mic {
@@ -204,11 +216,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--cx-text-2);
+  color: var(--b-color-gray-500);
   transition: transform 0.15s ease, background 0.2s ease;
 }
 .bar__plus:active, .bar__mic:active { transform: scale(0.9); }
-.bar__plus--on { color: var(--b-color-text-neutral-strong-900); background: var(--cx-raise); transform: rotate(45deg); }
+.bar__plus--on { color: var(--b-color-text-neutral-strong-900); background: var(--b-color-object-bg-neutral-weak-50); transform: rotate(45deg); }
 .bar__mic--on { color: var(--b-color-coral-500); background: var(--b-color-object-bg-accent-weak-100); }
 .bar__send {
   flex-shrink: 0;
@@ -218,8 +230,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--cx-text-3);
-  background: var(--cx-raise);
+  color: var(--b-color-gray-500);
+  background: var(--b-color-object-bg-neutral-weak-50);
   transition: transform 0.15s ease, background 0.2s ease;
 }
 .bar__send:active { transform: scale(0.9); }
@@ -228,9 +240,9 @@
 // ── перевод между счетами ──
 .mv { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px; background: var(--b-color-object-bg-brand-weak-50); border: 1.5px solid var(--b-color-object-bg-brand-weak-200); animation: cx-rise 0.4s ease 0.12s both; }
 .mv__row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--b-color-object-bg-neutral-weak-0); }
-.mv__label { width: 48px; font-size: 11px; font-weight: 700; color: var(--cx-text-2); }
+.mv__label { width: 48px; font-size: 11px; font-weight: 700; color: var(--b-color-gray-500); }
 .mv__name { flex: 1; font-size: 14px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
-.mv__after { font-size: 12px; font-weight: 700; color: var(--cx-text-2); font-variant-numeric: tabular-nums; }
+.mv__after { font-size: 12px; font-weight: 700; color: var(--b-color-gray-500); font-variant-numeric: tabular-nums; }
 .mv__after--plus { color: var(--b-color-text-success-strong-500); }
 .mv__arrow { display: flex; justify-content: center; }
 .mv__arrow-text { font-size: 15px; font-weight: 800; color: var(--b-color-text-brand-strong-500); animation: mv-drop 1.2s ease-in-out 0.4s 2; }
@@ -252,5 +264,265 @@
 .acc__last { font-size: 9px; font-weight: 700; color: var(--b-color-text-ultimate-white); }
 .acc__body { gap: 0; }
 .acc__name { font-size: 13px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
-.acc__kind { font-size: 11px; color: var(--cx-text-2); }
+.acc__kind { font-size: 11px; color: var(--b-color-gray-500); }
 .acc__sum { font-size: 14px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); font-variant-numeric: tabular-nums; }
+
+// Интерактивный AI-момент поездки: локальный демо-пакет, без перехода на главную.
+.trip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+  padding: 13px;
+  border: 1.5px solid var(--b-color-object-bg-brand-weak-200);
+  border-radius: 18px;
+  background: var(--b-color-object-bg-brand-weak-50);
+  animation: cx-rise 0.38s ease both;
+}
+.trip-card__head { display: flex; align-items: center; gap: 9px; }
+.trip-card__mark { width: 34px; height: 34px; flex: 0 0 34px; display: flex; align-items: center; justify-content: center; border-radius: 12px; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.trip-card__eyebrow { font-size: 10px; font-weight: 800; letter-spacing: 0.4px; color: var(--b-color-text-brand-strong-500); }
+.trip-card__route { margin-top: 2px; font-size: 14px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.trip-card__badge { flex-shrink: 0; padding: 5px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.trip-card__source { display: flex; align-items: center; gap: 6px; padding: 8px 9px; border-radius: 11px; color: var(--b-color-text-neutral-strong-700); background: var(--b-color-object-bg-neutral-weak-100); font-size: 10px; line-height: 14px; }
+.trip-card__section { margin-top: 2px; font-size: 12px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.trip-service { display: flex; align-items: center; gap: 9px; padding: 10px; border: 1px solid var(--b-color-object-bg-neutral-weak-200); border-radius: 13px; background: var(--b-color-object-bg-neutral-weak-0); transition: border-color 0.18s ease, background 0.18s ease, transform 0.15s ease; }
+.trip-service:active { transform: scale(0.98); }
+.trip-service--selected { border-color: var(--b-color-object-bg-brand-strong-500); background: var(--b-color-object-bg-brand-weak-50); }
+.trip-service__check { width: 23px; height: 23px; flex: 0 0 23px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--b-color-object-bg-neutral-weak-300); border-radius: 8px; color: var(--b-color-text-neutral-strong-700); font-size: 15px; font-weight: 800; }
+.trip-service--selected .trip-service__check { border-color: var(--b-color-object-bg-brand-strong-500); color: var(--b-color-text-ultimate-white); background: var(--b-color-object-bg-brand-strong-500); }
+.trip-service__title { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
+.trip-service__note { margin-top: 2px; font-size: 10px; line-height: 14px; color: var(--b-color-gray-500); }
+.trip-service__price { flex-shrink: 0; font-size: 12px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.trip-card__total { display: flex; align-items: center; justify-content: space-between; padding: 10px 2px 2px; border-top: 1px solid var(--b-color-object-bg-brand-weak-200); font-size: 12px; color: var(--b-color-text-neutral-strong-700); }
+.trip-card__total text:last-child { font-size: 16px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
+.trip-card__cta { display: flex; align-items: center; justify-content: space-between; padding: 13px 15px; border-radius: 14px; color: var(--b-color-text-ultimate-white); background: var(--b-color-object-bg-brand-strong-500); font-size: 14px; font-weight: 800; }
+.trip-card__cta:active { opacity: 0.85; transform: scale(0.98); }
+.trip-card__done { padding: 12px; border-radius: 13px; color: var(--b-color-text-success-strong-500); background: var(--b-color-object-bg-brand-weak-100); font-size: 13px; font-weight: 800; text-align: center; }
+.trip-card__note { font-size: 10px; color: var(--b-color-gray-500); text-align: center; }
+.chat.cx--dark .trip-card { border-color: var(--b-color-emerald-700); background: var(--b-color-gray-800); }
+.chat.cx--dark .trip-card__route, .chat.cx--dark .trip-card__section, .chat.cx--dark .trip-service__title, .chat.cx--dark .trip-service__price { color: var(--b-color-white-solid); }
+.chat.cx--dark .trip-service { border-color: var(--b-color-gray-700); background: var(--b-color-gray-800); }
+.chat.cx--dark .trip-service--selected { border-color: var(--b-color-emerald-500); background: var(--b-color-emerald-950); }
+.chat.cx--dark .trip-card__source { color: var(--b-color-gray-200); background: var(--b-color-gray-700); }
+
+// Завершение поездки и билеты — яркая, но явно демо-карточка.
+.trip-result {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+  padding: 14px;
+  overflow: hidden;
+  border: 1.5px solid var(--b-color-object-bg-brand-weak-200);
+  border-radius: 20px;
+  background: var(--b-color-object-bg-brand-weak-50);
+  animation: trip-reveal 0.48s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.trip-result__head { display: flex; align-items: center; gap: 9px; }
+.trip-result__check { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; color: var(--b-color-text-ultimate-white); background: var(--b-color-object-bg-brand-strong-500); animation: recap-pop 0.55s cubic-bezier(0.2, 1.3, 0.3, 1) both; }
+.trip-result__check text { font-size: 18px; font-weight: 800; }
+.trip-result__kicker { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; color: var(--b-color-text-brand-strong-500); }
+.trip-result__title { margin-top: 2px; font-size: 15px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.trip-result__total { flex-shrink: 0; font-size: 13px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
+.trip-result__route { padding: 10px 11px; border-radius: 12px; background: var(--b-color-object-bg-neutral-weak-0); font-size: 13px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.trip-result__services { font-size: 12px; line-height: 17px; color: var(--b-color-text-neutral-strong-700); }
+.trip-result__cta { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 13px; color: var(--b-color-text-ultimate-white); background: var(--b-color-object-bg-brand-strong-500); font-size: 13px; font-weight: 800; }
+.trip-result__cta:active { transform: scale(0.98); opacity: 0.9; }
+.trip-result__arrow { margin-left: auto; font-size: 18px; }
+.trip-result__note { font-size: 10px; line-height: 14px; text-align: center; color: var(--b-color-gray-500); }
+.ticket-list { display: flex; flex-direction: column; gap: 9px; animation: trip-reveal 0.34s ease both; }
+.ticket { display: flex; flex-direction: column; gap: 11px; padding: 12px; border: 1px solid var(--b-color-object-bg-brand-weak-200); border-radius: 16px; background: var(--b-color-object-bg-neutral-weak-0); animation: ticket-in 0.42s ease both; }
+.ticket:nth-child(2) { animation-delay: 90ms; }
+.ticket__top { display: flex; align-items: center; gap: 8px; }
+.ticket__brand { display: flex; align-items: center; justify-content: center; width: 29px; height: 29px; flex: 0 0 29px; border-radius: 9px; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.ticket__airline { font-size: 12px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.ticket__label { margin-top: 2px; font-size: 8px; font-weight: 800; letter-spacing: 0.45px; color: var(--b-color-text-brand-strong-500); }
+.ticket__code { flex-shrink: 0; font-size: 9px; font-weight: 800; color: var(--b-color-text-neutral-strong-600); }
+.ticket__route { display: flex; align-items: center; gap: 5px; padding: 8px 2px; }
+.ticket__airport { font-size: 17px; line-height: 20px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.ticket__time { margin-top: 2px; font-size: 11px; color: var(--b-color-text-neutral-strong-700); }
+.ticket__path { display: flex; align-items: center; flex: 1; min-width: 20px; color: var(--b-color-text-brand-strong-500); }
+.ticket__dot { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: var(--b-color-object-bg-brand-strong-500); }
+.ticket__line { flex: 1; height: 1px; border-top: 1px dashed var(--b-color-object-bg-brand-weak-200); }
+.ticket__destination { align-items: flex-end; }
+.ticket__details { display: flex; justify-content: space-between; gap: 5px; padding-top: 9px; border-top: 1px dashed var(--b-color-object-bg-neutral-weak-200); font-size: 10px; font-weight: 700; color: var(--b-color-text-neutral-strong-700); }
+.ticket__notice { padding: 6px 8px; border-radius: 8px; background: var(--b-color-object-bg-warning-weak-100); font-size: 9px; line-height: 12px; color: var(--b-color-text-neutral-strong-700); text-align: center; }
+.chat.cx--dark .trip-result { border-color: var(--b-color-emerald-700); background: var(--b-color-gray-800); }
+.chat.cx--dark .trip-result__title, .chat.cx--dark .trip-result__route, .chat.cx--dark .ticket__airline, .chat.cx--dark .ticket__airport { color: var(--b-color-white-solid); }
+.chat.cx--dark .trip-result__services, .chat.cx--dark .ticket__time, .chat.cx--dark .ticket__details { color: var(--b-color-gray-300); }
+.chat.cx--dark .trip-result__route, .chat.cx--dark .ticket { background: var(--b-color-gray-900); }
+.chat.cx--dark .ticket { border-color: var(--b-color-gray-700); }
+.chat.cx--dark .ticket__details { border-color: var(--b-color-gray-700); }
+.chat.cx--dark .ticket__notice { background: var(--b-color-gray-700); color: var(--b-color-gray-200); }
+
+// Recap в ответе чата: цифры и категория появляются по очереди.
+.recap-card { display: flex; flex-direction: column; gap: 11px; margin-top: 2px; padding: 14px; border: 1.5px solid var(--b-color-object-bg-brand-weak-200); border-radius: 20px; background: var(--b-color-object-bg-brand-weak-50); animation: trip-reveal 0.45s ease both; }
+.recap-card__head { display: flex; align-items: center; gap: 8px; }
+.recap-card__icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; border-radius: 11px; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.recap-card__eyebrow { font-size: 10px; font-weight: 800; letter-spacing: 0.55px; color: var(--b-color-text-brand-strong-500); }
+.recap-card__period { margin-top: 2px; font-size: 10px; color: var(--b-color-gray-500); }
+.recap-card__spark { color: var(--b-color-text-brand-strong-500); font-size: 20px; animation: recap-pop 0.6s ease both; }
+.recap-card__title { font-size: 18px; line-height: 23px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.recap-card__stats { display: flex; gap: 7px; }
+.recap-stat { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; padding: 10px 8px; border: 1px solid var(--b-color-object-bg-neutral-weak-200); border-radius: 13px; background: var(--b-color-object-bg-neutral-weak-0); }
+.recap-stat__value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 17px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.recap-stat__label { font-size: 10px; color: var(--b-color-gray-500); }
+.recap-card__category { display: flex; flex-direction: column; gap: 7px; padding: 11px; border-radius: 14px; background: var(--b-color-object-bg-neutral-weak-0); }
+.recap-card__category-title { font-size: 10px; color: var(--b-color-gray-500); }
+.recap-card__share { font-size: 11px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
+.recap-card__category-name { font-size: 13px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.recap-card__category-total { font-size: 12px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.recap-card__track { height: 7px; overflow: hidden; border-radius: 99px; background: var(--b-color-object-bg-neutral-weak-200); }
+.recap-card__fill { height: 100%; border-radius: inherit; background: var(--b-color-object-bg-brand-strong-500); transform-origin: left center; animation: recap-grow 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) 0.32s both; }
+.recap-card__category-foot { font-size: 10px; color: var(--b-color-gray-500); }
+.recap-card__insight { display: flex; align-items: flex-start; gap: 8px; padding: 10px; border: 1px solid var(--b-color-object-bg-brand-weak-200); border-radius: 13px; background: var(--b-color-object-bg-brand-weak-100); font-size: 11px; line-height: 16px; color: var(--b-color-text-neutral-strong-700); }
+.recap-card__insight-icon { flex: 0 0 auto; color: var(--b-color-text-brand-strong-500); }
+.recap-card__note { font-size: 9px; line-height: 13px; text-align: center; color: var(--b-color-gray-500); }
+.recap-in { animation: recap-in 0.42s ease both; }
+.chat.cx--dark .recap-card { border-color: var(--b-color-emerald-700); background: var(--b-color-gray-800); }
+.chat.cx--dark .recap-card__title, .chat.cx--dark .recap-stat__value, .chat.cx--dark .recap-card__category-name, .chat.cx--dark .recap-card__category-total { color: var(--b-color-white-solid); }
+.chat.cx--dark .recap-stat, .chat.cx--dark .recap-card__category { border-color: var(--b-color-gray-700); background: var(--b-color-gray-900); }
+.chat.cx--dark .recap-card__insight { border-color: var(--b-color-emerald-700); background: var(--b-color-emerald-950); color: var(--b-color-gray-100); }
+@keyframes trip-reveal { from { opacity: 0; transform: translateY(12px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes ticket-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes recap-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+// AI-CFO: отчёт как полноценная карточка в переписке.
+.cfo-report { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; padding: 13px; border: 1px solid var(--b-color-object-bg-neutral-weak-200); border-radius: 19px; background: var(--b-color-object-bg-neutral-weak-50); animation: trip-reveal 0.45s ease both; }
+.cfo-report__head { display: flex; align-items: center; gap: 9px; }
+.cfo-report__avatar { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; color: var(--b-color-text-ultimate-white); background: var(--b-color-object-bg-brand-strong-500); font-size: 12px; font-weight: 800; animation: recap-pop 0.55s cubic-bezier(0.2, 1.3, 0.3, 1) both; }
+.cfo-report__title { font-size: 15px; line-height: 19px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.cfo-report__status { margin-top: 2px; font-size: 10px; color: var(--b-color-text-brand-strong-500); }
+.cfo-report__period { flex-shrink: 0; font-size: 9px; color: var(--b-color-gray-500); }
+.cfo-report__heading { font-size: 15px; line-height: 20px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.cfo-report__stats { display: flex; gap: 6px; }
+.cfo-stat { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0; padding: 9px 8px; border-radius: 13px; background: var(--b-color-object-bg-neutral-weak-0); animation: recap-in 0.4s ease both; }
+.cfo-stat:nth-child(2) { animation-delay: 80ms; }
+.cfo-stat:nth-child(3) { animation-delay: 160ms; }
+.cfo-stat__label { font-size: 10px; color: var(--b-color-gray-500); }
+.cfo-stat__value { overflow-wrap: anywhere; font-size: 13px; line-height: 16px; font-weight: 800; }
+.cfo-stat__value--spend { color: var(--b-color-text-error-strong-500); }
+.cfo-stat__value--income { color: var(--b-color-text-success-strong-500); }
+.cfo-stat__value--change { color: var(--b-color-yellow-700); }
+.cfo-report__categories { display: flex; flex-direction: column; gap: 9px; }
+.cfo-category { animation: recap-in 0.38s ease both; }
+.cfo-category__top { align-items: center; gap: 5px; margin-bottom: 5px; }
+.cfo-category__name { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; color: var(--b-color-text-neutral-strong-900); }
+.cfo-category__icon { font-size: 11px; }
+.cfo-category__amount { flex-shrink: 0; font-size: 10px; color: var(--b-color-gray-500); }
+.cfo-category__track { height: 7px; overflow: hidden; border-radius: 999px; background: var(--b-color-object-bg-neutral-weak-200); }
+.cfo-category__fill { height: 100%; border-radius: inherit; transform-origin: left center; animation: recap-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.cfo-category__fill--blue { background: var(--b-color-blue-500); }
+.cfo-category__fill--green { background: var(--b-color-emerald-400); }
+.cfo-category__fill--yellow { background: var(--b-color-yellow-500); }
+.cfo-category__fill--coral { background: var(--b-color-coral-500); }
+.cfo-category__fill--purple { background: var(--b-color-purple-500); }
+.cfo-report__insights { display: flex; flex-direction: column; gap: 6px; padding-top: 2px; font-size: 11px; line-height: 16px; color: var(--b-color-text-neutral-strong-700); }
+.cfo-report__actions { display: flex; gap: 6px; overflow-x: auto; white-space: nowrap; }
+.cfo-action { flex: 0 0 auto; padding: 7px 10px; border: 1px solid var(--b-color-object-bg-neutral-weak-200); border-radius: 999px; background: var(--b-color-object-bg-neutral-weak-0); font-size: 10px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
+.cfo-action:active { transform: scale(0.97); }
+.cfo-report__note { font-size: 9px; line-height: 12px; text-align: center; color: var(--b-color-gray-500); }
+.chat.cx--dark .cfo-report { border-color: var(--b-color-gray-700); background: var(--b-color-gray-900); }
+.chat.cx--dark .cfo-report__title, .chat.cx--dark .cfo-report__heading, .chat.cx--dark .cfo-category__name, .chat.cx--dark .cfo-action { color: var(--b-color-white-solid); }
+.chat.cx--dark .cfo-stat, .chat.cx--dark .cfo-action { background: var(--b-color-gray-900); }
+.chat.cx--dark .cfo-category__track { background: var(--b-color-gray-950); }
+.chat.cx--dark .cfo-report__insights { color: var(--b-color-gray-200); }
+
+
+// «Все вопросы» под стартовыми вопросами
+.sugg__all { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 8px 14px; box-sizing: border-box; border-radius: 14px; border: 1px dashed var(--b-color-object-bg-neutral-weak-200); font-size: 13px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
+.sugg__all:active { transform: scale(0.98); }
+.chat.cx--dark .sugg__all { border-color: var(--b-color-gray-600); color: var(--b-color-emerald-300); }
+
+// операции периода: 4 строки, остальное под «Подробнее»
+.ops { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--b-color-object-bg-neutral-weak-50); }
+.ops__row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--b-color-object-bg-neutral-weak-100); animation: cx-rise 0.25s ease both; }
+.ops__body { min-width: 0; }
+.ops__title { font-size: 13px; font-weight: 700; line-height: 17px; color: var(--b-color-text-neutral-strong-900); }
+.ops__sub { margin-top: 1px; font-size: 11px; line-height: 15px; color: var(--b-color-gray-500); }
+.ops__sum { flex-shrink: 0; font-size: 13px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.ops__sum--plus { color: var(--b-color-text-success-strong-500); }
+.ops__more { padding: 10px 12px; font-size: 13px; font-weight: 800; text-align: center; color: var(--b-color-text-brand-strong-500); }
+.ops__more:active { opacity: 0.7; }
+.chat.cx--dark .ops { background: var(--b-color-gray-900); }
+.chat.cx--dark .ops__row { border-color: var(--b-color-gray-700); }
+.chat.cx--dark .ops__title, .chat.cx--dark .ops__sum { color: var(--b-color-white-solid); }
+.chat.cx--dark .ops__sum--plus { color: var(--b-color-emerald-300); }
+.chat.cx--dark .ops__sub { color: var(--b-color-gray-300); }
+.chat.cx--dark .ops__more { color: var(--b-color-emerald-300); }
+
+// следующие шаги под ответом
+.fu { display: flex; flex-wrap: wrap; gap: 6px; }
+.fu__item { display: flex; align-items: center; min-height: 34px; padding: 6px 12px; box-sizing: border-box; border-radius: 999px; border: 1px solid var(--b-color-object-bg-brand-weak-100); background: var(--b-color-object-bg-brand-weak-50); font-size: 13px; font-weight: 700; color: var(--b-color-text-brand-strong-500); }
+.fu__item:active { transform: scale(0.96); }
+.chat.cx--dark .fu__item { border-color: var(--b-color-emerald-700); background: var(--b-color-emerald-950); color: var(--b-color-emerald-200); }
+
+// лист «Все вопросы»
+.qs-top { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 8px; }
+.qs-top__title { font-size: 18px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.qs-top__x { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; color: var(--b-color-text-neutral-strong-900); background: var(--b-color-object-bg-neutral-weak-50); }
+.qs { box-sizing: border-box; }
+.qs__title { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.3px; text-transform: uppercase; color: var(--b-color-gray-500); }
+.qs__group { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--b-color-object-bg-neutral-weak-50); }
+.qs__item { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 12px; box-sizing: border-box; border-bottom: 1px solid var(--b-color-object-bg-neutral-weak-100); }
+.qs__item:active { background: var(--b-color-object-bg-neutral-weak-100); }
+.qs__ic { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9px; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.qs__text { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 18px; color: var(--b-color-text-neutral-strong-900); }
+.qs__go { font-size: 18px; font-weight: 800; color: var(--b-color-text-brand-strong-500); }
+.qs-top.cx--dark .qs-top__title, .qs.cx--dark .qs__text { color: var(--b-color-white-solid); }
+.qs-top.cx--dark .qs-top__x { color: var(--b-color-white-solid); background: var(--b-color-gray-700); }
+.qs.cx--dark .qs__group { background: var(--b-color-gray-800); }
+.qs.cx--dark .qs__item { border-color: var(--b-color-gray-700); }
+.qs.cx--dark .qs__ic { color: var(--b-color-emerald-300); background: var(--b-color-emerald-950); }
+.qs.cx--dark .qs__go { color: var(--b-color-emerald-300); }
+
+// быстрые сервисы на стартовом экране: 2×2
+.tiles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.tile { display: flex; flex-direction: column; gap: 2px; width: calc(50% - 4px); box-sizing: border-box; padding: 11px 12px; border-radius: 16px; background: var(--b-color-object-bg-neutral-weak-50); animation: cx-rise 0.3s ease both; }
+.tile:active { transform: scale(0.97); }
+.tile__ic { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-bottom: 6px; border-radius: 11px; }
+.tile__title { font-size: 14px; font-weight: 800; line-height: 18px; color: var(--b-color-text-neutral-strong-900); }
+.tile__sub { font-size: 11px; line-height: 15px; color: var(--b-color-gray-500); }
+.tile--sky .tile__ic { color: var(--b-color-cobalt-600); background: var(--b-color-cobalt-100); }
+.tile--purple .tile__ic { color: var(--b-color-purple-600); background: var(--b-color-purple-100); }
+.tile--emerald .tile__ic { color: var(--b-color-emerald-600); background: var(--b-color-emerald-100); }
+.tile--honey .tile__ic { color: var(--b-color-honey-700); background: var(--b-color-honey-100); }
+.chat.cx--dark .tile { background: var(--b-color-gray-900); }
+.chat.cx--dark .tile__title { color: var(--b-color-white-solid); }
+.chat.cx--dark .tile__sub { color: var(--b-color-gray-300); }
+.chat.cx--dark .tile--sky .tile__ic { color: var(--b-color-cobalt-200); background: var(--b-color-cobalt-900); }
+.chat.cx--dark .tile--purple .tile__ic { color: var(--b-color-purple-200); background: var(--b-color-purple-900); }
+.chat.cx--dark .tile--emerald .tile__ic { color: var(--b-color-emerald-200); background: var(--b-color-emerald-900); }
+.chat.cx--dark .tile--honey .tile__ic { color: var(--b-color-honey-200); background: var(--b-color-honey-900); }
+
+// варианты: рейсы, поезда, товары
+.opts { display: flex; flex-direction: column; gap: 6px; }
+.opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--b-color-object-bg-neutral-weak-200); background: var(--b-color-object-bg-neutral-weak-0); animation: cx-rise 0.25s ease both; }
+.opt:active { transform: scale(0.98); }
+.opt--on { border-color: var(--b-color-object-bg-brand-strong-500); background: var(--b-color-object-bg-brand-weak-50); }
+.opt__body { min-width: 0; }
+.opt__title { font-size: 14px; font-weight: 800; line-height: 18px; color: var(--b-color-text-neutral-strong-900); }
+.opt__sub { margin-top: 1px; font-size: 12px; line-height: 16px; color: var(--b-color-gray-500); }
+.opt__badge { align-self: flex-start; margin-top: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.opt__price { flex-shrink: 0; font-size: 14px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.chat.cx--dark .opt { border-color: var(--b-color-gray-700); background: var(--b-color-gray-900); }
+.chat.cx--dark .opt--on { border-color: var(--b-color-emerald-500); background: var(--b-color-emerald-950); }
+.chat.cx--dark .opt__title, .chat.cx--dark .opt__price { color: var(--b-color-white-solid); }
+.chat.cx--dark .opt__sub { color: var(--b-color-gray-300); }
+.chat.cx--dark .opt__badge { color: var(--b-color-emerald-200); background: var(--b-color-emerald-950); }
+
+// карточка брони, заказа или платежа
+.deal { display: flex; flex-direction: column; gap: 6px; padding: 13px; border-radius: 18px; border: 1px solid var(--b-color-object-bg-neutral-weak-200); background: var(--b-color-object-bg-neutral-weak-50); animation: cx-rise 0.3s ease both; }
+.deal__head { display: flex; align-items: center; gap: 9px; margin-bottom: 2px; }
+.deal__ic { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 10px; color: var(--b-color-text-brand-strong-500); background: var(--b-color-object-bg-brand-weak-100); }
+.deal__title { font-size: 14px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.deal__line { font-size: 12px; line-height: 17px; color: var(--b-color-gray-500); }
+.deal__line--main { font-size: 14px; font-weight: 700; color: var(--b-color-text-neutral-strong-900); }
+.deal__total { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--b-color-object-bg-neutral-weak-200); font-size: 13px; color: var(--b-color-gray-500); }
+.deal__sum { font-size: 17px; font-weight: 800; color: var(--b-color-text-neutral-strong-900); }
+.chat.cx--dark .deal { border-color: var(--b-color-gray-700); background: var(--b-color-gray-900); }
+.chat.cx--dark .deal__title, .chat.cx--dark .deal__line--main, .chat.cx--dark .deal__sum { color: var(--b-color-white-solid); }
+.chat.cx--dark .deal__line, .chat.cx--dark .deal__total { color: var(--b-color-gray-300); }
+.chat.cx--dark .deal__total { border-color: var(--b-color-gray-700); }
+.chat.cx--dark .deal__ic { color: var(--b-color-emerald-200); background: var(--b-color-emerald-950); }

@@ -4,6 +4,7 @@
     "icon": "@bcc/bcc-design-miniapp/src/base/icon/index",
     "input-text": "@bcc/bcc-design-miniapp/src/forms/input-2/variants/text/index",
     "modal": "@bcc/bcc-design-miniapp/src/dialogs/modal/index",
-    "snackbar": "@bcc/bcc-design-miniapp/src/base/snackbar/index"
+    "snackbar": "@bcc/bcc-design-miniapp/src/base/snackbar/index",
+    "bottom-sheet": "@bcc/bcc-design-miniapp/src/dialogs/bottom-sheet-4-0/index"
   }
 }

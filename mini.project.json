@@ -40,6 +40,13 @@
     "node_modules/@types",
     "node_modules/@mini-types",
     "node_modules/undici-types",
-    "node_modules/date-fns"
+    "node_modules/date-fns",
+    ".git",
+    ".gitignore",
+    ".DS_Store",
+    "tsconfig.json",
+    "concierge/BACKEND_TASKS.md",
+    "node_modules/dayjs/esm",
+    "node_modules/dayjs/CHANGELOG.md"
   ]
 }
