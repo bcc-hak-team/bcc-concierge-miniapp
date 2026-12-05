@@ -1,0 +1,196 @@
+"""Оркестрация чата: модель с инструментами, вложения от кода, запасной режим правилами."""
+
+from __future__ import annotations
+
+import json
+import re
+import logging
+import time
+from typing import Any
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from . import rules
+from .bank import Bank
+from .db import ChatMessage, ChatSession, Draft
+from .llm import LLM, LLMError
+from .prompts import system_prompt
+from .reply import CUR, PREV, attach, empty, follow_for, text_from_attachments
+from .tools import openai_tools, run_tool
+
+log = logging.getLogger("concierge.chat")
+
+HISTORY = 16
+MAX_STEPS = 6
+MAX_TOOL_RESULT = 8000
+
+
+def history(db: Session, session_id: str, persona_id: str) -> list[ChatMessage]:
+    q = select(ChatMessage).where(ChatMessage.session_id == session_id, ChatMessage.persona_id == persona_id).order_by(ChatMessage.pk.desc()).limit(HISTORY)
+    return list(reversed(list(db.scalars(q))))
+
+
+def remember(db: Session, bank: Bank, role: str, content: str) -> None:
+    db.add(ChatMessage(session_id=bank.session_id, persona_id=bank.persona_id, role=role, content=content[:4000], created_at=bank.now))
+
+
+def clear_history(db: Session, session_id: str) -> None:
+    db.execute(delete(ChatMessage).where(ChatMessage.session_id == session_id))
+
+
+def with_options(state: dict[str, Any], reply: dict[str, Any]) -> dict[str, Any]:
+    """Последний показанный список вариантов — для «давай второй» и в правилах, и у модели."""
+    if reply.get("options"):
+        return {**state, "options": [o["id"] for o in reply["options"]]}
+    if reply.get("deal"):
+        return {k: v for k, v in state.items() if k != "options"}
+    return state
+
+
+def memo(reply: dict[str, Any], ctx: dict[str, Any]) -> str:
+    """Пометка о показанном — чтобы «давай второй» и «а за прошлый месяц?» понимались по истории."""
+    parts = []
+    if reply.get("options"):
+        parts.append("варианты: " + "; ".join(str(i + 1) + ") " + o["id"] + " " + o["title"] + " " + o["price_text"] for i, o in enumerate(reply["options"][:6])))
+    if reply.get("deal"):
+        d = reply["deal"]
+        parts.append("черновик " + d["draft_id"] + " (" + d["title"] + ", " + d["amount_text"] + ", ждёт подтверждения кнопкой)")
+    if ctx.get("last"):
+        parts.append("тема " + ctx["last"] + ", период " + (ctx.get("period") or CUR))
+    return reply["text"] + ("\n[показано: " + " | ".join(parts) + "]" if parts else "")
+
+
+def ctx_from_tool(name: str, args: dict[str, Any], res: dict[str, Any], prev: dict[str, Any]) -> dict[str, Any]:
+    if not res.get("ok"):
+        return prev
+    period = (res.get("window") or {}).get("period")
+    if period not in (CUR, PREV):
+        period = CUR
+    if name == "spending_by_category":
+        return {"last": "income" if res["direction"] == "in" else "spend", "period": period}
+    if name == "list_transactions" and res["direction"] in ("in", "out"):
+        return {"last": ("income" if res["direction"] == "in" else "spend") + ".ops", "period": period}
+    return prev
+
+
+def _digits(s: str) -> str:
+    return re.sub(r"\D", "", s)
+
+
+def _amounts(text: str) -> set[str]:
+    """Числа из текста: «6 800 000 ₸» → {"6800000"}."""
+    return {_digits(m) for m in re.findall(r"\d[\d \u00a0]*\d|\d", text)}
+
+
+MEMO_RX = re.compile(r"\s*\[показано:[^\]]*\]")
+
+
+def _llm_turn(llm: LLM, bank: Bank, msgs: list[dict[str, Any]], message: str, timeout: float, trace: list[dict[str, Any]], created: list[str], state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    reply = empty()
+    deadline = time.monotonic() + timeout
+    last_ok: tuple[str, dict[str, Any], dict[str, Any]] | None = None
+    text = ""
+    tools = openai_tools()
+    for _step in range(MAX_STEPS):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.5:
+            raise LLMError("timeout")
+        msg = llm.complete(msgs, tools, remaining)
+        calls = msg.get("tool_calls") or []
+        if not calls:
+            text = (msg.get("content") or "").strip()
+            break
+        msgs.append({"role": "assistant", "content": msg.get("content") or None, "tool_calls": calls})
+        for call in calls:
+            fn = call.get("function") or {}
+            name = fn.get("name") or ""
+            started = time.monotonic()
+            try:
+                args = json.loads(fn.get("arguments") or "{}")
+            except (json.JSONDecodeError, TypeError):
+                args = None
+                res: dict[str, Any] = {"ok": False, "error": {"code": "bad_json", "message": "Аргументы не разобрать как JSON — повторите вызов с корректным JSON"}}
+            else:
+                res = run_tool(bank, name, args if isinstance(args, dict) else None, context_text=message)
+            ms = int((time.monotonic() - started) * 1000)
+            trace.append({"name": name, "ms": ms, "ok": bool(res.get("ok"))})
+            if res.get("draft"):
+                created.append(res["draft"]["draft_id"])
+            if isinstance(args, dict):
+                attach(reply, name, args, res)
+                if res.get("ok"):
+                    last_ok = (name, args, res)
+                    state = ctx_from_tool(name, args, res, state)
+            msgs.append({"role": "tool", "tool_call_id": call.get("id") or name, "content": json.dumps(res, ensure_ascii=False)[:MAX_TOOL_RESULT]})
+    text = MEMO_RX.sub("", text).strip()
+    if not trace and re.search(r"\d", text):
+        # Цифры без единого инструмента в этом ходе — модель выдумывает. Отвечают правила по данным.
+        raise LLMError("ungrounded numbers")
+    deal = reply.get("deal")
+    if deal and text and _digits(deal["amount_text"]) not in _amounts(text):
+        # Модель описала не ту сумму, что в черновике: показываем точный текст, карточка — источник правды.
+        log.warning("llm text/deal mismatch: replaced")
+        text = ""
+    reply["text"] = text or text_from_attachments(reply)
+    if last_ok:
+        reply["follow"] = follow_for(last_ok[0], last_ok[1], last_ok[2], bank.mode)
+    return reply, state
+
+
+def chat(db: Session, llm: LLM, sess: ChatSession, bank: Bank, message: str, lang: str, timeout: float) -> dict[str, Any]:
+    started = time.monotonic()
+    past = history(db, sess.id, bank.persona_id)
+    state = dict(sess.ctx or {})
+    trace: list[dict[str, Any]] = []
+    source = "rules"
+    reply: dict[str, Any] | None = None
+    if llm.enabled:
+        msgs: list[dict[str, Any]] = [{"role": "system", "content": system_prompt(bank.persona, bank.today, lang)}]
+        msgs += [{"role": m.role, "content": m.content} for m in past]
+        msgs.append({"role": "user", "content": message})
+        created: list[str] = []
+        try:
+            reply, state = _llm_turn(llm, bank, msgs, message, timeout, trace, created, state)
+            source = "llm"
+        except Exception as e:  # noqa: BLE001 — любой сбой модели уходит в правила
+            log.warning("llm failed: %s", type(e).__name__ + (": " + str(e) if isinstance(e, LLMError) else ""))
+            for draft_id in created:
+                d = db.get(Draft, draft_id)
+                if d is not None and d.status == "pending":
+                    d.status = "cancelled"
+            trace.append({"name": "llm", "ms": int((time.monotonic() - started) * 1000), "ok": False})
+            state = dict(sess.ctx or {})
+            reply = None
+    if reply is None:
+        reply, state = rules.answer(bank, message, state, lang)
+    state = with_options(state, reply)
+    remember(db, bank, "user", message)
+    remember(db, bank, "assistant", memo(reply, state))
+    sess.ctx = state
+    sess.updated_at = bank.now
+    log.info("chat source=%s tools=%s ms=%d", source, ",".join(t["name"] for t in trace), int((time.monotonic() - started) * 1000))
+    return {"reply": reply, "source": source, "tools": trace, "ms": int((time.monotonic() - started) * 1000)}
+
+
+def action(db: Session, sess: ChatSession, bank: Bank, action_id: str, period: str | None, option_id: str | None, passengers: int, label: str | None) -> dict[str, Any]:
+    started = time.monotonic()
+    state = dict(sess.ctx or {})
+    if action_id == "pick":
+        if not option_id:
+            reply = empty()
+            reply["text"] = "Не выбран вариант."
+        else:
+            reply = rules.pick_option(bank, option_id, passengers)
+    else:
+        reply = rules.run_action(bank, action_id, period)
+        if action_id in ("income", "spend", "income.ops", "spend.ops", "report"):
+            state = {"last": action_id, "period": period if period in (CUR, PREV) else CUR}
+        elif action_id in ("income.compare", "spend.compare"):
+            state = {"last": action_id.split(".")[0], "period": CUR}
+    state = with_options(state, reply)
+    remember(db, bank, "user", label or action_id)
+    remember(db, bank, "assistant", memo(reply, state))
+    sess.ctx = state
+    sess.updated_at = bank.now
+    return {"reply": reply, "source": "action", "tools": [], "ms": int((time.monotonic() - started) * 1000)}

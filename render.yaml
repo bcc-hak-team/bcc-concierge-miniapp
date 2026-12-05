@@ -1,0 +1,29 @@
+# Render Blueprint: бэкенд консьержа (server/concierge-fastapi).
+# Ключ модели здесь НЕ хранится: OPENAI_API_KEY вводится в Render → Environment (sync: false).
+services:
+  - type: web
+    name: bcc-concierge-api
+    runtime: python
+    plan: free
+    rootDir: server/concierge-fastapi
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:get_app --factory --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.openai.com/v1
+      - key: LLM_MODEL
+        value: gpt-4.1
+      - key: LLM_TIMEOUT_S
+        value: "20"
+      - key: LLM_MAX_CALLS_PER_DAY
+        value: "3000"
+      - key: CHAT_RATE_PER_MIN
+        value: "30"
+      # База: SQLite на диске сервиса. На бесплатном тарифе обнуляется при рестарте —
+      # для демо это сброс к сиду. Постоянная база: Render Postgres → DATABASE_URL.
