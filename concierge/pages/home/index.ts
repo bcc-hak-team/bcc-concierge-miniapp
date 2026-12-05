@@ -12,6 +12,7 @@ import { estimatedMonthlyCashback, plainCount, profileFromOperations } from '../
 import { localNotificationUrl, refreshLocalNotifications } from '../../core/local-notifications';
 import type { LocalNotification } from '../../core/store';
 import { store, nowTime } from '../../core/store';
+import { connect, resetRemote, onOnline } from '../../core/backend';
 import { runPipeline, refineSmart } from '../../core/pipeline';
 import { fraudCheck, scamTransfer } from '../../core/fraud';
 import type { Outcome } from '../../core/pipeline';
@@ -293,6 +294,7 @@ BccPage({
   },
 
   sim: { receipt: true, arrival: false, expected: false } as SimToggles,
+  offOnline: null as null | (() => void),
 
   onLoad() {
     // Шторка — ~80% высоты экрана, но не меньше 480.
@@ -304,6 +306,8 @@ BccPage({
     }
     this.refresh(false);
     this.pull();
+    // Бэкенд проснулся позже старта (Render) — подтягиваем его счета без перезахода.
+    this.offOnline = onOnline(() => this.syncBackend());
     // Первый запуск — онбординг открывается из onReady: из onLoad стартовой страницы
     // mPaaS молча отклоняет navigateTo. Согласие спрашивается на его последнем слайде.
     if (store.onboarded() && !store.consentAsked()) this.setData({ consentOpen: true });
@@ -323,6 +327,7 @@ BccPage({
     if (lang !== this.data.lang) this.setData({ lang, tr: pack(lang) });
     this.refresh(true);
     this.pull();
+    this.syncBackend();
     this.setData({ th: themeCls() });
     this.syncCap();
     // Вернулись из чата о поездке: уточнение применяем к пакету и показываем карточку.
@@ -343,6 +348,8 @@ BccPage({
   onUnload() {
     this.clearTimers();
     clearTimeout(this.recapTimer);
+    if (this.offOnline) this.offOnline();
+    this.offOnline = null;
   },
 
   clearTimers() {
@@ -504,6 +511,7 @@ BccPage({
   // ── M-01 ──
   onMode(id: number) {
     store.setMode(id === 0 ? 'b2c' : 'b2b');
+    this.syncBackend();
     this.shown = 0;
     this.refresh(false);
     this.pull();
@@ -513,8 +521,18 @@ BccPage({
       this.setData({ bizBusy: false, bizAnalyzed: false, bizProgress: 0, bizSteps: [] });
     }
   },
+  /** Бэкенд доступен — счета и лента профиля с него; нет — экран остаётся на демо-данных. */
+  syncBackend() {
+    const pid = store.personaId();
+    connect(pid)
+      .then((ok) => {
+        if (ok && pid === store.personaId()) this.refresh(true);
+      })
+      .catch((e) => console.error('[home] backend sync', e));
+  },
   onPersona(e: any) {
     store.setPersona(e.currentTarget.dataset.id);
+    this.syncBackend();
     this.shown = 0;
     this.refresh(false);
     this.pull();
@@ -586,7 +604,13 @@ BccPage({
     this.refresh(false);
   },
   onReset() {
+    const pid = store.personaId();
     store.reset();
+    resetRemote(pid)
+      .then((ok) => {
+        if (ok) this.refresh(false);
+      })
+      .catch((e) => console.error('[home] backend reset', e));
     Object.keys(bannered).forEach((id) => delete bannered[id]);
     this.banQ = [];
     clearTimeout(this.banTimer);

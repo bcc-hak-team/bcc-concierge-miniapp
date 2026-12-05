@@ -13,12 +13,17 @@ import type { ActionId, Answer, ChatData, ChatState, OpRow, Period, QuickRef, Re
 import { dealForOption, optionById, payLoan, bookingCode } from '../../core/chat-services';
 import type { Deal, ServiceOption } from '../../core/chat-services';
 import { themeCls } from '../../core/theme';
+import { connect, isOnline, onOnline, chat as remoteChat, action as remoteAction, confirmDraft } from '../../core/backend';
+import type { RemoteAnswer } from '../../core/backend';
+import type { Account } from '../../core/accounts';
 import { estimatedMonthlyCashback, profileFromOperations, plainCount } from '../../core/analytics';
 import { parseStatementCsv } from '../../core/statement';
 
 // I-01 · финансовый ассистент: чат поверх всего приложения.
-// Ответ — локальная карточка, план операций с подтверждением или переход
-// к демо-экрану. Внешний бэкенд чату не нужен.
+// Бэкенд доступен — вопросы, кнопки и сделки идут в него (модель или правила
+// бэкенда, деньги — только через подтверждение черновика). Недоступен или не
+// ответил — тот же ответ считается локально на демо-данных, как раньше.
+// Переписка сохраняется отдельно для каждого профиля.
 
 interface StepVM extends PlanStep {
   amountText: string;
@@ -57,6 +62,8 @@ interface Msg {
   mv?: { fromName: string; toName: string; amountText: string; fromAfter: string; toAfter: string; done: boolean; error: string };
   /** Список счетов. */
   accs?: { id: string; name: string; kind: string; sumText: string; rate: string; tone: string; last: string }[];
+  /** Ждём ответ бэкенда: показываем «…», в историю не сохраняем. */
+  pending?: boolean;
   /** Вступление: знак помощника и подсказки под ним. */
   intro?: boolean;
   introTitle?: string;
@@ -143,8 +150,35 @@ const MORE = [
   { id: 'gifts', icon: 'gift', label: 'Книга подарков', text: 'Сколько мы дарили Ерлану на свадьбу?' },
   { id: 'car', icon: 'car-1', label: 'Потяну ли авто?', text: 'Потяну ли машину?' },
   { id: 'deposit', icon: 'safebox', label: 'Открыть депозит', text: 'Открой депозит' },
-  { id: 'scam', icon: 'shield', label: 'Звонок «из банка»', text: 'Переведи 400 тысяч на безопасный счёт, сотрудник банка сказал' }
+  { id: 'scam', icon: 'shield', label: 'Звонок «из банка»', text: 'Переведи 400 тысяч на безопасный счёт, сотрудник банка сказал' },
+  { id: 'clear', icon: 'history', label: 'Очистить переписку', text: '' }
 ];
+
+/** Сколько сообщений переписки хранить на профиль. */
+const KEEP = 60;
+const HISTORY_KEY = 'concierge.chat.';
+
+function loadHistory(pid: string): Msg[] {
+  try {
+    const got = device.load<Msg[]>(HISTORY_KEY + pid);
+    return got && got.length ? got : [];
+  } catch (e) {
+    console.warn('[chat] история не прочиталась', e);
+    return [];
+  }
+}
+
+function saveHistory(pid: string, messages: Msg[]): void {
+  try {
+    device.save(HISTORY_KEY + pid, messages.slice(-KEEP));
+  } catch (e) {
+    console.warn('[chat] история не сохранилась', e);
+  }
+}
+
+function accsOf(list: Account[]) {
+  return list.map((a) => ({ id: a.id, name: a.name, kind: a.kind === 'card' ? 'Карта' : a.kind === 'deposit' ? 'Депозит' : 'Счёт', sumText: plain(a.balance), rate: a.rate ? a.rate + '%' : '', tone: a.tone, last: a.last }));
+}
 
 interface ChatTool {
   id: string;
@@ -256,6 +290,7 @@ BccPage({
   /** Контекст разговора: последняя тема и период. Сбрасывается при смене профиля. */
   flow: { period: 'cur' } as ChatState,
   pid: '',
+  offOnline: null as null | (() => void),
   lastTap: { key: '', at: 0 },
   sheet: null as any,
   data: {
@@ -294,6 +329,15 @@ BccPage({
       this.trip = { city: dec(query.city), total: dec(query.total), items: dec(query.items) };
     }
     this.startChat();
+    // Бэкенд проснулся, пока открыт чат: сессия, счета и плитки — с него.
+    this.offOnline = onOnline(() => {
+      const pid = this.pid;
+      connect(pid)
+        .then((ok) => {
+          if (ok && pid === this.pid && !this.trip) this.setData({ tiles: serviceTiles(this.chatData(), store.lang()) });
+        })
+        .catch((e) => console.error('[chat] backend online', e));
+    });
     const q = dec(query && query.q);
     if (q) this.later(() => this.ask(q), 120);
     // ?draft= — фраза в поле ввода, отправляет сам клиент.
@@ -310,6 +354,8 @@ BccPage({
   },
   onUnload() {
     this.timers.forEach((t) => clearTimeout(t));
+    if (this.offOnline) this.offOnline();
+    this.offOnline = null;
   },
   later(fn: () => void, ms: number) {
     this.timers.push(setTimeout(fn, ms));
@@ -324,6 +370,7 @@ BccPage({
     this.flow = { period: 'cur' };
     this.seq = 0;
     const quick = (list: QuickRef[]) => list.map((x, i) => ({ ...x, key: x.id + '-' + (x.period || '') + '-' + i }));
+    const saved = this.trip ? [] : loadHistory(p.id);
     this.setData({
       name: p.name,
       profile: p.name + (p.mode === 'b2b' ? ' · бизнес' : ''),
@@ -331,9 +378,21 @@ BccPage({
       tiles: this.trip ? [] : serviceTiles(d, lang),
       suggest: this.trip ? [PHRASES.tripCover, PHRASES.tripNet, PHRASES.tripGo] : [],
       sections: this.sheetSections(d),
-      asked: false,
-      messages: []
+      asked: saved.length > 1,
+      messages: saved
     });
+    // Свежие счета с бэкенда: плитки (платёж по кредиту) и ответы считаются от них.
+    connect(p.id)
+      .then((ok) => {
+        if (ok && this.pid === p.id && !this.trip) this.setData({ tiles: serviceTiles(this.chatData(), store.lang()) });
+      })
+      .catch((e) => console.error('[chat] backend connect', e));
+    if (saved.length) {
+      // Переписка продолжается: тот же профиль, прошлые сообщения на месте.
+      this.seq = saved.reduce((m, x) => Math.max(m, x.id), 0);
+      this.later(() => this.setData({ anchor: 'end' }), 60);
+      return;
+    }
     if (this.trip) {
       const t = this.trip;
       this.push({
@@ -385,6 +444,7 @@ BccPage({
     this.seq++;
     const msg = { ...m, id: this.seq };
     this.setData({ messages: this.data.messages.concat([msg]) });
+    this.persist();
     // Скроллим к вопросу: на экране остаются и он, и начало ответа.
     const target = anchorId ? 'm' + anchorId : 'end';
     this.later(() => this.setData({ anchor: target }), 60);
@@ -393,6 +453,15 @@ BccPage({
   },
   patch(id: number, fn: (m: Msg) => Msg) {
     this.setData({ messages: this.data.messages.map((m) => (m.id === id ? fn(m) : m)) });
+    this.persist();
+  },
+  /** Переписка профиля между запусками. Разговор о поездке — разовый, его не храним. */
+  persist() {
+    if (this.pid && !this.trip) saveHistory(this.pid, this.data.messages.filter((m) => !m.pending));
+  },
+  clearChat() {
+    if (this.pid) saveHistory(this.pid, []);
+    this.startChat();
   },
 
   ctx() {
@@ -435,9 +504,43 @@ BccPage({
   runQuick(id: ActionId, period: Period, label: string) {
     const qid = this.push({ id: 0, me: true, text: label });
     if (!this.data.asked) this.setData({ asked: true });
-    this.showAnswer(run(id, period, this.chatData()), qid);
+    if (!isOnline()) {
+      this.showAnswer(run(id, period, this.chatData()), qid);
+      return;
+    }
+    const pid = this.pid;
+    const wait = this.push({ id: 0, me: false, text: '…', pending: true }, qid);
+    remoteAction(pid, id, period, label)
+      .then((a) => {
+        if (pid !== this.pid) return;
+        if (a) this.fill(wait, a);
+        else this.fillLocal(wait, run(id, period, this.chatData()));
+      })
+      .catch((e) => {
+        console.error('[chat] action', e);
+        this.fillLocal(wait, run(id, period, this.chatData()));
+      });
+  },
+  /** Заглушка «…» становится ответом бэкенда. */
+  fill(waitId: number, a: RemoteAnswer) {
+    const msg = this.msgOf(a);
+    if (a.accountList) msg.accs = accsOf(a.accountList);
+    if (a.blocked) {
+      msg.text = a.text || a.blocked;
+      msg.tag = 'Антифрод · перевод остановлен';
+    }
+    this.patch(waitId, () => ({ ...msg, id: waitId }));
+    // Ответ мог изменить данные (кредит, счета) — плитки по свежему состоянию.
+    this.setData({ tiles: serviceTiles(this.chatData(), store.lang()) });
+  },
+  fillLocal(waitId: number, a: Answer) {
+    const msg = this.msgOf(a);
+    this.patch(waitId, () => ({ ...msg, id: waitId }));
   },
   showAnswer(a: Answer, qid: number) {
+    this.push(this.msgOf(a), qid);
+  },
+  msgOf(a: Answer): Msg {
     if (a.last) this.flow = { last: a.last, period: a.period };
     const rows = a.rows;
     const msg: Msg = {
@@ -453,7 +556,7 @@ BccPage({
     if (a.accounts) msg.accs = this.accountsVM();
     if (a.options) msg.options = a.options.map((o) => ({ ...o, picked: false }));
     if (a.deal) msg.deal = { ...a.deal, done: false, error: '', code: '' };
-    this.push(msg, qid);
+    return msg;
   },
 
   // ── быстрые сервисы: билеты, BCC Mall, транзакции, кредит ──
@@ -466,6 +569,24 @@ BccPage({
     const ds = e.currentTarget.dataset;
     const msgId = Number(ds.msg);
     if (!this.tapOnce('opt:' + msgId + ':' + ds.opt)) return;
+    const owner = this.data.messages.filter((x) => x.id === msgId)[0];
+    const shown = owner && owner.options ? owner.options.filter((o) => o.id === String(ds.opt))[0] : null;
+    if (isOnline() && shown) {
+      // Вариант с бэкенда: черновик брони или заказа создаёт бэкенд.
+      this.patch(msgId, (m) => ({ ...m, options: (m.options || []).map((o) => ({ ...o, picked: o.id === shown.id })) }));
+      const label = shown.title + ' — ' + shown.priceText;
+      const qid = this.push({ id: 0, me: true, text: label });
+      const pid = this.pid;
+      const wait = this.push({ id: 0, me: false, text: '…', pending: true }, qid);
+      remoteAction(pid, 'pick', 'cur', label, shown.id)
+        .then((a) => {
+          if (pid !== this.pid) return;
+          if (a) this.fill(wait, a);
+          else this.patch(wait, (m) => ({ ...m, pending: false, text: 'Нет связи с банком — попробуйте выбрать ещё раз.' }));
+        })
+        .catch((e) => console.error('[chat] pick', e));
+      return;
+    }
     const opt = optionById(String(ds.opt), new Date());
     if (!opt) return;
     this.patch(msgId, (m) => ({ ...m, options: (m.options || []).map((o) => ({ ...o, picked: o.id === opt.id })) }));
@@ -485,8 +606,9 @@ BccPage({
     this.activeMsg = id;
     this.pending = 'deal';
     const d = m.deal;
-    const verb = d.kind === 'mall' ? 'Оформить заказ' : d.kind === 'loan' ? 'Внести' : 'Забронировать';
-    this.setData({ confirmOpen: true, confirmTitle: verb + ' за ' + d.amountText + '?', confirmText: d.lines.slice(0, 2).join(' · ') + '. Списание с основного счёта.' });
+    const verb = d.kind === 'mall' ? 'Оформить заказ' : d.kind === 'loan' ? 'Внести' : d.kind === 'transfer' ? 'Перевести' : d.kind === 'bill' ? 'Оплатить' : 'Забронировать';
+    const risk = d.risk ? ' Получатель новый — проверьте его данные.' : '';
+    this.setData({ confirmOpen: true, confirmTitle: verb + ' ' + d.amountText + '?', confirmText: d.lines.slice(0, 2).join(' · ') + '. Списание с основного счёта.' + risk });
   },
   doDeal() {
     const id = this.activeMsg;
@@ -495,6 +617,10 @@ BccPage({
     if (!m || !m.deal || m.deal.done) return;
     const deal = m.deal;
     const p = personaById(store.personaId());
+    if (deal.draftId) {
+      this.doRemoteDeal(id, deal.draftId, !!deal.risk);
+      return;
+    }
     if (store.balance(p.id) < deal.amount) {
       this.patch(id, (x) => ({ ...x, deal: x.deal ? { ...x.deal, error: 'Не хватает денег на основном счёте' } : undefined }));
       return;
@@ -516,6 +642,43 @@ BccPage({
     const follow: QuickVM[] = [{ id: 'ops', label: 'Мои транзакции', key: 'ops-done' }];
     if (deal.kind === 'loan') follow.push({ id: 'loan', label: 'Остаток по кредиту', key: 'loan-done' });
     this.push({ id: 0, me: false, text, follow });
+  },
+  /** Сделка с бэкенда: проводит бэкенд, телефон получает свежие балансы. */
+  doRemoteDeal(id: number, draftId: string, risk: boolean) {
+    const pid = this.pid;
+    const p = personaById(pid);
+    this.patch(id, (x) => ({ ...x, deal: x.deal ? { ...x.deal, error: '' } : undefined }));
+    confirmDraft(pid, draftId, risk)
+      .then((r) => {
+        const m = this.data.messages.filter((x) => x.id === id)[0];
+        if (!m || !m.deal) return;
+        if (!r.ok) {
+          this.patch(id, (x) => ({ ...x, deal: x.deal ? { ...x.deal, error: r.error } : undefined }));
+          return;
+        }
+        const deal = m.deal;
+        const code = r.code;
+        if (deal.kind === 'loan') payLoan(pid, deal.amount); // локальная копия долга для офлайна
+        store.addHistory({ mode: p.mode, kind: 'agent', title: 'Чат · ' + deal.title, lines: deal.lines.slice(0, 2), amount: deal.amount });
+        this.patch(id, (x) => ({ ...x, deal: x.deal ? { ...x.deal, done: true, error: '', code } : undefined }));
+        snackbar.showSuccess(deal.kind === 'loan' ? 'Платёж внесён' : deal.kind === 'mall' ? 'Заказ оформлен' : deal.kind === 'transfer' ? 'Перевод отправлен' : deal.kind === 'bill' ? 'Счёт оплачен' : 'Билет забронирован');
+        this.setData({ tiles: serviceTiles(this.chatData(), store.lang()) });
+        const left = r.balanceAfter ? ' На счёте осталось ' + r.balanceAfter + '.' : '';
+        const text = deal.kind === 'loan'
+          ? 'Готово: внесено ' + deal.amountText + '.' + (r.loanDebt === 0 ? ' Кредит закрыт.' : r.loanDebt !== null ? ' Остаток долга ' + plain(r.loanDebt) + '.' : '') + left
+          : deal.kind === 'mall'
+            ? 'Заказ ' + code + ' оформлен на ' + deal.amountText + '.' + left
+            : deal.kind === 'transfer' || deal.kind === 'bill'
+              ? 'Готово: ' + deal.amountText + ' списано, код ' + code + '.' + left
+              : 'Бронь ' + code + ' готова, ' + deal.amountText + ' списано.' + left;
+        const follow: QuickVM[] = [{ id: 'ops', label: 'Мои транзакции', key: 'ops-done' }];
+        if (deal.kind === 'loan') follow.push({ id: 'loan', label: 'Остаток по кредиту', key: 'loan-done' });
+        this.push({ id: 0, me: false, text, follow });
+      })
+      .catch((e) => {
+        console.error('[chat] confirm', e);
+        this.patch(id, (x) => ({ ...x, deal: x.deal ? { ...x.deal, error: 'Не получилось — деньги не списаны' } : undefined }));
+      });
   },
   onRowsToggle(e: any) {
     const id = Number(e.currentTarget.dataset.msg);
@@ -658,6 +821,10 @@ BccPage({
       my.navigateTo({ url: '/concierge/pages/receipt/index' });
       return;
     }
+    if (m.id === 'clear') {
+      this.clearChat();
+      return;
+    }
     this.ask(m.text);
   },
   onAttach() {
@@ -693,7 +860,36 @@ BccPage({
       this.push({ id: 0, me: false, text: 'Не получилось обработать запрос. Попробуйте сформулировать иначе.', tag: 'Ошибка' }, qid);
     }
   },
-  answer(text: string, qid: number) {
+  /** Вопрос на бэкенд. Не ответил или не понял — тот же вопрос локально. */
+  askRemote(text: string, qid: number) {
+    const pid = this.pid;
+    const wait = this.push({ id: 0, me: false, text: '…', pending: true }, qid);
+    const local = () => {
+      if (pid !== this.pid) return;
+      this.setData({ messages: this.data.messages.filter((m) => m.id !== wait) });
+      this.answer(text, qid, true);
+    };
+    remoteChat(pid, text)
+      .then((a) => {
+        if (pid !== this.pid) return;
+        if (!a || a.unknown) local();
+        else this.fill(wait, a);
+      })
+      .catch((e) => {
+        console.error('[chat] remote', e);
+        local();
+      });
+  },
+  /** Сценарии, которых нет на бэкенде (поездка, план из нескольких дел, правила, калькуляторы, звонок «из банка» с экраном проверки), остаются на телефоне. */
+  goesRemote(text: string): boolean {
+    const intent = interpret(text, this.flow, this.chatData());
+    if (intent.kind === 'run' || intent.kind === 'clarify') return true;
+    const r = reply(text, this.ctx());
+    // Один перевод или платёж — черновик на бэкенде; план из нескольких дел остаётся на телефоне.
+    const multi = !!(r.plan && r.plan.steps.length > 1);
+    return r.unknown || !(r.trip || multi || r.rule || r.card || r.fraud);
+  },
+  answer(text: string, qid: number, localOnly?: boolean) {
     const low = text.toLowerCase();
     const activeTrip = this.data.messages.slice().reverse().filter((msg) => msg.trip && !msg.trip.done)[0];
     let r: Reply | null = null;
@@ -707,6 +903,10 @@ BccPage({
     } else if (activeTrip && /оформи|подключи|давай пакет|собери план/.test(low)) {
       this.patch(activeTrip.id, (msg) => ({ ...msg, trip: msg.trip ? { ...msg.trip, done: true } : undefined }));
       r = { text: 'Демо-план поездки сохранён в этой переписке на ' + activeTrip.trip!.totalText + '. Это предпросмотр: услуга не куплена и деньги не списаны.', tag: 'План поездки · демо' };
+    }
+    if (!r && !localOnly && isOnline() && this.goesRemote(text)) {
+      this.askRemote(text, qid);
+      return;
     }
     if (!r) {
       // Деньги профиля: доходы, расходы, зарплата, остаток — по стабильным действиям.

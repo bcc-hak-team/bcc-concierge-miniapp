@@ -33,7 +33,7 @@
               </view>
               <view a:if="{{item.deal}}" class="deal deal--{{item.deal.kind}}">
                 <view class="deal__head">
-                  <view class="deal__ic"><icon icon="{{item.deal.kind === 'mall' ? 'shop' : item.deal.kind === 'loan' ? 'calculator' : 'airplaneup'}}" size="16" /></view>
+                  <view class="deal__ic"><icon icon="{{item.deal.kind === 'mall' ? 'shop' : item.deal.kind === 'loan' ? 'calculator' : item.deal.kind === 'transfer' ? 'card' : item.deal.kind === 'bill' ? 'receipt' : 'airplaneup'}}" size="16" /></view>
                   <text class="deal__title">{{item.deal.title}}</text>
                 </view>
                 <block a:for="{{item.deal.lines}}" a:for-item="ln" a:key="*this">

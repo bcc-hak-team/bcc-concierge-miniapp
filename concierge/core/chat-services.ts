@@ -5,6 +5,8 @@
 import { plain, dayMonth, addDays } from './engine';
 
 export type ServiceKind = 'air' | 'rail' | 'mall' | 'loan';
+/** Сделка с бэкенда бывает ещё переводом и оплатой счёта. */
+export type DealKind = ServiceKind | 'transfer' | 'bill';
 
 export interface ServiceOption {
   id: string;
@@ -18,7 +20,7 @@ export interface ServiceOption {
 
 /** Готовая к подтверждению операция: что списываем, сколько и за что. */
 export interface Deal {
-  kind: ServiceKind;
+  kind: DealKind;
   /** id варианта или кредита — по нему экран находит операцию повторно. */
   ref: string;
   title: string;
@@ -29,6 +31,10 @@ export interface Deal {
   /** Получатель в ленте операций. */
   merchant: string;
   icon: string;
+  /** Черновик на бэкенде: деньги двигает только POST /drafts/{id}/confirm. */
+  draftId?: string;
+  /** Антифрод просит проверить получателя — подтверждение с ack_risk. */
+  risk?: boolean;
 }
 
 export interface Loan {
@@ -183,7 +189,7 @@ export function optionById(id: string, now: Date): ServiceOption | null {
 }
 
 /** Код брони или заказа для экрана «готово». */
-export function bookingCode(kind: ServiceKind, now: Date): string {
+export function bookingCode(kind: DealKind, now: Date): string {
   const prefix = kind === 'air' ? 'AIR' : kind === 'rail' ? 'KTZ' : kind === 'mall' ? 'MALL' : 'PAY';
   return 'DEMO-' + prefix + '-' + String(now.getTime()).slice(-5);
 }
