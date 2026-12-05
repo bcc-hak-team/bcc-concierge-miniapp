@@ -34,7 +34,9 @@ export type ActionId =
   | 'deposit'
   | 'deposit.3'
   | 'deposit.6'
-  | 'deposit.12';
+  | 'deposit.12'
+  /** Ответ-подсказка: подпись уходит в чат как сообщение клиента. */
+  | 'say';
 
 export interface QuickRef {
   /** Стабильный id: обработчик вызывается по нему, текст — только подпись. */
@@ -107,6 +109,54 @@ export interface Answer {
 export interface ChatState {
   last?: ActionId;
   period: Period;
+  topic?: string;
+  category?: string;
+  month?: number;
+  year?: number;
+}
+
+const MONTHS: Record<string, number> = {
+  январ: 0, феврал: 1, март: 2, апрел: 3, ма: 4, июн: 5,
+  июл: 6, август: 7, сентябр: 8, октябр: 9, ноябр: 10, декабр: 11
+};
+
+function monthIn(text: string): number | undefined {
+  const word = normalize(text).split(' ').filter((x) => x.length >= 3).filter((x) => Object.keys(MONTHS).some((m) => x.indexOf(m) === 0))[0];
+  if (!word) return undefined;
+  const key = Object.keys(MONTHS).filter((m) => word.indexOf(m) === 0)[0];
+  return key ? MONTHS[key] : undefined;
+}
+
+/** Точные месяцы поддерживаются только для датированных операций демо-ленты. */
+export function categoryMonthAnswer(text: string, state: ChatState, d: ChatData): { answer: Answer; state: ChatState } | null {
+  const t = normalize(text);
+  const taxiAsked = /такси|яндекс го|yandex go|mcc 4121/.test(t);
+  const month = monthIn(t);
+  const followMonth = month !== undefined && /^(а |а в |а за |и в |в )/.test(t);
+  const contextualMonth = followMonth && state.topic === 'categorySpend' && !!state.category;
+  if (!(taxiAsked && (month !== undefined || state.month !== undefined) || contextualMonth)) return null;
+
+  const category = taxiAsked ? 'taxi' : state.category || '';
+  if (!category) return null;
+  const resolvedMonth = month === undefined ? state.month : month;
+  if (resolvedMonth === undefined) return null;
+  const yearMatch = t.match(/\b(20\d{2})\b/);
+  const year = yearMatch ? Number(yearMatch[1]) : month === undefined && state.year ? state.year : resolvedMonth > d.now.getMonth() ? d.now.getFullYear() - 1 : d.now.getFullYear();
+  const matches = d.ops.filter((op) => {
+    if (op.amount >= 0) return false;
+    const date = new Date(d.now.getFullYear(), d.now.getMonth(), d.now.getDate() - op.ago);
+    if (date.getFullYear() !== year || date.getMonth() !== resolvedMonth) return false;
+    const hay = normalize(op.title + ' ' + op.subtitle + ' ' + (op.mcc || ''));
+    return category === 'taxi' && (/такси|яндекс го|yandex go/.test(hay) || op.mcc === '4121');
+  });
+  const total = matches.reduce((n, op) => n + Math.abs(op.amount), 0);
+  const monthName = Object.keys(MONTHS).filter((m) => MONTHS[m] === resolvedMonth)[0];
+  const prettyMonth: Record<string, string> = { январ: 'январе', феврал: 'феврале', март: 'марте', апрел: 'апреле', ма: 'мае', июн: 'июне', июл: 'июле', август: 'августе', сентябр: 'сентябре', октябр: 'октябре', ноябр: 'ноябре', декабр: 'декабре' };
+  const label = prettyMonth[monthName] + ' ' + year;
+  const answer: Answer = matches.length
+    ? { text: 'В доступной демо-ленте в ' + label + ' нашёл ' + matches.length + ' ' + plural(matches.length, 'операцию', 'операции', 'операций') + ' на такси на ' + plain(total) + '. Лента может быть неполной.', follow: [], period: 'cur' }
+    : { text: 'В доступной демо-ленте в ' + label + ' операций на такси не нашёл. Это не подтверждает нулевые расходы: лента может быть неполной.', follow: [], period: 'cur' };
+  return { answer, state: { ...state, topic: 'categorySpend', category, month: resolvedMonth, year } };
 }
 
 export type Intent =

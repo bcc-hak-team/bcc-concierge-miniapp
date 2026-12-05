@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import calendar
 import re
+from datetime import date
 from typing import Any
 
-from . import deposits
+from . import catalog, deposits
 from .bank import Bank
 from .fmt import day_month, plain, plural
 from .reply import CUR, PREV, attach, btn, empty, follow_for, rows_from
@@ -213,17 +214,102 @@ def _ops(bank: Bank) -> dict[str, Any]:
     return r
 
 
+AIR_CITIES = ["Астана", "Шымкент", "Актау", "Стамбул", "Дубай"]
+RAIL_TO = ["Астана", "Шымкент", "Караганда", "Атырау"]
+DAYS = ["Сегодня", "Завтра", "Послезавтра"]
+
+
+def trip_step(bank: Bank, trip: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Билет по шагам: куда → когда → варианты. Возвращает ответ и незаконченную поездку (или None)."""
+    kind = trip.get("kind") or "air"
+    frm = trip.get("from") or "ALA"
+    r = empty()
+    if not trip.get("to"):
+        r["text"] = ("Куда летите и когда? Вылет — из " if kind == "air" else "Куда едете и когда? Отправление — из ") + catalog.CITIES[frm]["name"] + "."
+        r["follow"] = [btn("say", c) for c in (AIR_CITIES if kind == "air" else RAIL_TO) if catalog.city_code(c) != frm]
+        return r, {**trip, "kind": kind}
+    route = catalog.CITIES[frm]["name"] + " → " + catalog.CITIES[trip["to"]]["name"]
+    if not trip.get("date"):
+        r["text"] = "На какую дату смотреть " + ("рейсы " if kind == "air" else "поезда ") + route + "?"
+        r["follow"] = [btn("say", d) for d in DAYS]
+        return r, {**trip, "kind": kind}
+    res = run_tool(bank, "find_options", {"kind": kind, "from": frm, "to": trip["to"], "date": trip["date"]})
+    if not res.get("ok"):
+        r["text"] = res["error"]["message"]
+        if res["error"]["code"] == "no_route" and kind == "rail":
+            r["follow"] = [btn("say", "Тогда самолётом")]
+        return r, None
+    if not res["options"]:
+        r["text"] = res.get("note") or "Вариантов нет — попробуйте другую дату."
+        r["follow"] = [btn("say", "Завтра"), btn("say", "Послезавтра")]
+        return r, {**trip, "kind": kind, "date": None}
+    r["options"] = res["options"]
+    when = day_month(date.fromisoformat(res["date"]))
+    r["text"] = ("Рейсы " if kind == "air" else "Поезда ") + res["route"] + " на " + when + ". Выберите вариант — бронь подтвердите на следующем шаге."
+    r["follow"] = [btn("ticket.rail", "Лучше поездом")] if kind == "air" else [btn("ticket.air", "Лучше самолётом")]
+    r["trip_done"] = {"from": frm, "to": trip["to"], "date": trip["date"]}
+    return r, None
+
+
+def trip_from_text(t: str, today: date) -> dict[str, Any]:
+    """Город, откуда, дата и вид транспорта из фразы."""
+    out: dict[str, Any] = {}
+    words = t.split(" ")
+    for i, w in enumerate(words):
+        code = catalog.city_code(w) if len(w) >= 4 else None
+        if not code:
+            continue
+        if i > 0 and words[i - 1] in ("из", "с", "со"):
+            out["from"] = code
+        else:
+            out["to"] = code
+    if re.search(r"послезавтра", t):
+        out["date"] = "послезавтра"
+    elif re.search(r"завтра", t):
+        out["date"] = "завтра"
+    elif re.search(r"сегодня", t):
+        out["date"] = "сегодня"
+    else:
+        m = re.search(r"\b(\d{1,2})\s+(" + "|".join(MONTH_STEMS) + r")\w*", t)
+        if m:
+            month = MONTH_STEMS.index(m.group(2)) + 1
+            day = int(m.group(1))
+            try:
+                d = date(today.year, month, day)
+                if d < today:
+                    d = date(today.year + 1, month, day)
+                out["date"] = d.isoformat()
+            except ValueError:
+                pass
+    if re.search(r"поезд|жд|ктж|вагон|купе|плацкарт", t):
+        out["kind"] = "rail"
+    elif re.search(r"самолет|авиа|рейс|перелет|лет(еть|им|ит)", t):
+        out["kind"] = "air"
+    return out
+
+
+MONTH_STEMS = ["январ", "феврал", "март", "апрел", "ма", "июн", "июл", "август", "сентябр", "октябр", "ноябр", "декабр"]
+
+
+def trip_reply(bank: Bank, trip: dict[str, Any], state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Шаг поездки и новый контекст: незаконченная поездка — в trip, показанная — в trip_done."""
+    reply, pending = trip_step(bank, trip)
+    new = {k: v for k, v in state.items() if k not in ("trip",)}
+    if pending:
+        new["trip"] = pending
+    done = reply.pop("trip_done", None)
+    if done:
+        new["trip_done"] = done
+    return reply, new
+
+
 def _tickets(bank: Bank, kind: str | None) -> dict[str, Any]:
     r = empty()
     if not kind:
         r["text"] = "Забронирую билет прямо здесь. Чем удобнее добраться?"
         r["follow"] = [btn("ticket.air", "Авиабилеты"), btn("ticket.rail", "ЖД билеты")]
         return r
-    res = run_tool(bank, "find_options", {"kind": kind})
-    r["options"] = res["options"]
-    r["text"] = ("Рейсы " if kind == "air" else "Поезда ") + res["route"] + " на " + day_month(bank.today.fromordinal(bank.today.toordinal() + 1)) + ". Выберите вариант — бронь подтвердите на следующем шаге."
-    r["follow"] = [btn("ticket.rail", "Лучше поездом")] if kind == "air" else [btn("ticket.air", "Лучше самолётом")]
-    return r
+    return trip_step(bank, {"kind": kind})[0]
 
 
 MALL_STOP = re.compile(r"\b(закажи|заказать|заказ|оформи|купи|купить|хочу|нужен|нужна|нужно|мне|пожалуйста|в|во|на|с|со|из|bcc|бцк|mall|молл|доставк\w*|завтра|сегодня|послезавтра|товар\w*)\b")
@@ -487,8 +573,14 @@ def interpret(text: str, state: dict[str, Any], bank: Bank) -> dict[str, Any]:
         return run("ops")
     rail = any(re.fullmatch(r"поезд|поезда|поездом|жд|ктж|вагон|купе|плацкарт", w) for w in words)
     air = any(re.fullmatch(r"авиа|авиабилет|авиабилеты|самолет|самолетом|рейс|рейсы|перелет", w) for w in words)
+    pending = state.get("trip")
     if (rail or air or any_stem(words, ["билет", "забронир", "бронь", "бронир"])) and not re.search(r"купил|ерлан|дарил", t):
-        return run("ticket.rail" if rail else "ticket.air" if air else "tickets")
+        found = trip_from_text(t, bank.today)
+        return {"kind": "trip", "trip": {"kind": "rail" if rail else "air", **found}}
+    if pending:
+        found = trip_from_text(t, bank.today)
+        if found.get("to") or found.get("date") or found.get("from"):
+            return {"kind": "trip", "trip": {**pending, **found}}
     if re.search(r"bcc ?mall|бцк ?молл|молл|mall", t) or re.search(r"(закажи|заказать|купи|купить) (товар|телефон|айфон|iphone|наушник|пылесос|кофемашин)", t):
         return {"kind": "mall", "text": text}
     if re.search(r"кредит|ипотек|займ|несие", t) and re.search(r"погас|оплат|внес|плат|долг|закр|досрочн|мой кредит|мои кредит|остаток|өте", t):
@@ -594,6 +686,8 @@ def answer(bank: Bank, text: str, state: dict[str, Any], lang: str = "ru") -> tu
         return pick_option(bank, intent["option_id"]), state
     if intent["kind"] == "transfer":
         return transfer_from_text(bank, intent["amount"], intent["text"]), state
+    if intent["kind"] == "trip":
+        return trip_reply(bank, intent["trip"], state)
     if intent["kind"] == "deposit":
         return deposit_offers(bank, {"amount": intent["amount"]} if intent["amount"] else {}), state
     return fallback(bank, lang), state

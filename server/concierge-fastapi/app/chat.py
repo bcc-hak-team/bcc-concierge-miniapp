@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import rules
+from . import catalog, rules
 from .bank import Bank
 from .db import ChatMessage, ChatSession, Draft
 from .llm import LLM, LLMError
@@ -67,6 +67,9 @@ def ctx_from_tool(name: str, args: dict[str, Any], res: dict[str, Any], prev: di
     period = (res.get("window") or {}).get("period")
     if period not in (CUR, PREV):
         period = CUR
+    if name == "find_options" and res.get("kind") in ("air", "rail"):
+        frm, to = (catalog.city_code(x) for x in res["route"].split(" → "))
+        return {**{k: v for k, v in prev.items() if k != "trip"}, "trip_done": {"from": frm, "to": to, "date": res["date"]}}
     if name == "spending_by_category":
         return {"last": "income" if res["direction"] == "in" else "spend", "period": period}
     if name == "list_transactions" and res["direction"] in ("in", "out"):
@@ -192,7 +195,9 @@ def _llm_turn(llm: LLM, bank: Bank, msgs: list[dict[str, Any]], message: str, ti
         if text:
             raise LLMError("unsupported numbers")
     reply["text"] = text or text_from_attachments(reply)
-    if last_ok:
+    if reply.pop("asked", False):
+        pass  # кнопки-ответы на уточнение уже под вопросом
+    elif last_ok:
         reply["follow"] = follow_for(last_ok[0], last_ok[1], last_ok[2], bank.mode)
     return reply, state
 
@@ -241,6 +246,11 @@ def action(db: Session, sess: ChatSession, bank: Bank, action_id: str, period: s
             reply["text"] = "Не выбран вариант."
         else:
             reply = rules.pick_option(bank, option_id, passengers)
+    elif action_id in ("ticket.air", "ticket.rail"):
+        # «Лучше поездом» после показанных рейсов — тот же маршрут и дата; с плитки — спросим куда и когда.
+        kind = action_id.split(".")[1]
+        base = state.get("trip_done") if state.get("trip_done") and label and label.startswith("Лучше") else {}
+        reply, state = rules.trip_reply(bank, {**base, "kind": kind}, state)
     else:
         reply = rules.run_action(bank, action_id, period)
         if action_id in ("income", "spend", "income.ops", "spend.ops", "report"):

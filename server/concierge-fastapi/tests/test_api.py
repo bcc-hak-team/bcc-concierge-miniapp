@@ -10,7 +10,7 @@ def test_health_shape(api):
     assert h["llm"] is False
     assert h["tools"] == ["get_accounts", "list_transactions", "spending_by_category", "list_bills", "prepare_transfer",
                           "prepare_bill_payment", "find_options", "free_slots", "create_booking", "create_order",
-                          "deposit_offers", "prepare_deposit_open"]
+                          "deposit_offers", "prepare_deposit_open", "suggest_replies"]
     assert "confirm" not in " ".join(TOOL_NAMES)
 
 

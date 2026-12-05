@@ -48,7 +48,12 @@ def test_rules_clarify_and_fallback(api):
 
 def test_rules_services(api):
     sid = api.setup("coffee")
-    air = api.chat(sid, "нужен авиабилет")
+    ask = api.chat(sid, "нужен авиабилет")["reply"]
+    assert ask["options"] is None and ask["text"].startswith("Куда летите")  # сначала куда
+    assert [f["label"] for f in ask["follow"]][:2] == ["Астана", "Шымкент"] and ask["follow"][0]["action_id"] == "say"
+    when = api.chat(sid, "Астана")["reply"]
+    assert "Алматы → Астана" in when["text"] and [f["label"] for f in when["follow"]] == ["Сегодня", "Завтра", "Послезавтра"]
+    air = api.chat(sid, "Завтра")
     assert [o["id"] for o in air["reply"]["options"]] == ["air-kc851", "air-dv705", "air-fs7123"]
     pick = api.action(sid, "pick", option_id="air-kc851")
     deal = pick["reply"]["deal"]

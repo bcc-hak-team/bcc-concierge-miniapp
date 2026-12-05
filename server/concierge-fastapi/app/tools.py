@@ -1,4 +1,4 @@
-"""12 инструментов модели: JSON-схемы и исполнители. Подтверждения среди них нет."""
+"""13 инструментов модели: JSON-схемы и исполнители. Подтверждения среди них нет."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .fmt import plain
 
 TOOL_NAMES = ["get_accounts", "list_transactions", "spending_by_category", "list_bills", "prepare_transfer",
               "prepare_bill_payment", "find_options", "free_slots", "create_booking", "create_order",
-              "deposit_offers", "prepare_deposit_open"]
+              "deposit_offers", "prepare_deposit_open", "suggest_replies"]
 
 PERIOD_SCHEMA = {"type": "string", "enum": list(PERIODS),
                  "description": "Период. last_30_days — «за месяц» (по умолчанию), prev_30_days — «прошлый месяц», this_month/last_month — календарные, last_90_days."}
@@ -54,7 +54,7 @@ SPECS: list[dict[str, Any]] = [
          "amount": {"type": "number", "description": "Сумма; по умолчанию сумма счёта или ежемесячный платёж"},
          "full": {"type": "boolean", "description": "Только для кредита: погасить весь остаток долга"}},
          "required": ["bill_id"], "additionalProperties": False}},
-    {"name": "find_options", "description": "Ищет варианты: авиабилеты (air), ЖД билеты (rail) или товары BCC Mall (mall). Города: Алматы, Астана, Шымкент, Актау, Атырау, Караганда, Стамбул, Дубай. Дата по умолчанию — завтра.",
+    {"name": "find_options", "description": "Ищет варианты: авиабилеты (air), ЖД билеты (rail) или товары BCC Mall (mall). Для билетов вызывай, только когда клиент назвал город назначения и дату (или «сегодня/завтра»); иначе сначала уточни через suggest_replies. Города: Алматы, Астана, Шымкент, Актау, Атырау, Караганда, Стамбул, Дубай. Откуда по умолчанию — Алматы.",
      "parameters": {"type": "object", "properties": {
          "kind": {"type": "string", "enum": ["air", "rail", "mall"]},
          "from": {"type": "string", "description": "Город отправления, по умолчанию Алматы"},
@@ -94,6 +94,11 @@ SPECS: list[dict[str, Any]] = [
          "term_months": {"type": "integer", "enum": [3, 6, 12], "description": "Срок; по умолчанию 12"},
          "from_account_id": {"type": "string", "description": "Счёт списания; по умолчанию main. Не переспрашивай"}},
          "required": ["product_id", "amount"], "additionalProperties": False}},
+    {"name": "suggest_replies", "description": "Кнопки быстрых ответов под твоим уточняющим вопросом: клиент нажмёт вместо того, чтобы печатать. Вызывай, когда задаёшь вопрос с понятными вариантами: куда лететь (города), когда (Сегодня/Завтра/Послезавтра), какой вклад, кому перевести. Сам вопрос напиши в ответе текстом.",
+     "parameters": {"type": "object", "properties": {
+         "replies": {"type": "array", "items": {"type": "string", "maxLength": 40}, "minItems": 2, "maxItems": 6,
+                     "description": "Короткие ответы от лица клиента: «Астана», «Завтра», «Накопительный»"}},
+         "required": ["replies"], "additionalProperties": False}},
 ]
 
 
@@ -226,6 +231,13 @@ def find_options(bank: Bank, args: dict[str, Any]) -> dict[str, Any]:
         raise ToolError("unknown_city", "Не знаю такой город. Есть: " + ", ".join(c["name"] for c in catalog.CITIES.values()))
     d = catalog.parse_date(args.get("date"), bank.today)
     items = catalog.trips(kind, frm, to, d, bank.today)
+    if d == bank.today:
+        # Сегодня — только то, что отправляется не раньше чем через час.
+        soon = (bank.now.hour + 1) * 60 + bank.now.minute
+        items = [o for o in items if int(o["departure"][:2]) * 60 + int(o["departure"][3:]) >= soon]
+        if not items:
+            return {"ok": True, "kind": kind, "route": catalog.CITIES[frm]["name"] + " → " + catalog.CITIES[to]["name"], "date": d.isoformat(),
+                    "options": [], "count": 0, "note": "На сегодня всё уже ушло — посмотрите на завтра"}
     if max_price:
         items = [o for o in items if o["price"] <= max_price]
     return {"ok": True, "kind": kind, "route": catalog.CITIES[frm]["name"] + " → " + catalog.CITIES[to]["name"], "date": d.isoformat(),
@@ -236,6 +248,13 @@ def free_slots(bank: Bank, args: dict[str, Any]) -> dict[str, Any]:
     service = str(args.get("service") or "")
     items = catalog.slots(service, args.get("date"), bank.today)
     return {"ok": True, "service": service, "title": catalog.SLOT_TITLE.get(service), "slots": [s for s in items if s["free"]], "busy_count": sum(1 for s in items if not s["free"])}
+
+
+def suggest_replies(args: dict[str, Any]) -> dict[str, Any]:
+    replies = [str(r).strip()[:40] for r in (args.get("replies") or []) if str(r).strip()]
+    if len(replies) < 2:
+        raise ToolError("bad_replies", "Нужно от 2 до 6 коротких ответов")
+    return {"ok": True, "replies": replies[:6]}
 
 
 EXECUTORS: dict[str, Callable[..., dict[str, Any]]] = {
@@ -251,6 +270,7 @@ EXECUTORS: dict[str, Callable[..., dict[str, Any]]] = {
     "create_order": drafts.create_order,
     "deposit_offers": deposits.offers,
     "prepare_deposit_open": deposits.prepare_open,
+    "suggest_replies": lambda bank, args: suggest_replies(args),
 }
 
 assert list(EXECUTORS) == TOOL_NAMES == [s["name"] for s in SPECS]

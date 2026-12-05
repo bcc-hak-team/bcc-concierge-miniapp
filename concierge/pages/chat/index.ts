@@ -8,7 +8,7 @@ import type { PlanStep } from '../../core/agent';
 import { personaById } from '../../core/data';
 import { store } from '../../core/store';
 import { plain } from '../../core/engine';
-import { chatData, starters, allQuestions, run, interpret, fallback, serviceTiles } from '../../core/chat-flow';
+import { chatData, starters, allQuestions, run, interpret, fallback, serviceTiles, categoryMonthAnswer } from '../../core/chat-flow';
 import type { ActionId, Answer, ChatData, ChatState, OpRow, Period, QuickRef, ReportVM, ServiceTile } from '../../core/chat-flow';
 import { dealForOption, optionById, payLoan, bookingCode } from '../../core/chat-services';
 import type { Deal, ServiceOption } from '../../core/chat-services';
@@ -157,6 +157,7 @@ const MORE = [
 /** Сколько сообщений переписки хранить на профиль. */
 const KEEP = 60;
 const HISTORY_KEY = 'concierge.chat.';
+const FLOW_KEY = 'concierge.chat.flow.';
 
 function loadHistory(pid: string): Msg[] {
   try {
@@ -173,6 +174,23 @@ function saveHistory(pid: string, messages: Msg[]): void {
     device.save(HISTORY_KEY + pid, messages.slice(-KEEP));
   } catch (e) {
     console.warn('[chat] история не сохранилась', e);
+  }
+}
+
+function loadFlow(pid: string): ChatState {
+  try {
+    const got = device.load<ChatState>(FLOW_KEY + pid);
+    return got || { period: 'cur' };
+  } catch (e) {
+    return { period: 'cur' };
+  }
+}
+
+function saveFlow(pid: string, flow: ChatState): void {
+  try {
+    device.save(FLOW_KEY + pid, flow);
+  } catch (e) {
+    console.warn('[chat] контекст не сохранился', e);
   }
 }
 
@@ -367,7 +385,7 @@ BccPage({
     const d = this.chatData();
     const lang = store.lang();
     this.pid = p.id;
-    this.flow = { period: 'cur' };
+    this.flow = this.trip ? { period: 'cur' } : loadFlow(p.id);
     this.seq = 0;
     const quick = (list: QuickRef[]) => list.map((x, i) => ({ ...x, key: x.id + '-' + (x.period || '') + '-' + i }));
     const saved = this.trip ? [] : loadHistory(p.id);
@@ -461,6 +479,7 @@ BccPage({
   },
   clearChat() {
     if (this.pid) saveHistory(this.pid, []);
+    if (this.pid) saveFlow(this.pid, { period: 'cur' });
     this.startChat();
   },
 
@@ -498,7 +517,12 @@ BccPage({
     const ds = e.currentTarget.dataset;
     const id = ds.id as ActionId;
     const period = (ds.period === 'prev' ? 'prev' : 'cur') as Period;
-    if (!id || !this.tapOnce('q:' + id + ':' + period + ':' + (ds.msg || ''))) return;
+    if (!id || !this.tapOnce('q:' + id + ':' + period + ':' + (ds.msg || '') + ':' + (ds.label || ''))) return;
+    // Кнопка-ответ на уточнение («Астана», «Завтра») — как будто клиент написал это сам.
+    if (id === 'say') {
+      this.ask(String(ds.label || ''));
+      return;
+    }
     this.runQuick(id, period, String(ds.label || ''));
   },
   runQuick(id: ActionId, period: Period, label: string) {
@@ -543,7 +567,8 @@ BccPage({
     this.push(this.msgOf(a), qid);
   },
   msgOf(a: Answer): Msg {
-    if (a.last) this.flow = { last: a.last, period: a.period };
+    if (a.last) this.flow = { ...this.flow, last: a.last, period: a.period };
+    if (this.pid && !this.trip) saveFlow(this.pid, this.flow);
     const rows = a.rows;
     const msg: Msg = {
       id: 0,
@@ -898,6 +923,29 @@ BccPage({
   },
   answer(text: string, qid: number, localOnly?: boolean) {
     const low = text.toLowerCase();
+    const monthAnswer = categoryMonthAnswer(text, this.flow, this.chatData());
+    if (monthAnswer) {
+      this.flow = monthAnswer.state;
+      if (this.pid && !this.trip) saveFlow(this.pid, this.flow);
+      this.showAnswer(monthAnswer.answer, qid);
+      return;
+    }
+    if (this.flow.topic === 'categorySpend' && !/такси|яндекс го|yandex go|mcc 4121|потрат|расход/.test(low)) {
+      this.flow = { last: this.flow.last, period: this.flow.period };
+      if (this.pid && !this.trip) saveFlow(this.pid, this.flow);
+    }
+    if (/почему мне (это|его|ее) показал|почему (мне )?(это|его|ее) предложил|почему такая рекомендац/.test(low)) {
+      const prior = this.data.messages.slice().reverse().filter((msg) => !msg.me && msg.card)[0];
+      if (prior && prior.card) {
+        const question = this.data.messages.filter((msg) => msg.me && msg.id < prior.id).slice(-1)[0];
+        const basis = question ? ' после вашего вопроса «' + question.text + '»' : '';
+        const evidence = prior.evidence && prior.evidence.length ? ' Основание: ' + prior.evidence.join('; ') + '.' : ' В карточке указано: ' + prior.card.text + ' ' + prior.card.gain + '.';
+        this.push({ id: 0, me: false, text: 'Показал карточку «' + prior.card.title + '»' + basis + '.' + evidence + ' Это демо-подбор; дополнительных критериев в доступных данных нет.', tag: 'Основание рекомендации' }, qid);
+      } else {
+        this.push({ id: 0, me: false, text: 'В этой переписке нет показанной карточки, поэтому не могу достоверно назвать основание. Откройте предложение в чате — разберу его условия.', tag: 'Нужна карточка предложения' }, qid);
+      }
+      return;
+    }
     const activeTrip = this.data.messages.slice().reverse().filter((msg) => msg.trip && !msg.trip.done)[0];
     let r: Reply | null = null;
     if (activeTrip && /что покрыва|что.*страхов|покрыти/.test(low)) {

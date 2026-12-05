@@ -48,6 +48,9 @@ def attach(reply: dict[str, Any], name: str, args: dict[str, Any], res: dict[str
         reply["report"] = report_from(res)
     elif name == "list_bills":
         reply["bills"] = res["bills"]
+    elif name == "suggest_replies":
+        reply["follow"] = [btn("say", r) for r in res["replies"]]
+        reply["asked"] = True
     elif name in ("find_options", "deposit_offers"):
         reply["options"] = res["options"]
     elif name == "free_slots":
